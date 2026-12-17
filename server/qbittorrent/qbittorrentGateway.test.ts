@@ -17,7 +17,7 @@ async function gatewayFor(options: FakeWebUiOptions, timeoutMs?: number) {
   return new CtrlQbittorrentGateway({ url: webUi.url, ...credentials }, timeoutMs)
 }
 
-const row: RawTorrent = { hash: 'a', name: 'Show', state: 'downloading', progress: 0.5, dlspeed: 10, eta: 60, category: 'anime' }
+const row: RawTorrent = { hash: 'a', name: 'Show', state: 'downloading', progress: 0.5, dlspeed: 10, eta: 60, category: 'anime', added_on: 1_700_000_000 }
 
 describe('CtrlQbittorrentGateway', () => {
   it('status reads version, api version and transfer info', async () => {

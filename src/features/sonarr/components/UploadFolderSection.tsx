@@ -29,9 +29,9 @@ function UploadedRow({ file, onDelete }: { file: UploadedFile; onDelete: () => v
 
 /**
  * Files waiting in SONARR_UPLOAD_DIR, with delete (confirmed) and "Importar da pasta".
- * @example <UploadFolderSection onImport={openFolderImport} />
+ * @example <UploadFolderSection onImport={openFolderImport} isImporting={false} />
  */
-export function UploadFolderSection({ onImport }: { onImport: () => void }) {
+export function UploadFolderSection({ onImport, isImporting }: { onImport: () => void; isImporting: boolean }) {
 	const queryClient = useQueryClient();
 	const toast = useToast();
 	const uploads = useQuery({ queryKey: UPLOADS_QUERY_KEY, queryFn: fetchUploads });
@@ -46,7 +46,11 @@ export function UploadFolderSection({ onImport }: { onImport: () => void }) {
 		<section aria-labelledby='upload-folder-heading' className='space-y-3'>
 			<div className='flex items-center justify-between'>
 				<h2 id='upload-folder-heading' className='text-sm font-semibold text-text'>Pasta de upload</h2>
-				{hasFiles && <Button size='sm' variant='primary' onClick={onImport}>Importar da pasta</Button>}
+				{hasFiles && (
+					<Button size='sm' variant='primary' onClick={onImport} disabled={isImporting}>
+						{isImporting ? 'Importando…' : 'Importar da pasta'}
+					</Button>
+				)}
 			</div>
 			{uploads.isPending && <LoadingSpinner />}
 			{uploads.isError && <ErrorMessage message={getApiErrorMessage(uploads.error)} />}

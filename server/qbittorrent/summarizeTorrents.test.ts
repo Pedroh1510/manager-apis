@@ -5,7 +5,7 @@ import { classifyTorrent, summarizeTorrents, type RawTorrent } from './summarize
 const INFINITE = 8640000
 
 function torrent(overrides: Partial<RawTorrent>): RawTorrent {
-  return { hash: 'h', name: 'n', state: 'downloading', progress: 0.5, dlspeed: 0, eta: 60, category: '', ...overrides }
+  return { hash: 'h', name: 'n', state: 'downloading', progress: 0.5, dlspeed: 0, eta: 60, category: '', added_on: 1_700_000_000, ...overrides }
 }
 
 function downloadingWithEtas(etas: number[]): RawTorrent[] {
@@ -41,7 +41,7 @@ describe('classifyTorrent', () => {
 describe('summarizeTorrents', () => {
   it('active holds downloading torrents ordered by eta with null last', () => {
     const torrents = [
-      torrent({ hash: 'a', eta: 600, name: 'A', progress: 0.4, dlspeed: 1000, category: 'anime' }),
+      torrent({ hash: 'a', eta: 600, name: 'A', progress: 0.4, dlspeed: 1000, category: 'anime', added_on: 1_765_900_000 }),
       torrent({ hash: 'b', eta: INFINITE }),
       torrent({ hash: 'c', eta: 60 }),
       torrent({ hash: 'done', state: 'uploading', progress: 1 }),
@@ -49,8 +49,8 @@ describe('summarizeTorrents', () => {
     const { active } = summarizeTorrents(torrents)
 
     expect(active.map((t) => t.etaSeconds)).toEqual([60, 600, null])
-    expect(active[1]).toEqual({ hash: 'a', name: 'A', progress: 0.4, downloadSpeed: 1000, etaSeconds: 600, category: 'anime' })
-    expect(Object.keys(active[0]).sort()).toEqual(['category', 'downloadSpeed', 'etaSeconds', 'hash', 'name', 'progress'])
+    expect(active[1]).toEqual({ hash: 'a', name: 'A', progress: 0.4, downloadSpeed: 1000, etaSeconds: 600, category: 'anime', addedOn: 1_765_900_000 })
+    expect(Object.keys(active[0]).sort()).toEqual(['addedOn', 'category', 'downloadSpeed', 'etaSeconds', 'hash', 'name', 'progress'])
   })
 
   it('maps qbittorrent infinite eta to null', () => {
