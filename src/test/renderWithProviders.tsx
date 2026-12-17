@@ -5,6 +5,7 @@ import { render } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { ToastProvider } from '../components/ui/Toast'
+import { ImportTrackerProvider } from '../features/sonarr/components/ImportTrackerProvider'
 
 export function LocationDisplay() {
   const location = useLocation()
@@ -15,6 +16,8 @@ interface Options {
   route?: string
   path?: string
   queryClient?: QueryClient
+  /** Entries visited before `route`, so back navigation has somewhere to go. */
+  history?: string[]
 }
 
 export function createTestQueryClient() {
@@ -22,21 +25,23 @@ export function createTestQueryClient() {
 }
 
 /**
- * Same provider tree as App (query client + toasts) plus a memory router, so
+ * Same provider tree as App (query client + toasts + import tracker) plus a memory router, so
  * pages render the way they do in production.
  * @example renderWithProviders(<MangasListPage />, { route: '/mangas/list?q=one' })
  */
-export function renderWithProviders(ui: ReactElement, { route = '/', path = '*', queryClient }: Options = {}) {
+export function renderWithProviders(ui: ReactElement, { route = '/', path = '*', queryClient, history = [] }: Options = {}) {
   const client = queryClient ?? createTestQueryClient()
   const tree = (children: ReactNode) => (
     <QueryClientProvider client={client}>
       <ToastProvider>
-        <MemoryRouter initialEntries={[route]}>
-          <Routes>
-            <Route path={path} element={children} />
-          </Routes>
-          <LocationDisplay />
-        </MemoryRouter>
+        <ImportTrackerProvider>
+          <MemoryRouter initialEntries={[...history, route]} initialIndex={history.length}>
+            <Routes>
+              <Route path={path} element={children} />
+            </Routes>
+            <LocationDisplay />
+          </MemoryRouter>
+        </ImportTrackerProvider>
       </ToastProvider>
     </QueryClientProvider>
   )

@@ -204,4 +204,21 @@ describe('SeriesDetailPage alternate titles', () => {
     await screen.findByText(/Também conhecida como:/)
     expect(screen.queryByRole('button', { name: /^\+/ })).not.toBeInTheDocument()
   })
+
+  it('back returns to the previous screen with its filters', async () => {
+    vi.mocked(api.fetchSeriesDetail).mockResolvedValue(wire)
+    renderWithProviders(<SeriesDetailPage />, { route: '/sonarr/1', path: '/sonarr/:seriesId', history: ['/sonarr?q=wire'] })
+    const back = await screen.findByRole('button', { name: '← Voltar' })
+    expect(back.compareDocumentPosition(screen.getByRole('heading', { level: 1 })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+    fireEvent.click(back)
+    expect(screen.getByTestId('location')).toHaveTextContent('/sonarr?q=wire')
+  })
+
+  it('back without in-app history goes to the library', async () => {
+    vi.mocked(api.fetchSeriesDetail).mockResolvedValue(wire)
+    renderDetail()
+    fireEvent.click(await screen.findByRole('button', { name: '← Voltar' }))
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/sonarr$/)
+  })
 })

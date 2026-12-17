@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { LoadingSpinner } from '../../../components/ui/LoadingSpinner';
 import { FOCUS_RING } from '../../../components/ui/focusRing';
 import { getApiErrorStatus } from '../../../lib/apiError';
@@ -17,6 +17,23 @@ import { formatBytes } from '../lib/formatSeries';
 import type { ReleaseQuery, SeriesDetail } from '../services/types';
 
 const HTTP_NOT_FOUND = 404;
+/** React Router's key for the first entry of this app session: nothing in-app to go back to. */
+const FIRST_ENTRY_KEY = 'default';
+
+/** Back through history keeps the origin's filters and scroll; a direct link falls back to the library. */
+function BackButton() {
+	const navigate = useNavigate();
+	const hasInAppHistory = useLocation().key !== FIRST_ENTRY_KEY;
+	return (
+		<button
+			type='button'
+			onClick={() => (hasInAppHistory ? navigate(-1) : navigate('/sonarr'))}
+			className={`rounded-sm text-xs text-text-muted hover:text-text ${FOCUS_RING}`}
+		>
+			← Voltar
+		</button>
+	);
+}
 
 function SeriesNotFound() {
 	return (
@@ -120,6 +137,7 @@ function SeriesDetailContent({ series }: { series: SeriesDetail }) {
 	};
 	return (
 		<div className='mx-auto max-w-6xl space-y-6'>
+			<BackButton />
 			<SeriesHeader series={series} />
 			<SeasonList series={series} actions={actions} />
 			<ReleasesDrawer search={releaseSearch} onClose={() => setReleaseSearch(null)} />
