@@ -14,6 +14,8 @@ export interface ActiveTorrent {
 	downloadSpeed: number;
 	etaSeconds: number | null;
 	category: string;
+	/** epoch seconds the torrent was added to qBittorrent */
+	addedOn: number;
 }
 
 /** `GET /api/qbittorrent/torrents` */
