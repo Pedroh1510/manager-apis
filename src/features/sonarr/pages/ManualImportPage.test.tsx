@@ -1,4 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import type { ReactElement } from 'react'
+import { Link } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ManualImportPage } from './ManualImportPage'
 import * as api from '../services/api'
@@ -43,12 +45,12 @@ const severanceDetail: SeriesDetail = {
 }
 const httpError = (error: string) => ({ isAxiosError: true, response: { status: 404, data: { error } }, message: 'x' })
 
-function renderPage() {
-  return renderWithProviders(<ManualImportPage />, { route: '/sonarr/importar', path: '/sonarr/importar' })
+function renderPage(ui = <ManualImportPage />) {
+  return renderWithProviders(ui, { route: '/sonarr/importar', path: '/sonarr/importar' })
 }
 
-async function openD1() {
-  renderPage()
+async function openD1(ui?: ReactElement) {
+  renderPage(ui)
   fireEvent.click(await screen.findByRole('button', { name: 'Importar Severance.S02.1080p' }))
   const drawer = await screen.findByRole('dialog', { name: 'Importar — Severance.S02.1080p' })
   await within(drawer).findByRole('checkbox', { name: 'Importar Severance.S02E03.mkv' })
@@ -155,14 +157,15 @@ describe('ManualImportPage', () => {
     expect(within(drawer).getByRole('button', { name: 'Importar (0)' })).toBeDisabled()
   })
 
-  it('imports the checked files and polls the command every 2s', async () => {
+  it('import closes the drawer at once and follows the command in the background', async () => {
     vi.mocked(api.fetchCommandState).mockResolvedValue({ state: 'pending', message: null })
     const drawer = await openD1()
     vi.useFakeTimers({ shouldAdvanceTime: true })
     fireEvent.click(within(drawer).getByRole('button', { name: 'Importar (1)' }))
 
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Importando 1 arquivo — Severance.S02.1080p')
     await waitFor(() => expect(api.startManualImport).toHaveBeenCalledWith({ downloadId: 'D1' }, [{ path: '/dl/Severance.S02E03.mkv', seriesId: 2, episodeIds: [119] }]))
-    expect(within(drawer).getByRole('button', { name: 'Importando…' })).toBeDisabled()
     expect(api.fetchCommandState).not.toHaveBeenCalled()
     await act(() => vi.advanceTimersByTimeAsync(2000))
     expect(api.fetchCommandState).toHaveBeenCalledTimes(1)
@@ -171,38 +174,52 @@ describe('ManualImportPage', () => {
     expect(api.fetchCommandState).toHaveBeenCalledTimes(2)
   })
 
-  it('a finished command closes on success and stays open on failure', async () => {
+  it('only the item being imported shows a disabled Importando…', async () => {
+    vi.mocked(api.fetchCommandState).mockResolvedValue({ state: 'pending', message: null })
     const drawer = await openD1()
     vi.useFakeTimers({ shouldAdvanceTime: true })
     fireEvent.click(within(drawer).getByRole('button', { name: 'Importar (1)' }))
-    await act(() => vi.advanceTimersByTimeAsync(2000))
-    expect(await screen.findByRole('status', { name: '' })).toHaveTextContent('Manually imported 1 files')
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    await waitFor(() => expect(api.fetchStuckDownloads).toHaveBeenCalledTimes(2))
 
-    vi.mocked(api.fetchCommandState).mockResolvedValue({ state: 'failed', message: null })
-    fireEvent.click(await screen.findByRole('button', { name: 'Importar Severance.S02.1080p' }))
-    const again = await screen.findByRole('dialog', { name: 'Importar — Severance.S02.1080p' })
-    fireEvent.click(await within(again).findByRole('button', { name: 'Importar (1)' }))
+    const busy = screen.getByRole('button', { name: 'Importando Severance.S02.1080p' })
+    expect(busy).toBeDisabled()
+    expect(busy).toHaveTextContent('Importando…')
+    expect(screen.getByRole('button', { name: 'Importar random pack' })).toBeEnabled()
+
+    vi.mocked(api.fetchCommandState).mockResolvedValue({ state: 'completed', message: 'Manually imported 1 files' })
     await act(() => vi.advanceTimersByTimeAsync(2000))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Importação falhou no Sonarr')
-    expect(screen.getByRole('dialog', { name: 'Importar — Severance.S02.1080p' })).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Manually imported 1 files')
+    expect(await screen.findByRole('button', { name: 'Importar Severance.S02.1080p' })).toBeEnabled()
+    await waitFor(() => expect(api.fetchStuckDownloads).toHaveBeenCalledTimes(2))
   })
 
-  it('send or poll failures stop and show the error', async () => {
-    vi.mocked(api.startManualImport).mockRejectedValueOnce(httpError('arquivo não encontrado no download D1: x'))
+  it('a failed command or a send error ends as an error toast and frees the item', async () => {
+    vi.mocked(api.fetchCommandState).mockResolvedValue({ state: 'failed', message: null })
     const drawer = await openD1()
-    fireEvent.click(within(drawer).getByRole('button', { name: 'Importar (1)' }))
-    expect(await screen.findByText('arquivo não encontrado no download D1: x')).toBeInTheDocument()
-    await waitFor(() => expect(within(drawer).getByRole('button', { name: 'Importar (1)' })).toBeEnabled())
-
-    vi.mocked(api.fetchCommandState).mockRejectedValue(httpError('comando 392 não encontrado no Sonarr'))
     vi.useFakeTimers({ shouldAdvanceTime: true })
     fireEvent.click(within(drawer).getByRole('button', { name: 'Importar (1)' }))
     await act(() => vi.advanceTimersByTimeAsync(2000))
-    expect(await screen.findByText('comando 392 não encontrado no Sonarr')).toBeInTheDocument()
-    await act(() => vi.advanceTimersByTimeAsync(4000))
-    expect(api.fetchCommandState).toHaveBeenCalledTimes(1)
-    expect(within(drawer).getByRole('button', { name: 'Importar (1)' })).toBeEnabled()
+    expect(screen.getByRole('alert')).toHaveTextContent('Importação falhou no Sonarr')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Importar Severance.S02.1080p' })).toBeEnabled()
+
+    vi.mocked(api.startManualImport).mockRejectedValueOnce(httpError('arquivo não encontrado no download D1: x'))
+    fireEvent.click(screen.getByRole('button', { name: 'Importar Severance.S02.1080p' }))
+    const again = await screen.findByRole('dialog', { name: 'Importar — Severance.S02.1080p' })
+    fireEvent.click(await within(again).findByRole('button', { name: 'Importar (1)' }))
+    expect(await screen.findByText('arquivo não encontrado no download D1: x')).toBeInTheDocument()
+  })
+
+  it('the import keeps going after leaving the screen', async () => {
+    vi.mocked(api.fetchCommandState).mockResolvedValue({ state: 'pending', message: null })
+    const drawer = await openD1(<><Link to='/sonarr'>sair</Link><ManualImportPage /></>)
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Importar (1)' }))
+    await waitFor(() => expect(api.startManualImport).toHaveBeenCalled())
+    fireEvent.click(screen.getByRole('link', { name: 'sair' }))
+    expect(screen.queryByText('Downloads travados')).not.toBeInTheDocument()
+
+    vi.mocked(api.fetchCommandState).mockResolvedValue({ state: 'completed', message: 'Manually imported 1 files' })
+    await act(() => vi.advanceTimersByTimeAsync(2000))
+    expect(screen.getByRole('status')).toHaveTextContent('Manually imported 1 files')
   })
 })

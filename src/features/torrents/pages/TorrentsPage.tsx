@@ -20,7 +20,7 @@ function TorrentsError({ error }: { error: unknown }) {
  * @example <Route path='torrents' element={<TorrentsPage />} />
  */
 export function TorrentsPage() {
-	const { data, error, isPending } = useTorrents();
+	const { data, error, isPending, dataUpdatedAt } = useTorrents();
 	return (
 		<div className='mx-auto max-w-6xl space-y-4'>
 			<PageHeader title='Torrents' subtitle='qBittorrent, atualizado a cada 5 s' />
@@ -29,7 +29,7 @@ export function TorrentsPage() {
 			{data && (
 				<>
 					<TorrentSummaryCards summary={data} />
-					<ActiveTorrentsTable torrents={data.active} />
+					<ActiveTorrentsTable torrents={data.active} now={dataUpdatedAt} />
 				</>
 			)}
 		</div>

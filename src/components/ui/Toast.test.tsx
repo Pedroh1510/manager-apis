@@ -1,7 +1,12 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, renderHook, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ToastProvider } from './Toast'
 import { useToast } from './useToast'
+
+// The api object is stable, so the first result stays valid for the whole test.
+function renderApi() {
+  return renderHook(() => useToast(), { wrapper: ToastProvider }).result.current
+}
 
 function Trigger({ kind, text }: { kind: 'success' | 'error'; text: string }) {
   const toast = useToast()
@@ -60,5 +65,63 @@ describe('Toast', () => {
     expect(link).toHaveAttribute('href', '/sonarr/7')
     fireEvent.click(link)
     expect(onFollow).toHaveBeenCalledWith('/sonarr/7')
+  })
+
+  it('success toast can be closed before it times out', () => {
+    renderTrigger('success', 'ok')
+    fireEvent.click(within(screen.getByRole('status')).getByRole('button', { name: 'Fechar' }))
+    expect(screen.queryByText('ok')).not.toBeInTheDocument()
+  })
+
+  it('loading toast spins, stays, and turns into success in place', () => {
+    const toast = renderApi()
+    let id = 0
+    act(() => { id = toast.loading('Importando 1 arquivo — Show') })
+    const status = screen.getByRole('status')
+    expect(status).toHaveTextContent('Importando 1 arquivo — Show')
+    expect(status.querySelector('.animate-spin')).not.toBeNull()
+    expect(within(status).getByRole('button', { name: 'Fechar' })).toBeInTheDocument()
+    act(() => vi.advanceTimersByTime(60000))
+    expect(screen.getByText('Importando 1 arquivo — Show')).toBeInTheDocument()
+
+    act(() => toast.update(id, 'success', 'Importação concluída'))
+    expect(screen.getAllByRole('status')).toHaveLength(1)
+    expect(screen.getByRole('status')).toHaveTextContent('Importação concluída')
+    expect(screen.getByRole('status').querySelector('.animate-spin')).toBeNull()
+    act(() => vi.advanceTimersByTime(4000))
+    expect(screen.queryByText('Importação concluída')).not.toBeInTheDocument()
+  })
+
+  it('loading toast turns into an error that stays', () => {
+    const toast = renderApi()
+    let id = 0
+    act(() => { id = toast.loading('Importando') })
+    act(() => toast.update(id, 'error', 'falhou'))
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('falhou')
+    act(() => vi.advanceTimersByTime(60000))
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+  })
+
+  it('updating a closed toast shows the result as a new toast', () => {
+    const toast = renderApi()
+    let id = 0
+    act(() => { id = toast.loading('Importando') })
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }))
+    expect(screen.queryByText('Importando')).not.toBeInTheDocument()
+
+    act(() => toast.update(id, 'success', 'Importação concluída'))
+    expect(screen.getByRole('status')).toHaveTextContent('Importação concluída')
+  })
+
+  it('close all appears with two or more toasts and clears them', () => {
+    const toast = renderApi()
+    act(() => toast.error('um'))
+    expect(screen.queryByRole('button', { name: 'Fechar todos' })).not.toBeInTheDocument()
+    act(() => { toast.loading('dois') })
+    act(() => toast.success('três'))
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar todos' }))
+    for (const text of ['um', 'dois', 'três']) expect(screen.queryByText(text)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Fechar todos' })).not.toBeInTheDocument()
   })
 })

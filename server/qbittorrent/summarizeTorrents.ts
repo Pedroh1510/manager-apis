@@ -10,6 +10,8 @@ export interface RawTorrent {
   /** seconds; INFINITE_ETA when qBittorrent has no estimate */
   eta: number
   category: string
+  /** epoch seconds the torrent was added to qBittorrent */
+  added_on: number
 }
 
 export type TorrentGroup = 'downloading' | 'completed' | 'queued' | 'stopped'
@@ -23,6 +25,8 @@ export interface ActiveTorrent {
   downloadSpeed: number
   etaSeconds: number | null
   category: string
+  /** epoch seconds the torrent was added to qBittorrent */
+  addedOn: number
 }
 
 export interface TorrentsSummary {
@@ -81,6 +85,7 @@ function toActiveTorrent(torrent: RawTorrent): ActiveTorrent {
     downloadSpeed: torrent.dlspeed,
     etaSeconds: torrent.eta >= INFINITE_ETA ? null : torrent.eta,
     category: torrent.category,
+    addedOn: torrent.added_on,
   }
 }
 

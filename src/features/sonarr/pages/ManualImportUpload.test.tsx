@@ -167,6 +167,19 @@ describe('ManualImportPage upload', () => {
     await waitFor(() => expect(api.startManualImport).toHaveBeenCalledWith({ source: 'upload' }, [{ path: '/uploads/Severance.S02E06.mkv', seriesId: 2, episodeIds: [126] }]))
   })
 
+  it('the folder import button waits while a folder import runs', async () => {
+    vi.mocked(api.fetchImportFiles).mockResolvedValue([{ ...candidate, seriesId: 2, episodes: [{ id: 125, seasonNumber: 2, episodeNumber: 5 }] }])
+    vi.mocked(api.fetchCommandState).mockResolvedValue({ state: 'pending', message: null })
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Importar da pasta' }))
+    const drawer = await screen.findByRole('dialog', { name: 'Importar — Pasta de upload' })
+    fireEvent.click(await within(drawer).findByRole('button', { name: 'Importar (1)' }))
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Importando…' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Importar da pasta' })).not.toBeInTheDocument()
+  })
+
   it('a series in the url preselects it for unrecognized files', async () => {
     renderPage('/sonarr/importar?serie=2')
     fireEvent.click(await screen.findByRole('button', { name: 'Importar da pasta' }))
