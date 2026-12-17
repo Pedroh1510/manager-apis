@@ -2,16 +2,20 @@ import { Table, Td, Th } from '../../../components/ui/Table';
 import { formatAddedAt, formatAge, formatEta, formatProgress, formatSpeed } from '../lib/formatTorrent';
 import type { ActiveTorrent } from '../services/types';
 
+interface ActiveTorrentsTableProps {
+	torrents: ActiveTorrent[];
+	/** When the list was fetched (ms); ages count from it, so each 5 s refetch keeps them current. */
+	now: number;
+}
+
 /**
  * Downloading torrents in the order the server sorted them (shortest ETA first), with how long ago each was added.
- * @example <ActiveTorrentsTable torrents={data.active} />
+ * @example <ActiveTorrentsTable torrents={data.active} now={dataUpdatedAt} />
  */
-export function ActiveTorrentsTable({ torrents }: { torrents: ActiveTorrent[] }) {
+export function ActiveTorrentsTable({ torrents, now }: ActiveTorrentsTableProps) {
 	if (torrents.length === 0) {
 		return <p className='py-8 text-center text-sm text-text-muted'>Nenhum torrent baixando</p>;
 	}
-	// Each refetch re-renders the table, so the ages stay current without a timer of their own.
-	const now = Date.now();
 	return (
 		<Table>
 			<thead>
