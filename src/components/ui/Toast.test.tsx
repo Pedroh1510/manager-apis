@@ -1,21 +1,11 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, renderHook, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ToastProvider } from './Toast'
-import { useToast, type ToastApi } from './useToast'
+import { useToast } from './useToast'
 
-let api: ToastApi
-function Capture() {
-  api = useToast()
-  return null
-}
-
+// The api object is stable, so the first result stays valid for the whole test.
 function renderApi() {
-  render(
-    <ToastProvider>
-      <Capture />
-    </ToastProvider>
-  )
-  return api
+  return renderHook(() => useToast(), { wrapper: ToastProvider }).result.current
 }
 
 function Trigger({ kind, text }: { kind: 'success' | 'error'; text: string }) {
