@@ -5,6 +5,7 @@ import { render } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { ToastProvider } from '../components/ui/Toast'
+import { ImportTrackerProvider } from '../features/sonarr/components/ImportTrackerProvider'
 
 export function LocationDisplay() {
   const location = useLocation()
@@ -24,7 +25,7 @@ export function createTestQueryClient() {
 }
 
 /**
- * Same provider tree as App (query client + toasts) plus a memory router, so
+ * Same provider tree as App (query client + toasts + import tracker) plus a memory router, so
  * pages render the way they do in production.
  * @example renderWithProviders(<MangasListPage />, { route: '/mangas/list?q=one' })
  */
@@ -33,12 +34,14 @@ export function renderWithProviders(ui: ReactElement, { route = '/', path = '*',
   const tree = (children: ReactNode) => (
     <QueryClientProvider client={client}>
       <ToastProvider>
-        <MemoryRouter initialEntries={[...history, route]} initialIndex={history.length}>
-          <Routes>
-            <Route path={path} element={children} />
-          </Routes>
-          <LocationDisplay />
-        </MemoryRouter>
+        <ImportTrackerProvider>
+          <MemoryRouter initialEntries={[...history, route]} initialIndex={history.length}>
+            <Routes>
+              <Route path={path} element={children} />
+            </Routes>
+            <LocationDisplay />
+          </MemoryRouter>
+        </ImportTrackerProvider>
       </ToastProvider>
     </QueryClientProvider>
   )

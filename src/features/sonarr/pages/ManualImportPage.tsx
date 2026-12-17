@@ -9,12 +9,14 @@ import { getApiErrorMessage } from '../../../lib/apiError';
 import { useServerConfig } from '../../server-config/hooks/useServerConfig';
 import { ImportDrawer, type ImportTarget } from '../components/ImportDrawer';
 import { UploadFolderSection } from '../components/UploadFolderSection';
+import { useImportTracker } from '../hooks/useImportTracker';
 import { UPLOADS_QUERY_KEY } from '../lib/queryKeys';
 import { UploadSection } from '../components/UploadSection';
 import { fetchStuckDownloads } from '../services/api';
 import type { StuckDownload } from '../services/types';
 
 function StuckDownloadItem({ download, onOpen }: { download: StuckDownload; onOpen: () => void }) {
+	const isImporting = useImportTracker().isImporting({ downloadId: download.downloadId });
 	return (
 		<li className='flex items-start justify-between gap-4 rounded-lg border border-border bg-surface p-3'>
 			<div className='min-w-0 space-y-1'>
@@ -26,8 +28,8 @@ function StuckDownloadItem({ download, onOpen }: { download: StuckDownload; onOp
 					</ul>
 				)}
 			</div>
-			<Button size='sm' onClick={onOpen} aria-label={`Importar ${download.title}`}>
-				Importar
+			<Button size='sm' onClick={onOpen} disabled={isImporting} aria-label={`${isImporting ? 'Importando' : 'Importar'} ${download.title}`}>
+				{isImporting ? 'Importando…' : 'Importar'}
 			</Button>
 		</li>
 	);
@@ -65,6 +67,7 @@ export function ManualImportPage() {
 	const seriesId = useSeriesParam();
 	const queryClient = useQueryClient();
 	const [target, setTarget] = useState<ImportTarget | null>(null);
+	const { isImporting } = useImportTracker();
 	const openFolder = () => {
 		const source = seriesId === null ? { source: 'upload' as const } : { source: 'upload' as const, seriesId };
 		setTarget({ title: 'Pasta de upload', source, defaultSeriesId: seriesId });
@@ -73,7 +76,7 @@ export function ManualImportPage() {
 		<div className='mx-auto max-w-5xl space-y-8'>
 			<PageHeader title='Importar' subtitle='Envie episódios ou resolva o que o Sonarr não conseguiu importar sozinho' />
 			{isUploadOn && <UploadSection onUploaded={() => void queryClient.invalidateQueries({ queryKey: UPLOADS_QUERY_KEY })} />}
-			{isUploadOn && <UploadFolderSection onImport={openFolder} />}
+			{isUploadOn && <UploadFolderSection onImport={openFolder} isImporting={isImporting({ source: 'upload' })} />}
 			<StuckDownloadsSection onOpen={(download) => setTarget({ title: download.title, source: { downloadId: download.downloadId }, defaultSeriesId: null })} />
 			<ImportDrawer target={target} onClose={() => setTarget(null)} />
 		</div>

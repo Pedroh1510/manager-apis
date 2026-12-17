@@ -4,6 +4,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { routes } from './router'
 import { ToastProvider } from './components/ui/Toast'
+import { ImportTrackerProvider } from './features/sonarr/components/ImportTrackerProvider'
 import { createTestQueryClient } from './test/renderWithProviders'
 import * as mangasApi from './features/mangas/services/api'
 import * as queuesApi from './features/queues/services/api'
@@ -23,7 +24,9 @@ function renderAt(path: string) {
   render(
     <QueryClientProvider client={createTestQueryClient()}>
       <ToastProvider>
-        <RouterProvider router={createMemoryRouter(routes, { initialEntries: [path] })} />
+        <ImportTrackerProvider>
+          <RouterProvider router={createMemoryRouter(routes, { initialEntries: [path] })} />
+        </ImportTrackerProvider>
       </ToastProvider>
     </QueryClientProvider>
   )
