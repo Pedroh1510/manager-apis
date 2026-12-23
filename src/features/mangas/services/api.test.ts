@@ -18,7 +18,7 @@ import {
 	setConnectorActive,
 	fetchChapters,
 	fetchMissingChapters,
-	fetchChapterPages,
+	redownloadChapter,
 	fetchChapterSources,
 	replaceChapterSource,
 	blockChapter,
@@ -231,13 +231,20 @@ describe('chapter endpoints', () => {
 		mockGet.mockResolvedValue({ data: [] });
 		await fetchChapters(1);
 		await fetchMissingChapters(1);
-		await fetchChapterPages(1, 5);
 
 		expect(mockGet.mock.calls.map(([url]) => url)).toEqual([
 			'/mangas/adm/1/chapters',
-			'/mangas/adm/1/chapters/missing',
-			'/mangas/adm/1/chapters/5/pages'
+			'/mangas/adm/1/chapters/missing'
 		]);
+	});
+
+	it('redownloadChapter calls POST /mangas/adm/:idManga/chapters/:idChapter/redownload', async () => {
+		mockPost.mockResolvedValue({ data: {} });
+
+		await redownloadChapter(1, 5);
+
+		expect(mockPost).toHaveBeenCalledWith('/mangas/adm/1/chapters/5/redownload');
+		expect(mockGet).not.toHaveBeenCalled();
 	});
 });
 

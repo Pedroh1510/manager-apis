@@ -143,9 +143,9 @@ export async function fetchMissingChapters(idManga: number): Promise<MissingChap
 	return data;
 }
 
-/** Fetches a known chapter's pages from its connector and enqueues the download. */
-export async function fetchChapterPages(idManga: number, idChapter: number): Promise<void> {
-	await mangasHttp.get(`/mangas/adm/${idManga}/chapters/${idChapter}/pages`);
+/** Enqueues a known chapter to be downloaded (again) from its connector. */
+export async function redownloadChapter(idManga: number, idChapter: number): Promise<void> {
+	await mangasHttp.post(`/mangas/adm/${idManga}/chapters/${idChapter}/redownload`);
 }
 
 /**

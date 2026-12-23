@@ -115,14 +115,14 @@ describe('MangaDetailPage', () => {
   })
 
   it('enqueues a chapter that is not downloaded', async () => {
-    vi.mocked(api.fetchChapterPages).mockResolvedValue(undefined)
+    vi.mocked(api.redownloadChapter).mockResolvedValue(undefined)
     renderDetail()
     await screen.findByText('Cap 1')
 
     expect(within(chapterRow('Cap 1')).queryByRole('button', { name: /baixar/i })).not.toBeInTheDocument()
     fireEvent.click(within(chapterRow('Cap 2')).getByRole('button', { name: 'Baixar Cap 2' }))
 
-    await waitFor(() => expect(api.fetchChapterPages).toHaveBeenCalledWith(1, 6))
+    await waitFor(() => expect(api.redownloadChapter).toHaveBeenCalledWith(1, 6))
     expect(await screen.findByRole('status')).toHaveTextContent('Capítulo enfileirado')
   })
 
@@ -267,7 +267,7 @@ describe('MangaDetailPage', () => {
 
   it('shows the API message for every failing call', async () => {
     vi.mocked(api.fetchMissingChapters).mockRejectedValue(failure)
-    vi.mocked(api.fetchChapterPages).mockRejectedValue(failure)
+    vi.mocked(api.redownloadChapter).mockRejectedValue(failure)
     vi.mocked(api.blockChapter).mockRejectedValue(failure)
     vi.mocked(api.setConnectorActive).mockRejectedValue(failure)
     renderDetail()
