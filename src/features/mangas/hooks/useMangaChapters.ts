@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useToast } from '../../../components/ui/useToast';
 import { getApiErrorMessage } from '../../../lib/apiError';
-import { fetchChapterPages, fetchChapters, fetchMissingChapters } from '../services/api';
+import { fetchChapters, fetchMissingChapters, redownloadChapter } from '../services/api';
 
 /**
  * Chapters of one manga, plus the on-demand missing-chapters check and the
@@ -19,7 +19,7 @@ export function useMangaChapters(idManga: number) {
 	const missing = useMutation({ mutationFn: () => fetchMissingChapters(idManga), onError });
 
 	const enqueueChapter = useMutation({
-		mutationFn: (idChapter: number) => fetchChapterPages(idManga, idChapter),
+		mutationFn: (idChapter: number) => redownloadChapter(idManga, idChapter),
 		onSuccess: () => toast.success('Capítulo enfileirado'),
 		onError
 	});
