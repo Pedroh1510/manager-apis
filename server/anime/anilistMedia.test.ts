@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { anilistMedia } from '../test/anilistFixtures.js'
-import { toAnimeSeasonItem } from './anilistMedia.js'
+import { toAnimeSeasonItem, type RawAniListMedia } from './anilistMedia.js'
 
 const DAY_S = 24 * 60 * 60
 // 2026-10-02 23:00 JST, a Friday.
@@ -23,6 +23,7 @@ describe('toAnimeSeasonItem', () => {
       members: 100579,
       status: 'airing',
       airedFrom: '2026-10-02T00:00:00.000Z',
+      startDate: { year: 2026, month: 10, day: 2 },
       broadcast: { day: 'friday', time: '23:00' },
       studios: ['OLM'],
       genres: ['Drama', 'Mystery'],
@@ -60,6 +61,16 @@ describe('toAnimeSeasonItem', () => {
     expect(date({ year: 2027, month: 1, day: null })).toBeNull()
     expect(date({ year: 2027, month: null, day: null })).toBeNull()
     expect(date({ year: null, month: 1, day: 9 })).toBeNull()
+  })
+
+  it('start date keeps the known parts of a partial date', () => {
+    const date = (startDate: RawAniListMedia['startDate']) => toAnimeSeasonItem(anilistMedia({ startDate })).startDate
+    expect(date({ year: 2027, month: 1, day: 9 })).toEqual({ year: 2027, month: 1, day: 9 })
+    expect(date({ year: 2027, month: 4, day: null })).toEqual({ year: 2027, month: 4, day: null })
+    expect(date({ year: 2027, month: null, day: null })).toEqual({ year: 2027, month: null, day: null })
+    expect(date({ year: 2027, month: null, day: 9 })).toEqual({ year: 2027, month: null, day: null })
+    expect(date({ year: null, month: 1, day: 9 })).toBeNull()
+    expect(date(null)).toBeNull()
   })
 
   it('description loses html tags and entities', () => {

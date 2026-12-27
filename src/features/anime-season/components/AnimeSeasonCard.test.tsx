@@ -39,13 +39,20 @@ describe('AnimeSeasonCard', () => {
 	});
 
 	it('upcoming card shows the premiere date', () => {
-		const dated = renderCard(seasonItem({ airedFrom: '2027-01-09T00:00:00+00:00' }), { isUpcoming: true });
+		const dated = renderCard(seasonItem({ startDate: { year: 2027, month: 1, day: 9 } }), { isUpcoming: true });
 		expect(screen.getByText('Estreia 09/01/2027')).toBeInTheDocument();
 		expect(screen.queryByText('Sáb 23:00 JST')).not.toBeInTheDocument();
 		dated.unmount();
 
-		renderCard(seasonItem({ airedFrom: null }), { isUpcoming: true });
-		expect(screen.getByText('Sem data')).toBeInTheDocument();
+		const monthOnly = renderCard(seasonItem({ startDate: { year: 2027, month: 4, day: null } }), { isUpcoming: true });
+		expect(screen.getByText('Estreia abr. 2027')).toBeInTheDocument();
+		monthOnly.unmount();
+
+		for (const startDate of [null, { year: 2027, month: null, day: null }]) {
+			const undated = renderCard(seasonItem({ startDate }), { isUpcoming: true });
+			expect(screen.getByText('Sem data')).toBeInTheDocument();
+			undated.unmount();
+		}
 	});
 
 	it('synopsis expands in the card', () => {

@@ -1,4 +1,4 @@
-import type { AiringStatus, AnimeSeasonItem, Weekday } from './animeSeasonTypes.js'
+import type { AiringStatus, AnimeSeasonItem, PartialDate, Weekday } from './animeSeasonTypes.js'
 
 /** The fields of an AniList `Media` the season query asks for (door 4). */
 export interface RawAniListMedia {
@@ -46,6 +46,7 @@ export function toAnimeSeasonItem(raw: RawAniListMedia): AnimeSeasonItem {
     members: raw.popularity ?? null,
     status: STATUSES[raw.status ?? ''] ?? null,
     airedFrom: toIsoDate(raw.startDate),
+    startDate: toPartialDate(raw.startDate),
     broadcast: toJstBroadcast(raw.airingSchedule?.nodes[0]?.airingAt),
     studios: (raw.studios?.nodes ?? []).map(({ name }) => name),
     genres: raw.genres ?? [],
@@ -67,6 +68,12 @@ export function toJstBroadcast(airingAt: number | undefined): AnimeSeasonItem['b
 function toIsoDate(date: RawAniListMedia['startDate']): string | null {
   if (!date?.year || !date.month || !date.day) return null
   return new Date(Date.UTC(date.year, date.month - 1, date.day)).toISOString()
+}
+
+function toPartialDate(date: RawAniListMedia['startDate']): PartialDate | null {
+  if (!date?.year) return null
+  const month = date.month || null
+  return { year: date.year, month, day: (month && date.day) || null }
 }
 
 /** AniList descriptions carry `<br>`, `<i>` and HTML entities even with `asHtml: false`. */

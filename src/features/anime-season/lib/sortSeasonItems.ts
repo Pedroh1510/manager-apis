@@ -9,6 +9,13 @@ export interface WeekdayGroup {
 	items: AnimeSeasonItem[];
 }
 
+export interface MonthGroup {
+	year: number;
+	/** 1–12. */
+	month: number;
+	items: AnimeSeasonItem[];
+}
+
 const byMembers = (a: AnimeSeasonItem, b: AnimeSeasonItem) => (b.members ?? 0) - (a.members ?? 0);
 
 function byScore(a: AnimeSeasonItem, b: AnimeSeasonItem): number {
@@ -45,4 +52,24 @@ export function groupByWeekday(items: AnimeSeasonItem[]): WeekdayGroup[] {
 	return [...WEEKDAYS, null]
 		.map((day) => ({ day, items: sorted.filter((item) => (item.broadcast?.day ?? null) === day) }))
 		.filter(({ items: dayItems }) => dayItems.length > 0);
+}
+
+/** Whether at least the month and the year of the premiere are known ("Anunciado" in GLOSSARY.md). */
+export function hasPremiereMonth({ startDate }: AnimeSeasonItem): boolean {
+	return startDate !== null && startDate.month !== null;
+}
+
+/**
+ * Premiere month blocks, nearest first, by popularity inside each; items without a month are left out.
+ * @example groupByMonth(items).map(({ year, month }) => [year, month]) // [[2027, 1], [2027, 4]]
+ */
+export function groupByMonth(items: AnimeSeasonItem[]): MonthGroup[] {
+	const groups = new Map<string, MonthGroup>();
+	for (const item of sortSeasonItems(items, 'popularity')) {
+		if (!item.startDate?.month) continue;
+		const { year, month } = item.startDate;
+		const key = `${year}-${month}`;
+		groups.set(key, { year, month, items: [...(groups.get(key)?.items ?? []), item] });
+	}
+	return [...groups.values()].sort((a, b) => a.year - b.year || a.month - b.month);
 }

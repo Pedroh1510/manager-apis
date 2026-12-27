@@ -5,6 +5,13 @@ export type AnimeType = 'tv' | 'movie' | 'ova' | 'special' | 'ona';
 export type Weekday = 'monday' | 'tuesday' | 'wednesday' | 'thursday' | 'friday' | 'saturday' | 'sunday';
 export type AiringStatus = 'airing' | 'notYetAired' | 'finished';
 
+/** Only the parts AniList knows; `day` is null whenever `month` is. */
+export interface PartialDate {
+	year: number;
+	month: number | null;
+	day: number | null;
+}
+
 export interface AnimeSeasonItem {
 	id: number;
 	url: string;
@@ -18,7 +25,9 @@ export interface AnimeSeasonItem {
 	scoredBy: number | null;
 	members: number | null;
 	status: AiringStatus | null;
+	/** Only when the full date is known; `startDate` keeps the partial ones. */
 	airedFrom: string | null;
+	startDate: PartialDate | null;
 	/** JST, Japan's broadcast zone. */
 	broadcast: { day: Weekday; time: string } | null;
 	studios: string[];

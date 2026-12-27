@@ -12,7 +12,7 @@ import { CachedSeasonGateway } from './cachedSeasonGateway.js'
 const LIST: AnimeSeasonList = {
   items: [{
     id: 195516, url: 'https://myanimelist.net/anime/61987', imageUrl: null, title: 'Sousou no Frieren', titleEnglish: null, synopsis: null,
-    type: 'TV', episodes: 28, score: 9.3, scoredBy: 1, members: 2, status: 'airing', airedFrom: null, broadcast: null, studios: [], genres: [], isAdult: false,
+    type: 'TV', episodes: 28, score: 9.3, scoredBy: 1, members: 2, status: 'airing', airedFrom: null, startDate: null, broadcast: null, studios: [], genres: [], isAdult: false,
   }],
   truncated: false,
 }

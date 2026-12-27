@@ -61,7 +61,7 @@ function sonarrSearchPath(item: AnimeSeasonItem): string {
  */
 export function AnimeSeasonCard({ item, isUpcoming, isSonarrOn }: AnimeSeasonCardProps) {
 	const hasEnglishTitle = item.titleEnglish !== null && item.titleEnglish !== item.title;
-	const slot = isUpcoming ? formatPremiere(item.airedFrom) : item.broadcast && formatBroadcast(item.broadcast);
+	const slot = isUpcoming ? formatPremiere(item.startDate) : item.broadcast && formatBroadcast(item.broadcast);
 	return (
 		<article data-testid='season-card' className='group flex flex-col overflow-hidden rounded-lg border border-border bg-surface shadow-raised'>
 			<div className='overflow-hidden'><Cover item={item} /></div>

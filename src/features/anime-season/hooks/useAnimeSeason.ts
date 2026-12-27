@@ -10,7 +10,8 @@ const SEASON_STALE_MS = 5 * 60 * 1000;
  * @example const list = useAnimeSeason(params)
  */
 export function useAnimeSeason({ tab, year, season, type }: SeasonParams) {
-	const isUpcoming = tab === 'upcoming';
+	// "Anunciados" and "Sem data" split the same list, so they share one request.
+	const isUpcoming = tab !== 'season';
 	return useQuery({
 		queryKey: isUpcoming ? ['anime', 'upcoming', type] : ['anime', 'season', year, season, type],
 		queryFn: () => (isUpcoming ? fetchUpcomingAnime(type) : fetchAnimeSeason(year, season, type)),

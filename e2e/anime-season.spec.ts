@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 // imageUrl null keeps the spec off the MAL CDN; the placeholder keeps the same 2:3 box.
 const item = (id: number) => ({
 	id, url: `https://myanimelist.net/anime/${id}`, imageUrl: null, title: `Anime de exemplo ${id}`, titleEnglish: `Sample anime ${id}`,
-	synopsis: null, type: 'TV', episodes: 12, score: 7.5, scoredBy: 12000, members: 100000 - id, status: 'airing', airedFrom: null,
+	synopsis: null, type: 'TV', episodes: 12, score: 7.5, scoredBy: 12000, members: 100000 - id, status: 'airing', airedFrom: null, startDate: null,
 	broadcast: { day: 'saturday', time: '23:00' }, studios: ['MAPPA'], genres: ['Action', 'Fantasy'], isAdult: false
 });
 
