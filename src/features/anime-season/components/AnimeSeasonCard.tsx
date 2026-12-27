@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { CoverImage } from '../../../components/ui/CoverImage';
 import { FOCUS_RING } from '../../../components/ui/focusRing';
 import { STATUS_LABELS, formatBroadcast, formatCount, formatEpisodes, formatPremiere, formatScore } from '../lib/formatSeasonCard';
 import type { AnimeSeasonItem } from '../services/types';
@@ -11,15 +12,12 @@ interface AnimeSeasonCardProps {
 	isSonarrOn: boolean;
 }
 
-const COVER_WIDTH = 225;
-const COVER_HEIGHT = 338;
 const linkCls = `rounded text-xs font-medium text-accent hover:underline ${FOCUS_RING}`;
 
 function Cover({ item }: { item: AnimeSeasonItem }) {
 	if (!item.imageUrl) return <div aria-hidden='true' className='aspect-[2/3] w-full bg-surface-raised' />;
 	return (
-		<img src={item.imageUrl} alt={item.title} loading='lazy' width={COVER_WIDTH} height={COVER_HEIGHT}
-			className='aspect-[2/3] w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]' />
+		<CoverImage src={item.imageUrl} alt={item.title} className='w-full transition-transform duration-300 group-hover:scale-[1.03]' />
 	);
 }
 

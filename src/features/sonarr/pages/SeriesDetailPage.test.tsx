@@ -148,9 +148,9 @@ describe('SeriesDetailPage', () => {
   it('keeps the detail poster at a fixed thumbnail width', async () => {
     vi.mocked(api.fetchSeriesDetail).mockResolvedValue(wire)
     renderDetail()
-    const poster = await screen.findByRole('img', { name: 'Pôster de The Wire' })
-    expect(poster).toHaveClass('w-32')
-    expect(poster).not.toHaveClass('w-full')
+    const frame = (await screen.findByRole('img', { name: 'Pôster de The Wire' })).parentElement
+    expect(frame).toHaveClass('w-32')
+    expect(frame).not.toHaveClass('w-full')
   })
 
   it('shows the upload shortcut only when upload is on', async () => {

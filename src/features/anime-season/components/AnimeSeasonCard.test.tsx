@@ -1,5 +1,6 @@
 import { fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { loadImage } from '../../../test/loadImage';
 import { renderWithProviders } from '../../../test/renderWithProviders';
 import type { Weekday } from '../services/types';
 import { seasonItem } from '../test/fixtures';
@@ -36,6 +37,14 @@ describe('AnimeSeasonCard', () => {
 			expect(screen.getByText(`${label} 01:30 JST`)).toBeInTheDocument();
 			card.unmount();
 		}
+	});
+
+	it('shows a 16:9 cover whole', () => {
+		renderCard(seasonItem({ title: 'Taiyou yori mo Mabushii Hoshi 2' }));
+		const cover = screen.getByRole('img', { name: 'Taiyou yori mo Mabushii Hoshi 2' });
+		loadImage(cover, 460, 259);
+
+		expect(cover).toHaveClass('object-contain');
 	});
 
 	it('upcoming card shows the premiere date', () => {
