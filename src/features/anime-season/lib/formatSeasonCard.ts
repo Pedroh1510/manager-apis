@@ -1,4 +1,4 @@
-import type { AiringStatus, AnimeSeasonItem, Weekday } from '../services/types';
+import type { AiringStatus, AnimeSeasonItem, PartialDate, Weekday } from '../services/types';
 
 export const WEEKDAY_SHORT: Record<Weekday, string> = {
 	monday: 'Seg', tuesday: 'Ter', wednesday: 'Qua', thursday: 'Qui', friday: 'Sex', saturday: 'Sáb', sunday: 'Dom'
@@ -12,8 +12,12 @@ export const STATUS_LABELS: Record<AiringStatus, string> = { airing: 'Em exibiç
 
 const scoreFormat = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const compactFormat = new Intl.NumberFormat('pt-BR', { notation: 'compact' });
-// Server dates are UTC midnights; reading them in the viewer's zone would show the day before.
+// Dates are built as UTC midnights; reading them in the viewer's zone would show the day before.
 const premiereFormat = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' });
+const monthShortFormat = new Intl.DateTimeFormat('pt-BR', { month: 'short', timeZone: 'UTC' });
+const monthLongFormat = new Intl.DateTimeFormat('pt-BR', { month: 'long', timeZone: 'UTC' });
+
+const utcDate = (year: number, month: number, day = 1) => new Date(Date.UTC(year, month - 1, day));
 
 /** "8,7" */
 export function formatScore(score: number): string {
@@ -39,9 +43,21 @@ export function formatBroadcast(broadcast: NonNullable<AnimeSeasonItem['broadcas
 }
 
 /**
- * The upcoming card's date line.
- * @example formatPremiere('2027-01-09T00:00:00+00:00') // 'Estreia 09/01/2027'
+ * The upcoming card's date line, as precise as the known date; a year alone counts as no date.
+ * @example formatPremiere({ year: 2027, month: 1, day: 9 }) // 'Estreia 09/01/2027'
+ * @example formatPremiere({ year: 2027, month: 4, day: null }) // 'Estreia abr. 2027'
  */
-export function formatPremiere(airedFrom: string | null): string {
-	return airedFrom ? `Estreia ${premiereFormat.format(new Date(airedFrom))}` : 'Sem data';
+export function formatPremiere(startDate: PartialDate | null): string {
+	if (!startDate?.month) return 'Sem data';
+	const { year, month, day } = startDate;
+	return day ? `Estreia ${premiereFormat.format(utcDate(year, month, day))}` : `Estreia ${monthShortFormat.format(utcDate(year, month))} ${year}`;
+}
+
+/**
+ * Heading of a month block.
+ * @example formatMonthTitle(2027, 1) // 'Janeiro 2027'
+ */
+export function formatMonthTitle(year: number, month: number): string {
+	const name = monthLongFormat.format(utcDate(year, month));
+	return `${name.charAt(0).toUpperCase()}${name.slice(1)} ${year}`;
 }

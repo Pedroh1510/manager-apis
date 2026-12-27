@@ -2,7 +2,7 @@ import type { AnimeType, SeasonName } from '../services/types';
 import { MIN_SEASON_YEAR, currentSeason, maxSeasonYear } from './seasons';
 
 export type SeasonSort = 'popularity' | 'score' | 'weekday';
-export type SeasonTab = 'season' | 'upcoming';
+export type SeasonTab = 'season' | 'upcoming' | 'undated';
 
 export interface SeasonParams {
 	year: number;
@@ -16,7 +16,7 @@ export interface SeasonParams {
 const SEASON_WORDS: Record<string, SeasonName> = { inverno: 'winter', primavera: 'spring', verao: 'summer', outono: 'fall' };
 const TYPE_WORDS: Record<string, AnimeType> = { tv: 'tv', ona: 'ona', filme: 'movie', ova: 'ova', especial: 'special' };
 const SORT_WORDS: Record<string, SeasonSort> = { popularidade: 'popularity', score: 'score', dia: 'weekday' };
-const UPCOMING_WORD = 'anunciados';
+const TAB_WORDS: Record<string, SeasonTab> = { anunciados: 'upcoming', 'sem-data': 'undated' };
 
 const wordFor = <T extends string>(words: Record<string, T>, value: T) => Object.keys(words).find((word) => words[word] === value) as string;
 
@@ -36,7 +36,7 @@ export function parseSeasonParams(search: URLSearchParams, today: Date): SeasonP
 		season: SEASON_WORDS[search.get('estacao') ?? ''] ?? currentSeason(today).season,
 		type: TYPE_WORDS[search.get('tipo') ?? ''] ?? 'tv',
 		sort: SORT_WORDS[search.get('ordem') ?? ''] ?? 'popularity',
-		tab: search.get('aba') === UPCOMING_WORD ? 'upcoming' : 'season'
+		tab: TAB_WORDS[search.get('aba') ?? ''] ?? 'season'
 	};
 }
 
@@ -52,6 +52,6 @@ export function seasonParamsToSearch(params: SeasonParams, today: Date): URLSear
 	if (!isCurrent) search.set('estacao', wordFor(SEASON_WORDS, params.season));
 	if (params.type !== 'tv') search.set('tipo', wordFor(TYPE_WORDS, params.type));
 	if (params.sort !== 'popularity') search.set('ordem', wordFor(SORT_WORDS, params.sort));
-	if (params.tab === 'upcoming') search.set('aba', UPCOMING_WORD);
+	if (params.tab !== 'season') search.set('aba', wordFor(TAB_WORDS, params.tab));
 	return search;
 }

@@ -19,6 +19,7 @@ export function seasonItem(overrides: Partial<AnimeSeasonItem> = {}): AnimeSeaso
 		members: 450000,
 		status: 'airing',
 		airedFrom: '2026-10-04T00:00:00+00:00',
+		startDate: { year: 2026, month: 10, day: 4 },
 		broadcast: { day: 'saturday', time: '23:00' },
 		studios: ['Madhouse'],
 		genres: ['Adventure', 'Drama', 'Fantasy'],

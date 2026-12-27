@@ -20,6 +20,15 @@ const ITEMS = [
 	seasonItem({ id: 3, title: 'Kusuriya no Hitorigoto', titleEnglish: 'The Apothecary Diaries', members: 700, score: null, broadcast: null })
 ];
 
+const ANNOUNCED = [
+	seasonItem({ id: 11, title: 'Abril', members: 900, startDate: { year: 2027, month: 4, day: null } }),
+	seasonItem({ id: 12, title: 'Janeiro menor', members: 100, startDate: { year: 2027, month: 1, day: 9 } }),
+	seasonItem({ id: 13, title: 'Janeiro maior', members: 300, startDate: { year: 2027, month: 1, day: null } }),
+	seasonItem({ id: 14, title: 'Sem nada', members: 200, startDate: null }),
+	seasonItem({ id: 15, title: 'Mushoku Tensei III Part 2', members: 800, startDate: { year: 2027, month: null, day: null } }),
+	seasonItem({ id: 16, title: 'Adulto sem data', members: 700, startDate: null, isAdult: true })
+];
+
 beforeEach(() => {
 	vi.resetAllMocks();
 	vi.useFakeTimers({ toFake: ['Date'] });
@@ -89,6 +98,47 @@ describe('AnimeSeasonPage', () => {
 		for (const name of ['Temporada anterior', 'Próxima temporada']) expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
 		for (const name of ['Ano', 'Estação', 'Ordenar por']) expect(screen.queryByRole('combobox', { name })).not.toBeInTheDocument();
 		expect(cardTitles()).toEqual(['Sousou no Frieren', 'Kusuriya no Hitorigoto', 'Dandadan']);
+	});
+
+	it('upcoming tab shows only dated anime in month blocks', async () => {
+		vi.mocked(api.fetchUpcomingAnime).mockResolvedValue(seasonList(ANNOUNCED));
+		renderPage('/anime/temporadas?aba=anunciados');
+		await screen.findAllByTestId('season-card');
+		const block = (name: string) => within(screen.getByRole('region', { name })).getAllByRole('heading', { level: 3 }).map((title) => title.textContent);
+		expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Janeiro 2027', 'Abril 2027']);
+		expect(block('Janeiro 2027')).toEqual(['Janeiro maior', 'Janeiro menor']);
+		expect(block('Abril 2027')).toEqual(['Abril']);
+		expect(screen.queryByText('Sem nada')).not.toBeInTheDocument();
+	});
+
+	it('undated tab shows only undated anime in one grid, reusing the upcoming request', async () => {
+		vi.mocked(api.fetchUpcomingAnime).mockResolvedValue(seasonList(ANNOUNCED));
+		renderPage('/anime/temporadas?aba=anunciados');
+		await screen.findAllByTestId('season-card');
+		fireEvent.click(screen.getByRole('button', { name: 'Sem data' }));
+
+		expect(location()).toBe('/anime/temporadas?aba=sem-data');
+		expect(screen.getByRole('heading', { name: 'Anunciados sem data', level: 1 })).toBeInTheDocument();
+		expect(screen.getByRole('button', { name: 'Sem data' })).toHaveAttribute('aria-pressed', 'true');
+		expect(screen.getAllByTestId('season-grid')).toHaveLength(1);
+		expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument();
+		expect(cardTitles()).toEqual(['Mushoku Tensei III Part 2', 'Sem nada']);
+		expect(api.fetchUpcomingAnime).toHaveBeenCalledTimes(1);
+		for (const name of ['Ano', 'Estação', 'Ordenar por']) expect(screen.queryByRole('combobox', { name })).not.toBeInTheDocument();
+	});
+
+	it('undated tab keeps the search, type and adult filters', async () => {
+		vi.mocked(api.fetchUpcomingAnime).mockResolvedValue(seasonList(ANNOUNCED));
+		renderPage('/anime/temporadas?aba=sem-data');
+		await screen.findAllByTestId('season-card');
+		fireEvent.click(screen.getByRole('switch', { name: 'Mostrar conteúdo adulto' }));
+		expect(cardTitles()).toEqual(['Mushoku Tensei III Part 2', 'Adulto sem data', 'Sem nada']);
+		fireEvent.change(screen.getByRole('searchbox', { name: 'Buscar anime' }), { target: { value: 'adulto' } });
+		expect(cardTitles()).toEqual(['Adulto sem data']);
+		fireEvent.click(screen.getByRole('button', { name: 'Filme' }));
+		await screen.findAllByTestId('season-card');
+		expect(api.fetchUpcomingAnime).toHaveBeenLastCalledWith('movie');
+		expect(location()).toBe('/anime/temporadas?tipo=filme&aba=sem-data');
 	});
 
 	it('weekday sort groups by day', async () => {
@@ -188,11 +238,11 @@ describe('AnimeSeasonPage', () => {
 		const many = Array.from({ length: 500 }, (_, index) => seasonItem({ id: index + 1, title: `Anime ${index + 1}` }));
 		vi.mocked(api.fetchUpcomingAnime).mockResolvedValueOnce(seasonList(many, true));
 		const truncated = renderPage('/anime/temporadas?aba=anunciados');
-		expect(await screen.findByText('Mostrando os primeiros 500 anunciados')).toBeInTheDocument();
+		expect(await screen.findByText('Lista limitada aos 500 animes mais populares ainda não lançados')).toBeInTheDocument();
 		truncated.unmount();
 
 		renderPage('/anime/temporadas?aba=anunciados');
 		await screen.findAllByTestId('season-card');
-		expect(screen.queryByText(/Mostrando os primeiros/)).not.toBeInTheDocument();
+		expect(screen.queryByText(/Lista limitada/)).not.toBeInTheDocument();
 	});
 });

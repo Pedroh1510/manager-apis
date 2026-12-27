@@ -17,6 +17,7 @@ describe('seasonParams', () => {
 		const sorts = { popularidade: 'popularity', score: 'score', dia: 'weekday' };
 		for (const [word, sort] of Object.entries(sorts)) expect(parse(`ordem=${word}`).sort).toBe(sort);
 		expect(parse('aba=anunciados').tab).toBe('upcoming');
+		expect(parse('aba=sem-data').tab).toBe('undated');
 
 		for (const invalid of ['ano=1800', 'ano=x', 'ano=2028', 'estacao=autumn', 'tipo=music', 'ordem=nome', 'aba=x']) {
 			expect(parse(invalid)).toEqual(DEFAULTS);
@@ -27,5 +28,6 @@ describe('seasonParams', () => {
 		expect(seasonParamsToSearch(parse(''), TODAY).toString()).toBe('');
 		expect(seasonParamsToSearch({ year: 2027, season: 'winter', type: 'special', sort: 'weekday', tab: 'upcoming' }, TODAY).toString())
 			.toBe('ano=2027&estacao=inverno&tipo=especial&ordem=dia&aba=anunciados');
+		expect(seasonParamsToSearch({ ...parse(''), tab: 'undated' }, TODAY).toString()).toBe('aba=sem-data');
 	});
 });

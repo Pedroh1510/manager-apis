@@ -8,10 +8,24 @@ import { SeasonResults } from '../components/SeasonResults';
 import { useAnimeSeason } from '../hooks/useAnimeSeason';
 import { useSeasonParams } from '../hooks/useSeasonParams';
 import { filterSeasonItems } from '../lib/filterSeasonItems';
-import type { SeasonTab } from '../lib/seasonParams';
+import type { SeasonParams, SeasonTab } from '../lib/seasonParams';
 import { seasonTitle } from '../lib/seasons';
+import { hasPremiereMonth } from '../lib/sortSeasonItems';
+import type { AnimeSeasonItem } from '../services/types';
 
-const TABS: { tab: SeasonTab; label: string }[] = [{ tab: 'season', label: 'Temporada' }, { tab: 'upcoming', label: 'Anunciados' }];
+const TABS: { tab: SeasonTab; label: string }[] = [
+	{ tab: 'season', label: 'Temporada' }, { tab: 'upcoming', label: 'Anunciados' }, { tab: 'undated', label: 'Sem data' }
+];
+
+function pageTitle(params: SeasonParams): string {
+	if (params.tab === 'season') return seasonTitle(params);
+	return params.tab === 'upcoming' ? 'Anunciados' : 'Anunciados sem data';
+}
+
+/** "Anunciados" and "Sem data" come in one list; the premiere month tells them apart. */
+function isInTab(item: AnimeSeasonItem, tab: SeasonTab): boolean {
+	return tab === 'season' || hasPremiereMonth(item) === (tab === 'upcoming');
+}
 
 function TabSwitch({ tab, onTab }: { tab: SeasonTab; onTab: (tab: SeasonTab) => void }) {
 	return (
@@ -27,7 +41,7 @@ function TabSwitch({ tab, onTab }: { tab: SeasonTab; onTab: (tab: SeasonTab) => 
 }
 
 /**
- * Anime by season from AniList: navigate seasons or the upcoming list, filter, sort, search, and jump to Sonarr.
+ * Anime by season from AniList: navigate seasons or the upcoming lists (dated and undated), filter, sort, search, and jump to Sonarr.
  * @example <Route path='anime/temporadas' element={<AnimeSeasonPage />} />
  */
 export function AnimeSeasonPage() {
@@ -37,16 +51,16 @@ export function AnimeSeasonPage() {
 	const [isAdultShown, setAdultShown] = useState(false);
 	const list = useAnimeSeason(params);
 	const isSonarrOn = useServerConfig().data?.sonarr === true;
-	const isUpcoming = params.tab === 'upcoming';
+	const isUpcoming = params.tab !== 'season';
 	const sort = isUpcoming ? 'popularity' : params.sort;
-	const allowed = (list.data?.items ?? []).filter((item) => isAdultShown || !item.isAdult);
+	const allowed = (list.data?.items ?? []).filter((item) => isInTab(item, params.tab) && (isAdultShown || !item.isAdult));
 	return (
 		<div className='mx-auto max-w-screen-2xl space-y-4'>
-			<PageHeader title={isUpcoming ? 'Anunciados' : seasonTitle(params)} actions={<TabSwitch tab={params.tab} onTab={(tab) => updateParams({ tab })} />} />
+			<PageHeader title={pageTitle(params)} actions={<TabSwitch tab={params.tab} onTab={(tab) => updateParams({ tab })} />} />
 			{!isUpcoming && <SeasonNavigation value={params} onGo={({ year, season }) => updateParams({ year, season })} />}
 			<SeasonFilters type={params.type} onType={(type) => updateParams({ type })} sort={isUpcoming ? null : params.sort} onSort={(value) => updateParams({ sort: value })}
 				search={search} onSearch={setSearch} isAdultShown={isAdultShown} onAdultShown={setAdultShown} />
-			<SeasonResults list={list} visibleItems={filterSeasonItems(allowed, search)} sort={sort} isUpcoming={isUpcoming} isSonarrOn={isSonarrOn} />
+			<SeasonResults list={list} visibleItems={filterSeasonItems(allowed, search)} sort={sort} tab={params.tab} isSonarrOn={isSonarrOn} />
 		</div>
 	);
 }
