@@ -33,7 +33,7 @@ describe('startServer', () => {
     expect(lines).toHaveLength(1)
     const boot = JSON.parse(lines[0])
     expect(boot.port).toBe(port)
-    expect(boot.integrations).toEqual({ qbittorrent: true, sonarr: false, sonarrUpload: false, tdarr: false, anilist: true })
+    expect(boot.integrations).toEqual({ qbittorrent: true, sonarr: false, sonarrUpload: false, tdarr: false, anilist: true, lingarr: false })
     expect(lines[0]).not.toContain('bob-user')
     expect(lines[0]).not.toContain('s3cr3t-pass')
   })
@@ -59,7 +59,7 @@ describe('startServer', () => {
     const running = await startServer({ PORT: String(port), SONARR_URL: 'http://sonarr:8989', SONARR_API_KEY: 'k3y-abc' }, (line) => lines.push(line))
     await running.close()
 
-    expect(JSON.parse(lines[0]).integrations).toEqual({ qbittorrent: false, sonarr: true, sonarrUpload: false, tdarr: false, anilist: true })
+    expect(JSON.parse(lines[0]).integrations).toEqual({ qbittorrent: false, sonarr: true, sonarrUpload: false, tdarr: false, anilist: true, lingarr: false })
     expect(lines[0]).not.toContain('k3y-abc')
   })
 
@@ -76,6 +76,17 @@ describe('startServer', () => {
     const boots = lines.filter((line) => line.includes('server started')).map((line) => JSON.parse(line).integrations.tdarr)
     expect(boots).toEqual([true, false])
     expect(lines.join('\n')).not.toContain('k-tdarr')
+  })
+
+  it('boot wires the lingarr gateway from config', async () => {
+    const lines: string[] = []
+    const env = { PORT: String(await freePort()), SONARR_URL: 'http://127.0.0.1:1', SONARR_API_KEY: 'k', LINGARR_URL: 'http://127.0.0.1:1' }
+    const running = await startServer(env, (line) => lines.push(line))
+    const answer = await fetch(`http://127.0.0.1:${(running.server.address() as AddressInfo).port}/api/lingarr/series/1`)
+    await running.close()
+
+    expect(answer.status).toBe(502)
+    expect(JSON.parse(lines[0]).integrations.lingarr).toBe(true)
   })
 
   it('server wires the anilist gateway', async () => {

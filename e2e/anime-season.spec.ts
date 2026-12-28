@@ -11,7 +11,7 @@ const item = (id: number) => ({
 async function mockSeason(page: Page) {
 	await page.route('**/api/**', (route) => {
 		const { pathname } = new URL(route.request().url());
-		if (pathname === '/api/config') return route.fulfill({ json: { qbittorrent: false, sonarr: true, sonarrUpload: false, tdarr: false, anilist: true } });
+		if (pathname === '/api/config') return route.fulfill({ json: { qbittorrent: false, sonarr: true, sonarrUpload: false, tdarr: false, anilist: true, lingarr: false } });
 		if (pathname.startsWith('/api/anime/seasons/')) return route.fulfill({ json: { items: Array.from({ length: 12 }, (_, index) => item(index + 1)), truncated: false } });
 		return route.fulfill({ json: {} });
 	});

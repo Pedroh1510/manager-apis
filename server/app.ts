@@ -2,6 +2,8 @@ import express, { type Express, type NextFunction, type Request, type Response }
 import { join } from 'node:path'
 import type { AnimeSeasonGateway } from './anime/anilistGateway.js'
 import { createAnimeSeasonRoutes } from './anime/animeSeasonRoutes.js'
+import type { LingarrGateway } from './lingarr/lingarrGateway.js'
+import { createLingarrRoutes } from './lingarr/lingarrRoutes.js'
 import type { JsonLogger } from './logger.js'
 import type { QbittorrentGateway } from './qbittorrent/qbittorrentGateway.js'
 import { createQbittorrentRoutes } from './qbittorrent/qbittorrentRoutes.js'
@@ -25,12 +27,14 @@ export interface AppDeps {
   tdarr: TdarrGateway | null
   /** Never null: AniList needs no credentials (door 1). */
   animeSeasons: AnimeSeasonGateway
+  /** null when LINGARR_URL is absent. */
+  lingarr: LingarrGateway | null
   logger: JsonLogger
 }
 
 /**
  * The SPA and its `/api` on one origin; used by `server/index.ts` and by the tests alike.
- * @example createApp({ staticDir: 'dist', qbittorrent: null, sonarr: null, uploads: null, tdarr: null, animeSeasons, logger }).listen(3002)
+ * @example createApp({ staticDir: 'dist', qbittorrent: null, sonarr: null, uploads: null, tdarr: null, animeSeasons, lingarr: null, logger }).listen(3002)
  */
 export function createApp(deps: AppDeps): Express {
   const app = express()
@@ -41,6 +45,7 @@ export function createApp(deps: AppDeps): Express {
     sonarrUpload: deps.uploads !== null,
     tdarr: deps.tdarr !== null,
     anilist: true,
+    lingarr: deps.lingarr !== null,
   }))
   // Before express.json: an upload body is a raw stream written straight to disk.
   app.use('/api/sonarr/uploads', createUploadRoutes(deps.uploads))
@@ -50,6 +55,7 @@ export function createApp(deps: AppDeps): Express {
   app.use('/api/sonarr', createSonarrRoutes(deps.sonarr, deps.logger, deps.uploads?.dir ?? null))
   app.use('/api/tdarr', createTdarrRoutes(deps.tdarr, deps.logger))
   app.use('/api/anime', createAnimeSeasonRoutes(deps.animeSeasons, deps.logger))
+  app.use('/api/lingarr', createLingarrRoutes(deps.lingarr, deps.sonarr, deps.logger))
   app.use('/api', (req, res) => {
     const path = req.originalUrl.split('?')[0]
     res.status(404).json({ error: `rota não encontrada: ${req.method} ${path}` })

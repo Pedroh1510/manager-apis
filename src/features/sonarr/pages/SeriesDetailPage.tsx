@@ -11,6 +11,7 @@ import { SeasonSection } from '../components/SeasonSection';
 import { SeriesPoster } from '../components/SeriesPoster';
 import { SeriesStatusBadge } from '../components/SeriesStatusBadge';
 import { SonarrError } from '../components/SonarrError';
+import { TranslationSwitch } from '../components/TranslationSwitch';
 import { useSeriesDetail } from '../hooks/useSeries';
 import { useSeriesActions, type ActionTarget } from '../hooks/useSeriesActions';
 import { formatBytes } from '../lib/formatSeries';
@@ -76,7 +77,10 @@ function SeriesHeader({ series }: { series: SeriesDetail }) {
 					<span>{formatBytes(series.sizeOnDisk)}</span>
 					<span>{`${series.episodeFileCount}/${series.episodeCount} episódios`}</span>
 				</p>
-				<UploadShortcut seriesId={series.id} />
+				<div className='flex flex-wrap items-center gap-x-4 gap-y-2'>
+					<UploadShortcut seriesId={series.id} />
+					<TranslationSwitch seriesId={series.id} />
+				</div>
 			</div>
 		</header>
 	);

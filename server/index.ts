@@ -6,6 +6,7 @@ import { createApp } from './app.js'
 import { parseServerConfig, type ServerEnv } from './config.js'
 import { GraphqlAniListGateway } from './anime/anilistGateway.js'
 import { CachedSeasonGateway } from './anime/cachedSeasonGateway.js'
+import { FetchLingarrGateway } from './lingarr/lingarrGateway.js'
 import { createJsonLogger, type LineWriter } from './logger.js'
 import { CtrlQbittorrentGateway } from './qbittorrent/qbittorrentGateway.js'
 import { FetchSonarrGateway } from './sonarr/sonarrGateway.js'
@@ -37,12 +38,13 @@ export async function startServer(env: ServerEnv, write?: LineWriter): Promise<R
   const tdarr = config.tdarr ? new FetchTdarrGateway(config.tdarr) : null
   // One gateway, so one rate limiter and one cache for the whole process (doors 2 and 3).
   const animeSeasons = new CachedSeasonGateway(new GraphqlAniListGateway(config.anilist))
-  const app = createApp({ staticDir: STATIC_DIR, qbittorrent, sonarr, uploads, tdarr, animeSeasons, logger })
+  const lingarr = config.lingarr ? new FetchLingarrGateway(config.lingarr) : null
+  const app = createApp({ staticDir: STATIC_DIR, qbittorrent, sonarr, uploads, tdarr, animeSeasons, lingarr, logger })
   const server: Server = await new Promise((resolve) => {
     const listening = app.listen(config.port, () => resolve(listening))
   })
   server.requestTimeout = REQUEST_TIMEOUT_MS
-  const integrations = { qbittorrent: qbittorrent !== null, sonarr: sonarr !== null, sonarrUpload: uploads !== null, tdarr: tdarr !== null, anilist: true }
+  const integrations = { qbittorrent: qbittorrent !== null, sonarr: sonarr !== null, sonarrUpload: uploads !== null, tdarr: tdarr !== null, anilist: true, lingarr: lingarr !== null }
   logger.info('server started', { port: config.port, integrations })
   return { server, close: () => new Promise((resolve) => server.close(() => resolve())) }
 }

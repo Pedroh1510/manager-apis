@@ -18,6 +18,11 @@ export interface TdarrConfig {
   apiKey: string | null
 }
 
+/** Lingarr runs without auth on the internal network, so there is no key. */
+export interface LingarrConfig {
+  url: string
+}
+
 export interface ServerConfig {
   port: number
   /** null when QBITTORRENT_URL is absent: the integration is disabled, not broken. */
@@ -30,6 +35,8 @@ export interface ServerConfig {
   tdarr: TdarrConfig | null
   /** Never null: AniList is public, so ANILIST_URL only overrides the default (door 1). */
   anilist: AniListConfig
+  /** null when LINGARR_URL is absent. */
+  lingarr: LingarrConfig | null
 }
 
 export interface AniListConfig {
@@ -55,7 +62,7 @@ const MAX_PORT = 65535
  */
 export function parseServerConfig(env: ServerEnv): ServerConfig {
   const sonarr = parseSonarr(env)
-  return { port: parsePort(env.PORT), qbittorrent: parseQbittorrent(env), sonarr, sonarrUpload: parseSonarrUpload(env, sonarr), tdarr: parseTdarr(env), anilist: parseAniList(env) }
+  return { port: parsePort(env.PORT), qbittorrent: parseQbittorrent(env), sonarr, sonarrUpload: parseSonarrUpload(env, sonarr), tdarr: parseTdarr(env), anilist: parseAniList(env), lingarr: parseLingarr(env) }
 }
 
 function parsePort(raw: string | undefined): number {
@@ -94,6 +101,13 @@ function parseTdarr(env: ServerEnv): TdarrConfig | null {
 function parseAniList(env: ServerEnv): AniListConfig {
   const url = env.ANILIST_URL || DEFAULT_ANILIST_URL
   assertHttpUrl('ANILIST_URL', url)
+  return { url }
+}
+
+function parseLingarr(env: ServerEnv): LingarrConfig | null {
+  const url = env.LINGARR_URL
+  if (!url) return null
+  assertHttpUrl('LINGARR_URL', url)
   return { url }
 }
 
