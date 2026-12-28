@@ -34,6 +34,9 @@ export interface SeasonDetail {
 	episodes: EpisodeDetail[];
 }
 
+/** `GET /api/lingarr/series/:id`; `unavailable` when Lingarr has not synced the series yet. */
+export type SeriesTranslation = { state: 'on' | 'off' } | { state: 'unavailable'; message: string };
+
 /** One alternate name across its seasons; `seasonNumbers: []` means the whole series. */
 export interface AlternateTitle {
 	title: string;

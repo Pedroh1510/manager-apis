@@ -33,7 +33,7 @@ beforeEach(() => {
 	vi.resetAllMocks();
 	vi.useFakeTimers({ toFake: ['Date'] });
 	vi.setSystemTime(new Date(2026, 9, 18, 12));
-	vi.mocked(configApi.fetchServerConfig).mockResolvedValue({ qbittorrent: false, sonarr: true, sonarrUpload: false, tdarr: false, anilist: true });
+	vi.mocked(configApi.fetchServerConfig).mockResolvedValue({ qbittorrent: false, sonarr: true, sonarrUpload: false, tdarr: false, anilist: true, lingarr: false });
 	vi.mocked(api.fetchAnimeSeason).mockResolvedValue(seasonList(ITEMS));
 	vi.mocked(api.fetchUpcomingAnime).mockResolvedValue(seasonList(ITEMS));
 });
@@ -165,7 +165,7 @@ describe('AnimeSeasonPage', () => {
 		expect(await screen.findAllByRole('link', { name: 'Adicionar no Sonarr' })).toHaveLength(3);
 		on.unmount();
 
-		vi.mocked(configApi.fetchServerConfig).mockResolvedValue({ qbittorrent: false, sonarr: false, sonarrUpload: false, tdarr: false, anilist: true });
+		vi.mocked(configApi.fetchServerConfig).mockResolvedValue({ qbittorrent: false, sonarr: false, sonarrUpload: false, tdarr: false, anilist: true, lingarr: false });
 		renderPage();
 		await screen.findAllByTestId('season-card');
 		await waitFor(() => expect(configApi.fetchServerConfig).toHaveBeenCalledTimes(2));

@@ -14,6 +14,7 @@ import type {
 	SeriesDetail,
 	SeriesLookupResult,
 	SeriesSummary,
+	SeriesTranslation,
 	SonarrStatus,
 	StuckDownload,
 	UploadedFile
@@ -37,6 +38,17 @@ export async function fetchSonarrStatus(): Promise<SonarrStatus> {
 /** Served by server/ from Sonarr's local cover, cached for a day by the browser. */
 export function seriesPosterUrl(seriesId: number): string {
 	return `/api/sonarr/series/${seriesId}/poster`;
+}
+
+export async function fetchSeriesTranslation(seriesId: number): Promise<SeriesTranslation> {
+	const { data } = await serverHttp.get<SeriesTranslation>(`/lingarr/series/${seriesId}`);
+	return data;
+}
+
+/** Resolves to the saved state. */
+export async function setSeriesTranslation(seriesId: number, enabled: boolean): Promise<SeriesTranslation> {
+	const { data } = await serverHttp.put<SeriesTranslation>(`/lingarr/series/${seriesId}`, { enabled });
+	return data;
 }
 
 export async function setEpisodesMonitored(episodeIds: number[], monitored: boolean): Promise<void> {

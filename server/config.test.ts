@@ -99,6 +99,12 @@ describe('parseServerConfig', () => {
     expect(parseServerConfig({})).not.toHaveProperty(REMOVED_FLAG)
   })
 
+  it('lingarr is off without LINGARR_URL and needs no key', () => {
+    expect(parseServerConfig({}).lingarr).toBeNull()
+    expect(parseServerConfig({ LINGARR_URL: 'http://lingarr:9876' }).lingarr).toEqual({ url: 'http://lingarr:9876' })
+    expect(() => parseServerConfig({ LINGARR_URL: 'ftp://x' })).toThrow('LINGARR_URL inválida: "ftp://x", esperado http(s)://host:porta')
+  })
+
   it('tdarr is disabled without TDARR_URL', () => {
     expect(parseServerConfig({}).tdarr).toBeNull()
   })

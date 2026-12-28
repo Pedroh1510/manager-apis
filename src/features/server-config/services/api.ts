@@ -10,6 +10,8 @@ export interface ServerConfig {
 	tdarr: boolean;
 	/** Always true on the server (ANILIST_URL has a default): the season page shows. */
 	anilist: boolean;
+	/** LINGARR_URL is set: the series page shows the translation switch. */
+	lingarr: boolean;
 }
 
 export async function fetchServerConfig(): Promise<ServerConfig> {
