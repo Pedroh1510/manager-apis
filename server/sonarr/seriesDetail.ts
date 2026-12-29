@@ -46,6 +46,8 @@ export interface SeriesSummary {
   network: string
   episodeFileCount: number
   episodeCount: number
+  /** bytes; 0 without files */
+  sizeOnDisk: number
   /** ISO date; empty when Sonarr omits it */
   added: string
 }
@@ -77,7 +79,6 @@ export interface AlternateTitle {
 export interface SeriesDetail extends Omit<SeriesSummary, 'alternateTitles' | 'added'> {
   alternateTitles: AlternateTitle[]
   overview: string
-  sizeOnDisk: number
   seasons: SeasonDetail[]
 }
 
@@ -106,6 +107,7 @@ export function toSeriesSummary(series: RawSeries): SeriesSummary {
     network: series.network ?? '',
     episodeFileCount: series.statistics?.episodeFileCount ?? 0,
     episodeCount: series.statistics?.episodeCount ?? 0,
+    sizeOnDisk: series.statistics?.sizeOnDisk ?? 0,
     added: series.added ?? '',
   }
 }
@@ -116,7 +118,7 @@ export function toSeriesSummary(series: RawSeries): SeriesSummary {
  */
 export function buildSeriesDetail(series: RawSeries, episodes: RawEpisode[], files: RawEpisodeFile[], now: Date): SeriesDetail {
   const filesById = new Map(files.map(({ id, size }) => [id, { id, size }]))
-  const { id, title, year, status, network, episodeFileCount, episodeCount } = toSeriesSummary(series)
+  const { id, title, year, status, network, episodeFileCount, episodeCount, sizeOnDisk } = toSeriesSummary(series)
   const seasons = [...series.seasons].sort(compareSeasons).map((season) => ({
     seasonNumber: season.seasonNumber,
     monitored: season.monitored ?? false,
@@ -125,10 +127,9 @@ export function buildSeriesDetail(series: RawSeries, episodes: RawEpisode[], fil
     episodes: episodesOfSeason(episodes, season.seasonNumber, filesById, now),
   }))
   return {
-    id, title, year, status, network, episodeFileCount, episodeCount,
+    id, title, year, status, network, episodeFileCount, episodeCount, sizeOnDisk,
     alternateTitles: groupAlternateTitles(title, series.alternateTitles ?? []),
     overview: series.overview ?? '',
-    sizeOnDisk: series.statistics?.sizeOnDisk ?? 0,
     seasons,
   }
 }

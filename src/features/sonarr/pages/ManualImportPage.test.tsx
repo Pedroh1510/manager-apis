@@ -29,7 +29,7 @@ const unknown: ImportCandidate = {
   quality: 'HDTV-720p', languages: ['Unknown'], releaseGroup: 'mi', rejections: ['Unknown Series'],
 }
 const summary = (id: number, title: string): SeriesSummary => ({
-  id, title, alternateTitles: [], year: 2000, status: 'ended', network: '', episodeFileCount: 0, episodeCount: 0, added: '',
+  id, title, alternateTitles: [], year: 2000, status: 'ended', network: '', episodeFileCount: 0, episodeCount: 0, sizeOnDisk: 0, added: '',
 })
 const severanceDetail: SeriesDetail = {
   id: 2, title: 'Severance', alternateTitles: [], year: 2022, status: 'continuing', network: '', overview: '', sizeOnDisk: 0, episodeFileCount: 0, episodeCount: 0,

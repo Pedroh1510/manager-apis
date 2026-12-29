@@ -11,10 +11,10 @@ vi.mock('../services/api', async (importOriginal) => ({
 }))
 
 const acao: SeriesSummary = {
-  id: 2, title: 'Ação Total', alternateTitles: ['Action Total'], year: 2021, status: 'continuing', network: 'X', episodeFileCount: 10, episodeCount: 12, added: '2024-03-01T10:00:00Z',
+  id: 2, title: 'Ação Total', alternateTitles: ['Action Total'], year: 2021, status: 'continuing', network: 'X', episodeFileCount: 10, episodeCount: 12, sizeOnDisk: 0, added: '2024-03-01T10:00:00Z',
 }
 const wire: SeriesSummary = {
-  id: 1, title: 'The Wire', alternateTitles: [], year: 2002, status: 'ended', network: 'HBO', episodeFileCount: 60, episodeCount: 60, added: '2020-01-01T10:00:00Z',
+  id: 1, title: 'The Wire', alternateTitles: [], year: 2002, status: 'ended', network: 'HBO', episodeFileCount: 60, episodeCount: 60, sizeOnDisk: 0, added: '2020-01-01T10:00:00Z',
 }
 const httpError = (status: number, error: string) => ({ isAxiosError: true, response: { status, data: { error } }, message: 'x' })
 const cards = () => screen.queryAllByRole('link').filter((link) => link.getAttribute('href')?.startsWith('/sonarr/'))
@@ -145,6 +145,19 @@ describe('SeriesLibraryPage', () => {
       await screen.findByText('Lost')
       expect(screen.getByRole('combobox', { name: 'Ordenar por' })).toHaveValue('year')
       expect(titles()).toEqual(['Soon', 'Ação Total', 'Lost', 'The Wire'])
+    })
+
+    it('offers the largest size sort last and reads it from the url', async () => {
+      vi.mocked(api.fetchSeriesList).mockResolvedValue([{ ...acao, sizeOnDisk: 500 }, lost, { ...wire, sizeOnDisk: 9000 }])
+      renderWithProviders(<SeriesLibraryPage />, { route: '/sonarr?sort=size' })
+      await screen.findByText('Lost')
+
+      const select = screen.getByRole('combobox', { name: 'Ordenar por' })
+      expect(select).toHaveValue('size')
+      expect(within(select).getAllByRole('option').map((option) => option.textContent)).toEqual([
+        'Título', 'Ano', 'Mais faltando', 'Adicionadas recentemente', 'Maior tamanho',
+      ])
+      expect(titles()).toEqual(['The Wire', 'Ação Total', 'Lost'])
     })
   })
 })

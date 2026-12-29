@@ -5,7 +5,7 @@ import type { SeriesSummary } from '../services/types'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 
 function series(overrides: Partial<SeriesSummary>): SeriesSummary {
-  return { id: 1, title: 'The Wire', alternateTitles: [], year: 2002, status: 'ended', network: 'HBO', episodeFileCount: 60, episodeCount: 60, added: '', ...overrides }
+  return { id: 1, title: 'The Wire', alternateTitles: [], year: 2002, status: 'ended', network: 'HBO', episodeFileCount: 60, episodeCount: 60, sizeOnDisk: 0, added: '', ...overrides }
 }
 
 describe('SeriesCard', () => {
@@ -16,6 +16,16 @@ describe('SeriesCard', () => {
       expect(screen.getByText(label)).toBeInTheDocument()
       unmount()
     }
+  })
+
+  it('shows the size on disk next to the episode count', () => {
+    renderWithProviders(<SeriesCard series={series({ episodeFileCount: 12, episodeCount: 24, sizeOnDisk: 1610612736 })} />)
+    expect(screen.getByText('12/24 episódios · 1.5 GB')).toBeInTheDocument()
+  })
+
+  it('shows only the episode count when nothing is on disk', () => {
+    renderWithProviders(<SeriesCard series={series({ episodeFileCount: 0, episodeCount: 24, sizeOnDisk: 0 })} />)
+    expect(screen.getByText('0/24 episódios')).toBeInTheDocument()
   })
 
   it('falls back to initials when the poster fails', () => {
