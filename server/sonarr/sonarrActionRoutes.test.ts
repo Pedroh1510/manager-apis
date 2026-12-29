@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { FakeSonarrGateway, type FakeSonarrData } from '../test/FakeSonarrGateway.js'
 import { callApp } from '../test/callApp.js'
 import { startTestApp, type TestApp } from '../test/startTestApp.js'
-import { SonarrReleaseExpiredError, SonarrSeasonNotFoundError } from './sonarrGateway.js'
+import { SonarrNoFilesError, SonarrReleaseExpiredError, SonarrSeasonNotFoundError } from './sonarrGateway.js'
 
 let app: TestApp | undefined
 
@@ -29,6 +29,9 @@ const NEW_ROUTES: [string, string, unknown?][] = [
   ['POST', '/api/sonarr/series/1/seasons/1/search'],
   ['GET', '/api/sonarr/releases?episodeId=11'],
   ['POST', '/api/sonarr/releases', { guid: 'g1', indexerId: 3 }],
+  ['DELETE', '/api/sonarr/episodes/11/file?keepMonitored=false'],
+  ['DELETE', '/api/sonarr/series/1/seasons/1/files?keepMonitored=false'],
+  ['DELETE', '/api/sonarr/series/1'],
 ]
 
 describe('sonarr action routes', () => {
@@ -127,6 +130,48 @@ describe('sonarr action routes', () => {
     const res = await call('POST', '/api/sonarr/releases', { guid: 'gone', indexerId: 3 })
     expect(res.status).toBe(404)
     expect(JSON.parse(res.body)).toEqual({ error: 'release não está mais no cache do Sonarr: refaça a busca interativa' })
+  })
+
+  it('delete routes forward the target and keepMonitored, and answer 204', async () => {
+    const gateway = await withSonarr()
+    const paths = [
+      '/api/sonarr/episodes/11/file?keepMonitored=false',
+      '/api/sonarr/episodes/11/file?keepMonitored=true',
+      '/api/sonarr/series/1/seasons/0/files?keepMonitored=false',
+      '/api/sonarr/series/1/seasons/2/files?keepMonitored=true',
+      '/api/sonarr/series/1',
+    ]
+    for (const path of paths) expect((await call('DELETE', path)).status, path).toBe(204)
+    expect(gateway.calls).toEqual([
+      'deleteEpisodeFile:11:false', 'deleteEpisodeFile:11:true', 'deleteSeasonFiles:1:0:false', 'deleteSeasonFiles:1:2:true', 'deleteSeries:1',
+    ])
+  })
+
+  it('invalid delete input returns 400 without calling sonarr', async () => {
+    const gateway = await withSonarr()
+    const cases: [string, string][] = [
+      ['/api/sonarr/episodes/0/file?keepMonitored=false', 'id de episódio inválido: "0"'],
+      ['/api/sonarr/episodes/1.5/file?keepMonitored=false', 'id de episódio inválido: "1.5"'],
+      ['/api/sonarr/episodes/11/file', 'keepMonitored inválido: recebido "undefined", esperado true ou false'],
+      ['/api/sonarr/episodes/11/file?keepMonitored=sim', 'keepMonitored inválido: recebido "sim", esperado true ou false'],
+      ['/api/sonarr/series/-1/seasons/1/files?keepMonitored=false', 'id de série inválido: "-1"'],
+      ['/api/sonarr/series/1/seasons/x/files?keepMonitored=false', 'temporada inválida: "x"'],
+      ['/api/sonarr/series/1/seasons/1/files', 'keepMonitored inválido'],
+      ['/api/sonarr/series/abc', 'id de série inválido: "abc"'],
+    ]
+    for (const [path, message] of cases) {
+      const res = await call('DELETE', path)
+      expect(res.status, path).toBe(400)
+      expect(JSON.parse(res.body).error).toContain(message)
+    }
+    expect(gateway.calls).toEqual([])
+  })
+
+  it('deleting a target without files returns 404', async () => {
+    await withSonarr({ writeError: new SonarrNoFilesError('episódio 11') })
+    const res = await call('DELETE', '/api/sonarr/episodes/11/file?keepMonitored=false')
+    expect(res.status).toBe(404)
+    expect(JSON.parse(res.body)).toEqual({ error: 'episódio 11 não tem arquivo para apagar' })
   })
 
   it('malformed json returns 400', async () => {

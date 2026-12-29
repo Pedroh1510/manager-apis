@@ -32,7 +32,7 @@ describe('deriveEpisodeState', () => {
 describe('buildSeriesDetail', () => {
   it('orders seasons newest first with specials last and episodes ascending', () => {
     const episodes = [3, 1, 2].map((n) => episode({ id: n, seasonNumber: 1, episodeNumber: n }))
-    const detail = buildSeriesDetail(series, episodes, NOW)
+    const detail = buildSeriesDetail(series, episodes, [], NOW)
 
     expect(detail.seasons.map((s) => s.seasonNumber)).toEqual([3, 2, 1, 0])
     const seasonOne = detail.seasons.find((s) => s.seasonNumber === 1)!
@@ -40,7 +40,7 @@ describe('buildSeriesDetail', () => {
   })
 
   it('maps the header and each episode with its state', () => {
-    const detail = buildSeriesDetail(series, [episode({ id: 9, seasonNumber: 2, episodeNumber: 4, title: 'Final', hasFile: true })], NOW)
+    const detail = buildSeriesDetail(series, [episode({ id: 9, seasonNumber: 2, episodeNumber: 4, title: 'Final', hasFile: true })], [], NOW)
 
     expect(detail).toMatchObject({
       id: 1, title: 'The Wire', year: 2002, status: 'ended', network: 'HBO', overview: 'Baltimore.',
@@ -48,14 +48,27 @@ describe('buildSeriesDetail', () => {
     })
     expect(detail.seasons.find((s) => s.seasonNumber === 2)).toEqual({
       seasonNumber: 2, monitored: true, episodeFileCount: 1, episodeCount: 2,
-      episodes: [{ id: 9, episodeNumber: 4, title: 'Final', airDateUtc: '2020-01-01T00:00:00Z', state: 'downloaded', monitored: true }],
+      episodes: [{ id: 9, episodeNumber: 4, title: 'Final', airDateUtc: '2020-01-01T00:00:00Z', state: 'downloaded', monitored: true, file: null }],
     })
     expect(detail.seasons.find((s) => s.seasonNumber === 0)?.monitored).toBe(false)
   })
 })
 
+describe('buildSeriesDetail episode files', () => {
+  it('gives each episode its file id and size, and null without a file', () => {
+    const episodes = [
+      episode({ id: 1, episodeNumber: 1, hasFile: true, episodeFileId: 501 }),
+      episode({ id: 2, episodeNumber: 2, hasFile: true, episodeFileId: 501 }),
+      episode({ id: 3, episodeNumber: 3, episodeFileId: 0 }),
+    ]
+    const detail = buildSeriesDetail(series, episodes, [{ id: 501, size: 700 }], NOW)
+    const seasonOne = detail.seasons.find((s) => s.seasonNumber === 1)!
+    expect(seasonOne.episodes.map((e) => e.file)).toEqual([{ id: 501, size: 700 }, { id: 501, size: 700 }, null])
+  })
+})
+
 describe('buildSeriesDetail alternate titles', () => {
-  const withTitles = (title: string, alternateTitles: RawSeries['alternateTitles']) => buildSeriesDetail({ ...series, title, alternateTitles }, [], NOW).alternateTitles
+  const withTitles = (title: string, alternateTitles: RawSeries['alternateTitles']) => buildSeriesDetail({ ...series, title, alternateTitles }, [], [], NOW).alternateTitles
 
   it('alternate titles group by normalized name keeping first spelling', () => {
     expect(withTitles('Attack on Titan Final', [

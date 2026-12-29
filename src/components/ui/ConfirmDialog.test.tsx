@@ -59,4 +59,10 @@ describe('ConfirmDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: /cancelar/i }))
     expect(onCancel).toHaveBeenCalledOnce()
   })
+
+  it('names the confirm button with confirmLabel', () => {
+    render(<ConfirmDialog open title='Apagar' message='Tem certeza?' confirmLabel='Apagar' onConfirm={vi.fn()} onCancel={vi.fn()} />)
+    expect(screen.getByRole('button', { name: 'Apagar' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Confirmar' })).not.toBeInTheDocument()
+  })
 })

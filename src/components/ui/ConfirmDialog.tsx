@@ -7,6 +7,7 @@ interface ConfirmDialogProps {
 	message: string;
 	onConfirm: () => void;
 	onCancel: () => void;
+	confirmLabel?: string;
 	/** Extra detail under the message, e.g. the list of items the action touches. */
 	children?: ReactNode;
 }
@@ -17,6 +18,7 @@ export function ConfirmDialog({
 	message,
 	onConfirm,
 	onCancel,
+	confirmLabel = 'Confirmar',
 	children
 }: ConfirmDialogProps) {
 	if (!open) return null;
@@ -42,7 +44,7 @@ export function ConfirmDialog({
 						Cancelar
 					</Button>
 					<Button variant='danger' onClick={onConfirm}>
-						Confirmar
+						{confirmLabel}
 					</Button>
 				</div>
 			</div>

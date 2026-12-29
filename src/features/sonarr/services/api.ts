@@ -67,6 +67,20 @@ export async function searchSeason(seriesId: number, seasonNumber: number): Prom
 	await serverHttp.post(`/sonarr/series/${seriesId}/seasons/${seasonNumber}/search`);
 }
 
+/** Unless `keepMonitored`, Sonarr also stops monitoring the episodes of the file. */
+export async function deleteEpisodeFile(episodeId: number, keepMonitored: boolean): Promise<void> {
+	await serverHttp.delete(`/sonarr/episodes/${episodeId}/file`, { params: { keepMonitored } });
+}
+
+export async function deleteSeasonFiles(seriesId: number, seasonNumber: number, keepMonitored: boolean): Promise<void> {
+	await serverHttp.delete(`/sonarr/series/${seriesId}/seasons/${seasonNumber}/files`, { params: { keepMonitored } });
+}
+
+/** Files included, and import lists do not add the series back. */
+export async function deleteSeries(seriesId: number): Promise<void> {
+	await serverHttp.delete(`/sonarr/series/${seriesId}`);
+}
+
 export async function fetchReleases(query: ReleaseQuery): Promise<ReleaseSummary[]> {
 	const { data } = await serverHttp.get<ReleaseSummary[]>('/sonarr/releases', { params: query });
 	return data;

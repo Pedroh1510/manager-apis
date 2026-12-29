@@ -35,11 +35,11 @@ const severanceDetail: SeriesDetail = {
   id: 2, title: 'Severance', alternateTitles: [], year: 2022, status: 'continuing', network: '', overview: '', sizeOnDisk: 0, episodeFileCount: 0, episodeCount: 0,
   seasons: [
     { seasonNumber: 2, monitored: true, episodeFileCount: 0, episodeCount: 2, episodes: [
-      { id: 123, episodeNumber: 7, title: 'Chikhai Bardo', airDateUtc: null, state: 'missing', monitored: true },
-      { id: 124, episodeNumber: 8, title: 'Sweet Vitriol', airDateUtc: null, state: 'missing', monitored: true },
+      { id: 123, episodeNumber: 7, title: 'Chikhai Bardo', airDateUtc: null, state: 'missing', monitored: true, file: null },
+      { id: 124, episodeNumber: 8, title: 'Sweet Vitriol', airDateUtc: null, state: 'missing', monitored: true, file: null },
     ] },
     { seasonNumber: 1, monitored: true, episodeFileCount: 0, episodeCount: 1, episodes: [
-      { id: 101, episodeNumber: 1, title: 'Good News About Hell', airDateUtc: null, state: 'missing', monitored: true },
+      { id: 101, episodeNumber: 1, title: 'Good News About Hell', airDateUtc: null, state: 'missing', monitored: true, file: null },
     ] },
   ],
 }

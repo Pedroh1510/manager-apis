@@ -23,6 +23,8 @@ export interface EpisodeDetail {
 	airDateUtc: string | null;
 	state: EpisodeState;
 	monitored: boolean;
+	/** Episodes of a double episode share the same file. */
+	file: { id: number; size: number } | null;
 }
 
 export interface SeasonDetail {

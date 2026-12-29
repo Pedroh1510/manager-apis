@@ -139,6 +139,18 @@ export class FakeSonarrGateway implements SonarrGateway {
     return this.data.calendar ?? []
   }
 
+  async deleteEpisodeFile(episodeId: number, keepMonitored: boolean): Promise<void> {
+    this.write(`deleteEpisodeFile:${episodeId}:${keepMonitored}`)
+  }
+
+  async deleteSeasonFiles(seriesId: number, seasonNumber: number, keepMonitored: boolean): Promise<void> {
+    this.write(`deleteSeasonFiles:${seriesId}:${seasonNumber}:${keepMonitored}`)
+  }
+
+  async deleteSeries(seriesId: number): Promise<void> {
+    this.write(`deleteSeries:${seriesId}`)
+  }
+
   private write(call: string): void {
     this.enter(call)
     if (this.data.writeError) throw this.data.writeError
