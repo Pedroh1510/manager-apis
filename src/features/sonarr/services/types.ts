@@ -12,6 +12,8 @@ export interface SeriesSummary {
 	episodeFileCount: number;
 	/** monitored episodes that already aired */
 	episodeCount: number;
+	/** bytes; 0 without files */
+	sizeOnDisk: number;
 	/** ISO date the series was added to Sonarr; empty when unknown */
 	added: string;
 }
@@ -49,7 +51,6 @@ export interface AlternateTitle {
 export interface SeriesDetail extends Omit<SeriesSummary, 'alternateTitles' | 'added'> {
 	alternateTitles: AlternateTitle[];
 	overview: string;
-	sizeOnDisk: number;
 	seasons: SeasonDetail[];
 }
 

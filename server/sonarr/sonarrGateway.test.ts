@@ -69,8 +69,19 @@ describe('FetchSonarrGateway', () => {
     expect(list[2].alternateTitles).toEqual([])
     expect(list[0].added).toBe('2024-03-01T10:00:00Z')
     expect(Object.keys(list[1]).sort()).toEqual(
-      ['added', 'alternateTitles', 'episodeCount', 'episodeFileCount', 'id', 'network', 'status', 'title', 'year'],
+      ['added', 'alternateTitles', 'episodeCount', 'episodeFileCount', 'id', 'network', 'sizeOnDisk', 'status', 'title', 'year'],
     )
+  })
+
+  it('lists the size on disk, 0 when Sonarr sends no statistics', async () => {
+    const gateway = await gatewayFor({
+      series: [
+        series({ id: 1, sortTitle: 'a', statistics: { episodeFileCount: 60, episodeCount: 60, sizeOnDisk: 1610612736 } }),
+        series({ id: 2, sortTitle: 'b', statistics: undefined }),
+      ],
+    })
+
+    expect((await gateway.listSeries()).map((item) => item.sizeOnDisk)).toEqual([1610612736, 0])
   })
 
   it('series detail joins the series and its episodes', async () => {

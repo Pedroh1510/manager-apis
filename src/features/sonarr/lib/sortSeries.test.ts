@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { sortSeries } from './sortSeries';
+import { isSeriesSort, sortSeries } from './sortSeries';
 import type { SeriesSummary } from '../services/types';
 
 function series(id: number, overrides: Partial<SeriesSummary>): SeriesSummary {
-	return { id, title: `S${id}`, alternateTitles: [], year: 2000, status: 'ended', network: '', episodeFileCount: 0, episodeCount: 0, added: '', ...overrides };
+	return { id, title: `S${id}`, alternateTitles: [], year: 2000, status: 'ended', network: '', episodeFileCount: 0, episodeCount: 0, sizeOnDisk: 0, added: '', ...overrides };
 }
 
 const ids = (list: SeriesSummary[]) => list.map((item) => item.id);
@@ -34,9 +34,22 @@ describe('sortSeries', () => {
 		expect(ids(sortSeries(tied, 'year'))).toEqual([3, 1, 2]);
 	});
 
+	it('sorts by size on disk, largest first, with title order on ties and empty series last', () => {
+		const bySize = [series(1, { sizeOnDisk: 0 }), series(2, { sizeOnDisk: 500 }), series(3, { sizeOnDisk: 9000 }), series(4, { sizeOnDisk: 500 })];
+		expect(ids(sortSeries(bySize, 'size'))).toEqual([3, 2, 4, 1]);
+	});
+
 	it('does not mutate the received list', () => {
 		const list = [series(1, { year: 2000 }), series(2, { year: 2020 })];
 		sortSeries(list, 'year');
 		expect(ids(list)).toEqual([1, 2]);
+	});
+});
+
+describe('isSeriesSort', () => {
+	it('accepts size and rejects unknown values', () => {
+		expect(isSeriesSort('size')).toBe(true);
+		expect(isSeriesSort('xyz')).toBe(false);
+		expect(isSeriesSort(null)).toBe(false);
 	});
 });

@@ -28,7 +28,7 @@ const candidate: ImportCandidate = {
   quality: 'HDTV-720p', languages: [], releaseGroup: null, rejections: ['Unknown Series'],
 }
 const summary = (id: number, title: string): SeriesSummary => ({
-  id, title, alternateTitles: [], year: 2000, status: 'ended', network: '', episodeFileCount: 0, episodeCount: 0, added: '',
+  id, title, alternateTitles: [], year: 2000, status: 'ended', network: '', episodeFileCount: 0, episodeCount: 0, sizeOnDisk: 0, added: '',
 })
 const httpError = (error: string) => ({ isAxiosError: true, response: { status: 409, data: { error } }, message: 'x' })
 
