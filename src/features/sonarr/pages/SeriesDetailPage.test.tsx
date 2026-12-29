@@ -14,7 +14,7 @@ vi.mock('../services/api', async (importOriginal) => ({
 vi.mock('../../server-config/services/api')
 
 function episode(overrides: Partial<EpisodeDetail>): EpisodeDetail {
-  return { id: 1, episodeNumber: 1, title: 'Ep', airDateUtc: '2002-06-03T01:00:00Z', state: 'downloaded', monitored: true, ...overrides }
+  return { id: 1, episodeNumber: 1, title: 'Ep', airDateUtc: '2002-06-03T01:00:00Z', state: 'downloaded', monitored: true, file: null, ...overrides }
 }
 
 function season(seasonNumber: number, episodes: EpisodeDetail[], counts = { episodeFileCount: 1, episodeCount: 2 }): SeasonDetail {

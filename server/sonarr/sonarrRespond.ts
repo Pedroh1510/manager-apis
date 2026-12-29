@@ -2,9 +2,11 @@ import type { Request, Response } from 'express'
 import type { JsonLogger } from '../logger.js'
 import {
   SonarrCommandNotFoundError,
+  SonarrEpisodeNotFoundError,
   SonarrGatewayError,
   SonarrImportFileNotFoundError,
   SonarrLookupNotFoundError,
+  SonarrNoFilesError,
   SonarrNotFoundError,
   SonarrRejectedError,
   SonarrReleaseExpiredError,
@@ -18,6 +20,8 @@ const ERROR_STATUSES: [new (...args: never[]) => Error, number][] = [
   [InvalidInputError, 400],
   [SonarrNotFoundError, 404],
   [SonarrSeasonNotFoundError, 404],
+  [SonarrEpisodeNotFoundError, 404],
+  [SonarrNoFilesError, 404],
   [SonarrReleaseExpiredError, 404],
   [SonarrLookupNotFoundError, 404],
   [SonarrImportFileNotFoundError, 404],

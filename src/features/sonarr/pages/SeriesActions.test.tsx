@@ -15,7 +15,7 @@ vi.mock('../services/api', async (importOriginal) => ({
 }))
 
 const episode = (id: number, episodeNumber: number, monitored: boolean): EpisodeDetail => ({
-  id, episodeNumber, title: `E${episodeNumber}`, airDateUtc: null, state: 'missing', monitored,
+  id, episodeNumber, title: `E${episodeNumber}`, airDateUtc: null, state: 'missing', file: null, monitored,
 })
 
 const wire: SeriesDetail = {

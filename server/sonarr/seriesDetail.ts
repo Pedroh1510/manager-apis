@@ -18,12 +18,21 @@ export interface RawSeries {
 /** The fields of a Sonarr API v3 `/episode` item this server reads. */
 export interface RawEpisode {
   id: number
+  seriesId?: number
   seasonNumber: number
   episodeNumber: number
   title: string
   airDateUtc?: string
   hasFile: boolean
   monitored: boolean
+  /** 0 or absent without a file; episodes of a double episode share it. */
+  episodeFileId?: number
+}
+
+/** The fields of a Sonarr API v3 `/episodefile` item this server reads. */
+export interface RawEpisodeFile {
+  id: number
+  size: number
 }
 
 export type EpisodeState = 'downloaded' | 'missing' | 'unaired' | 'tba'
@@ -48,6 +57,7 @@ export interface EpisodeDetail {
   airDateUtc: string | null
   state: EpisodeState
   monitored: boolean
+  file: { id: number; size: number } | null
 }
 
 export interface SeasonDetail {
@@ -102,16 +112,17 @@ export function toSeriesSummary(series: RawSeries): SeriesSummary {
 
 /**
  * Newest season first and specials last, because the airing season is the one people open.
- * @example buildSeriesDetail(series, episodes, new Date())
+ * @example buildSeriesDetail(series, episodes, files, new Date())
  */
-export function buildSeriesDetail(series: RawSeries, episodes: RawEpisode[], now: Date): SeriesDetail {
+export function buildSeriesDetail(series: RawSeries, episodes: RawEpisode[], files: RawEpisodeFile[], now: Date): SeriesDetail {
+  const filesById = new Map(files.map(({ id, size }) => [id, { id, size }]))
   const { id, title, year, status, network, episodeFileCount, episodeCount } = toSeriesSummary(series)
   const seasons = [...series.seasons].sort(compareSeasons).map((season) => ({
     seasonNumber: season.seasonNumber,
     monitored: season.monitored ?? false,
     episodeFileCount: season.statistics?.episodeFileCount ?? 0,
     episodeCount: season.statistics?.episodeCount ?? 0,
-    episodes: episodesOfSeason(episodes, season.seasonNumber, now),
+    episodes: episodesOfSeason(episodes, season.seasonNumber, filesById, now),
   }))
   return {
     id, title, year, status, network, episodeFileCount, episodeCount,
@@ -156,7 +167,7 @@ function compareSeasons(a: { seasonNumber: number }, b: { seasonNumber: number }
   return b.seasonNumber - a.seasonNumber
 }
 
-function episodesOfSeason(episodes: RawEpisode[], seasonNumber: number, now: Date): EpisodeDetail[] {
+function episodesOfSeason(episodes: RawEpisode[], seasonNumber: number, filesById: Map<number, RawEpisodeFile>, now: Date): EpisodeDetail[] {
   return episodes
     .filter((episode) => episode.seasonNumber === seasonNumber)
     .sort((a, b) => a.episodeNumber - b.episodeNumber)
@@ -167,5 +178,6 @@ function episodesOfSeason(episodes: RawEpisode[], seasonNumber: number, now: Dat
       airDateUtc: episode.airDateUtc ?? null,
       state: deriveEpisodeState(episode, now),
       monitored: episode.monitored,
+      file: filesById.get(episode.episodeFileId ?? 0) ?? null,
     }))
 }

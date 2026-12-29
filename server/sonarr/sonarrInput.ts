@@ -31,6 +31,12 @@ export function parseSeasonNumber(raw: string): number {
   throw new InvalidInputError(`temporada inválida: "${raw}", esperado inteiro ≥ 0`)
 }
 
+/** Required, so a caller never unmonitors by omission. @example parseKeepMonitored('true') // true */
+export function parseKeepMonitored(raw: unknown): boolean {
+  if (raw === 'true' || raw === 'false') return raw === 'true'
+  throw new InvalidInputError(`keepMonitored inválido: recebido "${String(raw)}", esperado true ou false`)
+}
+
 /** A 400 for a JSON body, quoting what arrived. */
 export function invalidBody(reason: string, body: unknown): InvalidInputError {
   return new InvalidInputError(`corpo inválido: ${reason}, recebido ${JSON.stringify(body ?? null)}`)

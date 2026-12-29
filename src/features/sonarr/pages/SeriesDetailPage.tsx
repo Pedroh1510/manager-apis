@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Button } from '../../../components/ui/Button';
 import { LoadingSpinner } from '../../../components/ui/LoadingSpinner';
 import { FOCUS_RING } from '../../../components/ui/focusRing';
 import { getApiErrorStatus } from '../../../lib/apiError';
 import { useServerConfig } from '../../server-config/hooks/useServerConfig';
 import { AlternateTitlesLine } from '../components/AlternateTitlesLine';
+import { DeleteDialog } from '../components/DeleteDialog';
 import type { SeriesRowActions } from '../components/EpisodesTable';
 import { ReleasesDrawer } from '../components/ReleasesDrawer';
 import { SeasonSection } from '../components/SeasonSection';
@@ -12,8 +14,10 @@ import { SeriesPoster } from '../components/SeriesPoster';
 import { SeriesStatusBadge } from '../components/SeriesStatusBadge';
 import { SonarrError } from '../components/SonarrError';
 import { TranslationSwitch } from '../components/TranslationSwitch';
+import { useDeleteFromDisk } from '../hooks/useDeleteFromDisk';
 import { useSeriesDetail } from '../hooks/useSeries';
 import { useSeriesActions, type ActionTarget } from '../hooks/useSeriesActions';
+import { describeDeletion, type DeleteTarget } from '../lib/deletion';
 import { formatBytes } from '../lib/formatSeries';
 import type { ReleaseQuery, SeriesDetail } from '../services/types';
 
@@ -60,7 +64,13 @@ function UploadShortcut({ seriesId }: { seriesId: number }) {
 	);
 }
 
-function SeriesHeader({ series }: { series: SeriesDetail }) {
+interface SeriesHeaderProps {
+	series: SeriesDetail;
+	isDeleting: boolean;
+	onDelete: () => void;
+}
+
+function SeriesHeader({ series, isDeleting, onDelete }: SeriesHeaderProps) {
 	return (
 		<header className='flex gap-5'>
 			<SeriesPoster seriesId={series.id} title={series.title} className='w-32 shrink-0 self-start' />
@@ -80,6 +90,9 @@ function SeriesHeader({ series }: { series: SeriesDetail }) {
 				<div className='flex flex-wrap items-center gap-x-4 gap-y-2'>
 					<UploadShortcut seriesId={series.id} />
 					<TranslationSwitch seriesId={series.id} />
+					<Button size='sm' variant='ghost' disabled={isDeleting} onClick={onDelete}>
+						Apagar série
+					</Button>
 				</div>
 			</div>
 		</header>
@@ -132,19 +145,36 @@ function toReleaseQuery(seriesId: number, target: ActionTarget): ReleaseQuery {
 function SeriesDetailContent({ series }: { series: SeriesDetail }) {
 	const { toggleMonitored, search, busyMonitorKey, busySearchKey } = useSeriesActions(series.id);
 	const [releaseSearch, setReleaseSearch] = useState<{ query: ReleaseQuery; subject: string } | null>(null);
+	const { remove, isDeleting } = useDeleteFromDisk(series);
+	const [pendingDelete, setPendingDelete] = useState<DeleteTarget | null>(null);
 	const actions: SeriesRowActions = {
 		toggleMonitored,
 		search,
 		busyMonitorKey,
 		busySearchKey,
+		requestDelete: setPendingDelete,
+		isDeleting,
 		openReleases: (target, subject) => setReleaseSearch({ query: toReleaseQuery(series.id, target), subject })
 	};
 	return (
-		<div className='mx-auto max-w-6xl space-y-6'>
-			<BackButton />
-			<SeriesHeader series={series} />
-			<SeasonList series={series} actions={actions} />
-			<ReleasesDrawer search={releaseSearch} onClose={() => setReleaseSearch(null)} />
-		</div>
+		<>
+			<div className='mx-auto max-w-6xl space-y-6'>
+				<BackButton />
+				<SeriesHeader series={series} isDeleting={isDeleting} onDelete={() => setPendingDelete({ kind: 'series' })} />
+				<SeasonList series={series} actions={actions} />
+				<ReleasesDrawer search={releaseSearch} onClose={() => setReleaseSearch(null)} />
+			</div>
+			{pendingDelete && (
+				<DeleteDialog
+					summary={describeDeletion(series, pendingDelete)}
+					isSeries={pendingDelete.kind === 'series'}
+					onCancel={() => setPendingDelete(null)}
+					onConfirm={(keepMonitored) => {
+						remove(pendingDelete, keepMonitored);
+						setPendingDelete(null);
+					}}
+				/>
+			)}
+		</>
 	);
 }

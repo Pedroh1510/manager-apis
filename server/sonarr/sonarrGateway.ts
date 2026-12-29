@@ -17,12 +17,14 @@ import {
   type StuckDownload,
 } from './manualImport.js'
 import { toCalendarItems, type CalendarItem, type CalendarWindow, type RawCalendarEpisode } from './calendarEpisodes.js'
+import { selectFiles, type FilesToDelete } from './episodeFiles.js'
 import { MISSING_PAGE_SIZE, toMissingPage, type MissingPage, type RawMissingPage } from './missingEpisodes.js'
 import { orderReleases, toReleaseSummary, type RawRelease, type ReleaseQuery, type ReleaseSummary } from './releases.js'
 import {
   buildSeriesDetail,
   toSeriesSummary,
   type RawEpisode,
+  type RawEpisodeFile,
   type RawSeries,
   type SeriesDetail,
   type SeriesSummary,
@@ -78,6 +80,12 @@ export interface SonarrGateway {
   startManualImport(source: ImportSource, files: ImportChoice[]): Promise<number>
   readCommand(commandId: number): Promise<CommandStatus>
   listCalendar(window: CalendarWindow): Promise<CalendarItem[]>
+  /** Unless `keepMonitored`, the episodes of the deleted file stop being monitored, so Sonarr does not fetch them again. */
+  deleteEpisodeFile(episodeId: number, keepMonitored: boolean): Promise<void>
+  /** Same rule as `deleteEpisodeFile`, for every file of the season. */
+  deleteSeasonFiles(seriesId: number, seasonNumber: number, keepMonitored: boolean): Promise<void>
+  /** Removes the series and its files, and keeps import lists from adding it back. */
+  deleteSeries(seriesId: number): Promise<void>
 }
 
 /** Any Sonarr failure, with a message safe to return to the browser (502). */
@@ -94,6 +102,20 @@ export class SonarrNotFoundError extends Error {
 export class SonarrSeasonNotFoundError extends Error {
   constructor(seriesId: number, seasonNumber: number) {
     super(`temporada ${seasonNumber} não encontrada na série ${seriesId}`)
+  }
+}
+
+/** Sonarr answered 404 for an episode id (404). */
+export class SonarrEpisodeNotFoundError extends Error {
+  constructor(episodeId: number) {
+    super(`episódio ${episodeId} não encontrado no Sonarr`)
+  }
+}
+
+/** Nothing to delete: the file is already gone or never existed (404). */
+export class SonarrNoFilesError extends Error {
+  constructor(subject: string) {
+    super(`${subject} não tem arquivo para apagar`)
   }
 }
 
@@ -170,6 +192,8 @@ function isInsideSource(source: ImportSource, path: string): boolean {
 
 export const SONARR_TIMEOUT_MS = 10000
 export const SONARR_RELEASE_TIMEOUT_MS = 90000
+/** Just under the 300s after which Node's fetch gives up waiting for headers by itself. */
+export const SONARR_DELETE_TIMEOUT_MS = 280000
 
 const HTTP_UNAUTHORIZED = 401
 const HTTP_NOT_FOUND = 404
@@ -178,7 +202,7 @@ const HTTP_BAD_REQUEST = 400
 type Clock = () => Date
 
 interface RequestOptions {
-  method?: 'GET' | 'PUT' | 'POST'
+  method?: 'GET' | 'PUT' | 'POST' | 'DELETE'
   body?: unknown
   timeoutMs?: number
   notFound?: () => Error
@@ -197,6 +221,8 @@ export class FetchSonarrGateway implements SonarrGateway {
     private readonly now: Clock = () => new Date(),
     /** Interactive search queries every indexer live, so it gets its own, longer budget. */
     readonly releaseTimeoutMs = SONARR_RELEASE_TIMEOUT_MS,
+    /** Sonarr answers only after moving the files, a full copy when the recycle bin is on another disk. */
+    readonly deleteTimeoutMs = SONARR_DELETE_TIMEOUT_MS,
   ) {}
 
   async readStatus(): Promise<SonarrStatusInfo> {
@@ -221,11 +247,12 @@ export class FetchSonarrGateway implements SonarrGateway {
 
   async getSeriesDetail(seriesId: number): Promise<SeriesDetail> {
     const notFound = () => new SonarrNotFoundError(seriesId)
-    const [series, episodes] = await Promise.all([
+    const [series, episodes, files] = await Promise.all([
       this.getJson<RawSeries>(`/series/${seriesId}`, { notFound }),
       this.getJson<RawEpisode[]>(`/episode?seriesId=${seriesId}`, { notFound }),
+      this.getJson<RawEpisodeFile[]>(`/episodefile?seriesId=${seriesId}`, { notFound }),
     ])
-    return buildSeriesDetail(series, episodes, this.now())
+    return buildSeriesDetail(series, episodes, files, this.now())
   }
 
   async getPoster(seriesId: number): Promise<SonarrPoster> {
@@ -340,6 +367,41 @@ export class FetchSonarrGateway implements SonarrGateway {
   async listCalendar(window: CalendarWindow): Promise<CalendarItem[]> {
     const params = new URLSearchParams({ start: window.start, end: window.end, unmonitored: String(window.unmonitored), includeSeries: 'true' })
     return toCalendarItems(await this.getJson<RawCalendarEpisode[]>(`/calendar?${params}`), this.now())
+  }
+
+  async deleteEpisodeFile(episodeId: number, keepMonitored: boolean): Promise<void> {
+    const subject = `episódio ${episodeId}`
+    const { seriesId } = await this.getJson<{ seriesId: number }>(`/episode/${episodeId}`, { notFound: () => new SonarrEpisodeNotFoundError(episodeId) })
+    const episodes = await this.getJson<RawEpisode[]>(`/episode?seriesId=${seriesId}`)
+    const selection = selectFiles(episodes, (episode) => episode.id === episodeId)
+    const [fileId] = selection.fileIds
+    if (fileId === undefined) throw new SonarrNoFilesError(subject)
+    await this.request(`/episodefile/${fileId}`, { method: 'DELETE', timeoutMs: this.deleteTimeoutMs, notFound: () => new SonarrNoFilesError(subject) })
+    if (!keepMonitored) await this.unmonitorDeleted(selection)
+  }
+
+  async deleteSeasonFiles(seriesId: number, seasonNumber: number, keepMonitored: boolean): Promise<void> {
+    const episodes = await this.getJson<RawEpisode[]>(`/episode?seriesId=${seriesId}`, { notFound: () => new SonarrNotFoundError(seriesId) })
+    const selection = selectFiles(episodes, (episode) => episode.seasonNumber === seasonNumber)
+    if (!selection.fileIds.length) throw new SonarrNoFilesError(`temporada ${seasonNumber} da série ${seriesId}`)
+    await this.request('/episodefile/bulk', { method: 'DELETE', body: { episodeFileIds: selection.fileIds }, timeoutMs: this.deleteTimeoutMs })
+    if (!keepMonitored) await this.unmonitorDeleted(selection)
+  }
+
+  async deleteSeries(seriesId: number): Promise<void> {
+    const params = new URLSearchParams({ deleteFiles: 'true', addImportListExclusion: 'true' })
+    const notFound = () => new SonarrNotFoundError(seriesId)
+    await this.request(`/series/${seriesId}?${params}`, { method: 'DELETE', timeoutMs: this.deleteTimeoutMs, notFound })
+  }
+
+  /** The files are already gone here, so a failure must not read as "nothing happened". */
+  private async unmonitorDeleted({ episodeIds }: FilesToDelete): Promise<void> {
+    try {
+      await this.setEpisodesMonitored(episodeIds, false)
+    } catch (error: unknown) {
+      const reason = error instanceof Error ? error.message : String(error)
+      throw new SonarrGatewayError(`arquivos apagados, mas os episódios continuam monitorados: ${reason}`)
+    }
   }
 
   private readImportCandidates(source: ImportSource): Promise<RawImportCandidate[]> {

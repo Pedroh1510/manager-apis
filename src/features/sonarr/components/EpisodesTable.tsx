@@ -4,7 +4,7 @@ import { formatDate } from '../../../lib/formatDate';
 import { targetKey, type ActionTarget } from '../hooks/useSeriesActions';
 import { episodeStateLabel, formatEpisodeCode } from '../lib/formatSeries';
 import type { EpisodeState, SeasonDetail } from '../services/types';
-import { SearchActions } from './ActionIcons';
+import { DeleteAction, SearchActions } from './ActionIcons';
 
 const STATE_TONE: Record<EpisodeState, string> = {
 	downloaded: 'text-success',
@@ -18,12 +18,15 @@ export interface SeriesRowActions {
 	toggleMonitored: (target: ActionTarget, monitored: boolean) => void;
 	search: (target: ActionTarget) => void;
 	openReleases: (target: ActionTarget, subject: string) => void;
+	/** Opens the "Apagar do disco" confirmation. */
+	requestDelete: (target: ActionTarget) => void;
+	isDeleting: boolean;
 	busyMonitorKey: string | null;
 	busySearchKey: string | null;
 }
 
 /**
- * Episodes of one season with their state, a monitor switch and the two search actions.
+ * Episodes of one season with their state, a monitor switch, the two search actions and delete when there is a file.
  * @example <EpisodesTable season={season} actions={actions} />
  */
 export function EpisodesTable({ season, actions }: { season: SeasonDetail; actions: SeriesRowActions }) {
@@ -36,7 +39,7 @@ export function EpisodesTable({ season, actions }: { season: SeasonDetail; actio
 					<Th>Exibição</Th>
 					<Th>Situação</Th>
 					<Th>Monitorado</Th>
-					<Th className='w-20'>Ações</Th>
+					<Th className='w-28'>Ações</Th>
 				</tr>
 			</thead>
 			<tbody>
@@ -58,12 +61,15 @@ export function EpisodesTable({ season, actions }: { season: SeasonDetail; actio
 								/>
 							</Td>
 							<Td>
-								<SearchActions
-									subject={code}
-									isSearching={actions.busySearchKey === targetKey(target)}
-									onSearch={() => actions.search(target)}
-									onInteractive={() => actions.openReleases(target, code)}
-								/>
+								<span className='inline-flex gap-1'>
+									<SearchActions
+										subject={code}
+										isSearching={actions.busySearchKey === targetKey(target)}
+										onSearch={() => actions.search(target)}
+										onInteractive={() => actions.openReleases(target, code)}
+									/>
+									{episode.file && <DeleteAction subject={code} isDisabled={actions.isDeleting} onDelete={() => actions.requestDelete(target)} />}
+								</span>
 							</Td>
 						</tr>
 					);

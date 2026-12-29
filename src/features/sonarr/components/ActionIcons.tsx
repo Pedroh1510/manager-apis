@@ -21,6 +21,14 @@ function InteractiveIcon() {
 	);
 }
 
+function TrashIcon() {
+	return (
+		<svg {...ICON_PROPS}>
+			<path d='M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5' />
+		</svg>
+	);
+}
+
 interface IconButtonProps {
 	label: string;
 	onClick: () => void;
@@ -40,6 +48,18 @@ function IconButton({ label, onClick, disabled = false, children }: IconButtonPr
 		>
 			{children}
 		</button>
+	);
+}
+
+/**
+ * Icon-only "Apagar"; it only opens the confirmation.
+ * @example <DeleteAction subject='S01E03' isDisabled={false} onDelete={...} />
+ */
+export function DeleteAction({ subject, isDisabled, onDelete }: { subject: string; isDisabled: boolean; onDelete: () => void }) {
+	return (
+		<IconButton label={`Apagar ${subject}`} onClick={onDelete} disabled={isDisabled}>
+			<TrashIcon />
+		</IconButton>
 	);
 }
 

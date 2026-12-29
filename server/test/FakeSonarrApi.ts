@@ -3,12 +3,13 @@ import type { AddressInfo } from 'node:net'
 import type { RawCommand, RawImportCandidate, RawQueueRecord } from '../sonarr/manualImport.js'
 import type { RawCalendarEpisode } from '../sonarr/calendarEpisodes.js'
 import type { RawMissingPage } from '../sonarr/missingEpisodes.js'
-import type { RawEpisode, RawSeries } from '../sonarr/seriesDetail.js'
+import type { RawEpisode, RawEpisodeFile, RawSeries } from '../sonarr/seriesDetail.js'
 import type { RawLookupSeries } from '../sonarr/seriesLookup.js'
 
 export interface FakeSonarrOptions {
   series?: RawSeries[]
   episodes?: RawEpisode[]
+  episodeFiles?: RawEpisodeFile[]
   /** seriesId -> poster-500.jpg bytes */
   posters?: Record<number, Buffer>
   health?: { type: string; message: string; source?: string }[]
@@ -32,6 +33,12 @@ export interface FakeSonarrOptions {
   commandId?: number
   /** GET /command/:id answers; unknown ids get 404. */
   commands?: Record<number, RawCommand>
+  /** Status for every DELETE (default 200). */
+  deleteStatus?: number
+  /** Extra wait on DELETE only: a recycle bin on another disk. */
+  deleteDelayMs?: number
+  /** Status for PUT /episode/monitor (default 202). */
+  monitorStatus?: number
   /** Answer every request with this status instead of data. */
   failStatus?: number
   delayMs?: number
@@ -79,6 +86,7 @@ export class FakeSonarrApi {
     const body = await readJsonBody(req)
     this.requests.push({ method: req.method ?? 'GET', url: req.url ?? '', apiKey: req.headers['x-api-key'] as string | undefined, body })
     if (this.options.delayMs) await new Promise((resolve) => setTimeout(resolve, this.options.delayMs))
+    if (req.method === 'DELETE' && this.options.deleteDelayMs) await new Promise((resolve) => setTimeout(resolve, this.options.deleteDelayMs))
     if (this.options.failStatus) return void res.writeHead(this.options.failStatus).end('fail')
     const url = new URL(req.url ?? '/', 'http://fake')
     if (req.method !== 'GET') return this.answerWrite(req.method ?? '', url.pathname, body, res)
@@ -93,6 +101,8 @@ export class FakeSonarrApi {
     const { series = [], episodes = [] } = this.options
     const one = url.pathname.match(/^\/api\/v3\/series\/(\d+)$/)
     if (one) return series.find((item) => item.id === Number(one[1]))
+    const episode = url.pathname.match(/^\/api\/v3\/episode\/(\d+)$/)
+    if (episode) return episodes.find((item) => item.id === Number(episode[1]))
     const command = url.pathname.match(/^\/api\/v3\/command\/(\d+)$/)
     if (command) return this.options.commands?.[Number(command[1])]
     const routes: Record<string, unknown> = {
@@ -110,6 +120,7 @@ export class FakeSonarrApi {
       '/api/v3/wanted/missing': this.options.missing ?? { page: 1, pageSize: 20, totalRecords: 0, records: [] },
       // One series per fake: every episode belongs to whichever seriesId is asked.
       '/api/v3/episode': url.searchParams.has('seriesId') ? episodes : [],
+      '/api/v3/episodefile': this.options.episodeFiles ?? [],
     }
     return routes[url.pathname]
   }
@@ -126,7 +137,10 @@ export class FakeSonarrApi {
       const answer = JSON.stringify(this.options.addResponse ?? body ?? {})
       return void res.writeHead(this.options.addStatus ?? 201, { 'Content-Type': 'application/json' }).end(answer)
     }
-    const statuses: Record<string, number> = { 'PUT /api/v3/episode/monitor': 202, 'POST /api/v3/command': 201 }
+    if (method === 'DELETE' && /^\/api\/v3\/(episodefile\/(\d+|bulk)|series\/\d+)$/.test(path)) {
+      return void res.writeHead(this.options.deleteStatus ?? 200, { 'Content-Type': 'application/json' }).end('{}')
+    }
+    const statuses: Record<string, number> = { 'PUT /api/v3/episode/monitor': this.options.monitorStatus ?? 202, 'POST /api/v3/command': 201 }
     const isSeriesPut = method === 'PUT' && /^\/api\/v3\/series\/\d+$/.test(path)
     const status = isSeriesPut ? 202 : statuses[`${method} ${path}`]
     if (!status) return void res.writeHead(404).end('Not Found')

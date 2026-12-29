@@ -4,3 +4,5 @@
 - **Anunciado sem data**: anime que ainda não estreou e tem só o ano de estreia ou nenhuma data.
 - **Série com tradução**: série cujos episódios recebem legenda pt-BR traduzida automaticamente quando só têm legenda em inglês.
   _Avoid_: tag, include
+- **Lixeira**: lugar onde ficam os arquivos apagados durante 7 dias, antes de sumirem de vez.
+- **Apagar do disco**: tirar o arquivo de um episódio, de uma temporada ou de uma série inteira, mandando para a Lixeira.

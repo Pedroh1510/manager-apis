@@ -5,6 +5,7 @@ import {
   parseEpisodeId,
   parseEpisodesMonitorBody,
   parseGrabBody,
+  parseKeepMonitored,
   parseMonitoredBody,
   parseReleaseQuery,
   parseSeasonNumber,
@@ -44,6 +45,19 @@ export function registerSonarrActionRoutes(router: Router, gateway: SonarrGatewa
   router.post('/releases', (req, res) => run(req, res, async () => {
     const { guid, indexerId } = parseGrabBody(req.body)
     await countOutcome('apis.releases.grabbed', 'sonarr', () => gateway.grabRelease(guid, indexerId))
+    res.status(204).end()
+  }))
+  router.delete('/episodes/:episodeId/file', (req, res) => run(req, res, async () => {
+    await gateway.deleteEpisodeFile(parseEpisodeId(req.params.episodeId), parseKeepMonitored(req.query.keepMonitored))
+    res.status(204).end()
+  }))
+  router.delete('/series/:id/seasons/:seasonNumber/files', (req, res) => run(req, res, async () => {
+    const [seriesId, seasonNumber] = [parseSeriesId(req.params.id), parseSeasonNumber(req.params.seasonNumber)]
+    await gateway.deleteSeasonFiles(seriesId, seasonNumber, parseKeepMonitored(req.query.keepMonitored))
+    res.status(204).end()
+  }))
+  router.delete('/series/:id', (req, res) => run(req, res, async () => {
+    await gateway.deleteSeries(parseSeriesId(req.params.id))
     res.status(204).end()
   }))
 }
