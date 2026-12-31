@@ -20,6 +20,7 @@ const release = (overrides: Partial<ReleaseSummary> = {}): ReleaseSummary => ({
   guid: 'g2', indexerId: 1, title: '[SubsPlease] 03', indexer: 'Nyaa', quality: 'q', size: 1, seeders: 1, leechers: 0, ageHours: 1, approved: true, rejections: [], infoHash: 'OTHER', ...overrides,
 })
 const EN_PROFILE = { id: 22, name: 'Any · EN + tradução' }
+const REFUSED_BY_FILE = 'Existing file on disk has Custom Format score within Custom Format score increment: 11'
 const REPLACED = ['recycleFile:900:[30]', 'markGrabFailed:10']
 
 /** The clock the check reads; tests move it by hand. */
@@ -70,6 +71,12 @@ describe('NothingToTranslateCheck', () => {
     expect(loggedWith('nothing to translate round')).toMatchObject([{ series: 1, files: 1 }])
   })
 
+  it('replaces the file when it is the only thing holding the other release back', async () => {
+    const { files, nextRound } = setUp({}, { releases: [release({ approved: false, rejections: [REFUSED_BY_FILE] })] })
+    await nextRound()
+    expect(files.writes).toEqual(REPLACED)
+  })
+
   it('leaves the search to Sonarr, and asks for one only when Sonarr would not search', async () => {
     const byItself = setUp()
     await byItself.nextRound()
@@ -104,7 +111,7 @@ describe('NothingToTranslateCheck', () => {
   it.each<[string, FakeImportedFilesData, FakeSonarrData, string]>([
     ['no other release', {}, { releases: [] }, 'Nenhum outro lançamento aprovado'],
     ['only the same release again', {}, { releases: [release({ guid: 'g1' })] }, 'Nenhum outro lançamento aprovado'],
-    ['a release refused because of the file', {}, { releases: [release({ approved: false, rejections: ['Existing file on disk is of equal or higher preference: WEBDL-1080p v1'] })] }, 'Há outro lançamento, mas o Sonarr o recusa enquanto este arquivo estiver no disco'],
+    ['a release refused for another reason too', {}, { releases: [release({ approved: false, rejections: [REFUSED_BY_FILE, 'Release is blocklisted'] })] }, 'Nenhum outro lançamento aprovado'],
     ['a track without a language', { files: [{ ...file, subtitles: ['und'] }] }, {}, 'Tem legenda sem idioma definido'],
     ['a file beside it without a language', { subtitlesBeside: ['S01E03.srt'] }, {}, 'Tem legenda sem idioma definido'],
     ['no grab in the history', { history: [imported] }, {}, 'Sem registro do download no histórico do Sonarr'],

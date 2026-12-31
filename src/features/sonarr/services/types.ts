@@ -145,6 +145,8 @@ export interface AddedSeries {
 	id: number;
 	/** Why the series, already added, is not marked for translation. */
 	warning: string | null;
+	/** The server keeps trying to mark it by itself. */
+	willRetry: boolean;
 }
 
 export interface MissingEpisode {

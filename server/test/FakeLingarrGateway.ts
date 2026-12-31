@@ -10,13 +10,32 @@ export class FakeLingarrGateway implements LingarrGateway {
   readonly actions: string[] = []
   readonly writes: { series: SeriesRef; isTranslated: boolean }[] = []
 
+  /** How many times a copy of the series list was asked for. */
+  syncs = 0
+  /** Runs on each request for a copy, e.g. to make a new series show up. */
+  onSync: () => void = () => {}
+  /** Runs before each read of a mark, for what changes meanwhile. */
+  onIsTranslated: () => Promise<void> = async () => {}
+
   private translated: Record<number, boolean>
 
   constructor(private readonly data: { translated?: Record<number, boolean>; failWith?: string; translations?: TranslationRequest[]; episodeSeries?: Record<number, number>; actionError?: Error; translatedLines?: Record<number, number>; linesError?: Error } = {}) {
     this.translated = data.translated ?? {}
   }
 
+  /** Lingarr has just copied this series from Sonarr, not marked. */
+  addShow(sonarrId: number): void {
+    this.translated = { ...this.translated, [sonarrId]: false }
+  }
+
+  async syncShows(): Promise<void> {
+    if (this.data.failWith) throw new LingarrGatewayError(this.data.failWith)
+    this.syncs += 1
+    this.onSync()
+  }
+
   async isTranslated(series: SeriesRef): Promise<boolean> {
+    await this.onIsTranslated()
     if (this.data.failWith) throw new LingarrGatewayError(this.data.failWith)
     const isTranslated = this.translated[series.sonarrId]
     if (isTranslated === undefined) throw new LingarrShowNotFoundError(series.title)

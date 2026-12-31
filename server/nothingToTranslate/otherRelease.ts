@@ -7,11 +7,11 @@ export interface GrabbedRelease {
   infoHash: string | null
 }
 
-/** `blocked_by_file`: nothing approved, but some release is refused only because the episode already has a file. */
-export type OtherRelease = 'approved' | 'blocked_by_file' | 'none'
-
-/** Sonarr's UpgradeDiskSpecification, the refusals that end when the file leaves the disk. */
-const FILE_ON_DISK_REFUSALS = ['Existing file on disk', 'Existing file meets cutoff']
+/**
+ * Every refusal that ends when the file leaves the disk: UpgradeDiskSpecification and UpgradeAllowedSpecification,
+ * read in Sonarr v4.0.20.3014. The API only gives the text, so another wording counts as any other refusal.
+ */
+const FILE_ON_DISK_REFUSALS = ['Existing file on disk ', 'Existing file meets cutoff: ', 'Existing file and the Quality profile does not allow upgrades']
 /** anime-rss adds the mark to the title it sends, so it is not part of the release's name. */
 const LANGUAGE_MARKS = /\[(legenda (pt-br|en)|dublado pt-br)\]/g
 
@@ -24,18 +24,15 @@ function isSameRelease(release: ReleaseSummary, grab: GrabbedRelease): boolean {
   return comparableTitle(release.title) === comparableTitle(grab.title)
 }
 
-/** The rule for replacing a file: only a release that Sonarr approves as things are, with the file on disk. */
-const canReplace = (release: ReleaseSummary) => release.approved
+const isAboutFileOnDisk = (reason: string) => FILE_ON_DISK_REFUSALS.some((refusal) => reason.startsWith(refusal))
 
-const isBlockedByFile = ({ approved, rejections }: ReleaseSummary) =>
-  !approved && rejections.length > 0 && rejections.every((reason) => FILE_ON_DISK_REFUSALS.some((refusal) => reason.startsWith(refusal)))
+/** What Sonarr would download once the file is gone. A refusal without a reason explains nothing, so it does not count. */
+const canReplace = ({ approved, rejections }: ReleaseSummary) => approved || (rejections.length > 0 && rejections.every(isAboutFileOnDisk))
 
 /**
  * Whether the search found something to replace the downloaded release with.
- * @example findOtherRelease(await sonarr.listReleases({ episodeId: 30 }), grab) // 'approved'
+ * @example hasOtherRelease(await sonarr.listReleases({ episodeId: 30 }), grab) // true
  */
-export function findOtherRelease(releases: ReleaseSummary[], grab: GrabbedRelease): OtherRelease {
-  const others = releases.filter((release) => !isSameRelease(release, grab))
-  if (others.some(canReplace)) return 'approved'
-  return others.some(isBlockedByFile) ? 'blocked_by_file' : 'none'
+export function hasOtherRelease(releases: ReleaseSummary[], grab: GrabbedRelease): boolean {
+  return releases.some((release) => !isSameRelease(release, grab) && canReplace(release))
 }

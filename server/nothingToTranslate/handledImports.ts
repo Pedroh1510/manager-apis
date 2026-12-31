@@ -1,5 +1,5 @@
-import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { readJsonList } from '../readJsonList.js'
 import { writeJsonFile } from '../writeJsonFile.js'
 
 /** `half_done`: the replacement started and has not finished; the next rounds go on from there. */
@@ -46,15 +46,8 @@ export class FileHandledImports implements HandledImports {
     this.path = join(dataDir, FILE_NAME)
   }
 
-  async read(): Promise<HandledImport[]> {
-    try {
-      const { entries } = JSON.parse(await readFile(this.path, 'utf8')) as { entries?: HandledImport[] }
-      if (!Array.isArray(entries)) throw new Error('esperado { "entries": [...] }')
-      return entries
-    } catch (error: unknown) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []
-      throw new Error(`registro de "Sem legenda para traduzir" ilegível em ${this.path}: ${error instanceof Error ? error.message : String(error)}`)
-    }
+  read(): Promise<HandledImport[]> {
+    return readJsonList<HandledImport>({ path: this.path, key: 'entries', unreadable: 'registro de "Sem legenda para traduzir" ilegível' })
   }
 
   save(entries: HandledImport[]): Promise<void> {

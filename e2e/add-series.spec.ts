@@ -75,7 +75,7 @@ test('loads miniatures, and the full poster only where the miniature fails', asy
 	await expect.poll(() => [...new Set(posters)].sort()).toEqual(['1.jpg', '1_t.jpg', '2_t.jpg', '3_t.jpg', '4_t.jpg']);
 });
 
-/** Answers the add like the server: the translated mode warns, since Lingarr does not know a series this new. */
+/** Answers the add like the server: the translated mode warns, since Lingarr does not know a series this new, and keeps trying. */
 async function mockAdd(page: Page) {
 	const sent: AddSeriesInput[] = [];
 	await page.route('**/api/sonarr/add-options', (route) => route.fulfill({ json: ADD_OPTIONS }));
@@ -83,7 +83,8 @@ async function mockAdd(page: Page) {
 		if (route.request().method() !== 'POST') return route.fallback();
 		const input = route.request().postDataJSON() as AddSeriesInput;
 		sent.push(input);
-		const added: AddedSeries = { id: 7, warning: input.languageMode === 'translated' ? NOT_SYNCED : null };
+		const isTranslated = input.languageMode === 'translated';
+		const added: AddedSeries = { id: 7, warning: isTranslated ? NOT_SYNCED : null, willRetry: isTranslated };
 		return route.fulfill({ status: 201, json: added });
 	});
 	return sent;
@@ -105,7 +106,7 @@ test('adds by resolution and language mode, and remembers both', async ({ page }
 	await field(page, 'Modo de idioma').selectOption('Legenda EN + tradução');
 	await page.screenshot({ animations: 'disabled', path: 'test-results/visual/add-series-form.png' });
 	await page.getByRole('dialog').getByRole('button', { name: 'Adicionar' }).click();
-	await expect(page.getByRole('alert')).toContainText(`Tradução não marcada: ${NOT_SYNCED}`);
+	await expect(page.getByRole('alert')).toContainText(`Tradução ainda não marcada: ${NOT_SYNCED}. O servidor vai tentar de novo sozinho.`);
 	await expect(page.getByRole('link', { name: 'Na biblioteca' })).toHaveAttribute('href', '/sonarr/7');
 	expect(sent).toEqual([{
 		tvdbId: 1, resolution: 'hd', languageMode: 'translated', rootFolderPath: '/tv', seriesType: 'anime', monitor: 'all', searchForMissingEpisodes: true

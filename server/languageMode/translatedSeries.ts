@@ -10,7 +10,11 @@ export async function listTranslatedModeSeries(sonarr: SonarrGateway): Promise<S
   return new Set(profiles.filter(({ profileName }) => isTranslatedMode(profileName)).map(({ seriesId }) => seriesId))
 }
 
-function isTranslatedMode(profileName: string): boolean {
+/**
+ * Whether a profile is one of the "Legenda EN + tradução"; profiles outside the modes are not.
+ * @example isTranslatedMode('HD · EN + tradução') // true
+ */
+export function isTranslatedMode(profileName: string): boolean {
   try {
     return languageModeOf(profileName) === 'translated'
   } catch (error: unknown) {

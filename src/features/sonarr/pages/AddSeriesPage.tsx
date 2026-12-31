@@ -62,6 +62,11 @@ function SearchForm({ initialTerm, onSearch }: { initialTerm: string; onSearch: 
 	);
 }
 
+const notMarkedMessage = (reason: string, willRetry: boolean) =>
+	willRetry
+		? `Tradução ainda não marcada: ${reason}. O servidor vai tentar de novo sozinho.`
+		: `Tradução não marcada: ${reason}. Tente de novo no Modo de idioma da página da série.`;
+
 /**
  * Sonarr lookup and add form; stays on the results after adding so several series go in a row (decision A4).
  * @example <Route path='sonarr/adicionar' element={<AddSeriesPage />} />
@@ -75,11 +80,11 @@ export function AddSeriesPage({ prefsStorage }: { prefsStorage?: PrefsStorage | 
 	const toast = useToast();
 	const queryClient = useQueryClient();
 
-	const markAdded = (series: SeriesLookupResult, { id: seriesId, warning }: AddedSeries) => {
+	const markAdded = (series: SeriesLookupResult, { id: seriesId, warning, willRetry }: AddedSeries) => {
 		setAddedIds((current) => ({ ...current, [series.tvdbId]: seriesId }));
 		setSelected(null);
 		toast.success(`${series.title} adicionada`, { label: 'Ver série', href: `/sonarr/${seriesId}`, onFollow: navigate });
-		if (warning) toast.error(`Tradução não marcada: ${warning}. Tente de novo no Modo de idioma da página da série.`);
+		if (warning) toast.error(notMarkedMessage(warning, willRetry));
 		void queryClient.invalidateQueries({ queryKey: ['sonarr', 'series'] });
 		void queryClient.invalidateQueries({ queryKey: TRANSLATIONS_QUERY_KEY });
 	};

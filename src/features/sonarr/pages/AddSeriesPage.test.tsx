@@ -43,7 +43,7 @@ async function openForm(series = severance, savedPrefs?: object) {
 beforeEach(() => {
   vi.mocked(api.lookupSeries).mockReset().mockResolvedValue([wire, severance])
   vi.mocked(api.fetchAddOptions).mockReset().mockResolvedValue(options)
-  vi.mocked(api.addSeries).mockReset().mockResolvedValue({ id: 7, warning: null })
+  vi.mocked(api.addSeries).mockReset().mockResolvedValue({ id: 7, warning: null, willRetry: false })
 })
 
 describe('AddSeriesPage', () => {
@@ -149,7 +149,7 @@ describe('AddSeriesPage', () => {
     expect(JSON.parse(storage.getItem(ADD_SERIES_PREFS_KEY) ?? 'null')).toEqual({
       resolution: 'hd', languageMode: 'dubbed', rootFolderPath: '/anime', monitor: 'lastSeason', searchForMissingEpisodes: false,
     })
-    finish({ id: 7, warning: null })
+    finish({ id: 7, warning: null, willRetry: false })
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 
@@ -165,12 +165,15 @@ describe('AddSeriesPage', () => {
     expect(links).toEqual(['/sonarr/1', '/sonarr/7'])
   })
 
-  it('a translation warning still counts as added and points to the series page', async () => {
-    vi.mocked(api.addSeries).mockResolvedValue({ id: 7, warning: 'Severance ainda não foi sincronizada no Lingarr' })
+  it.each([
+    [true, 'Tradução ainda não marcada: Severance ainda não foi sincronizada no Lingarr. O servidor vai tentar de novo sozinho.'],
+    [false, 'Tradução não marcada: Severance ainda não foi sincronizada no Lingarr. Tente de novo no Modo de idioma da página da série.'],
+  ])('a translation warning still counts as added and says who tries again (willRetry %s)', async (willRetry, message) => {
+    vi.mocked(api.addSeries).mockResolvedValue({ id: 7, warning: 'Severance ainda não foi sincronizada no Lingarr', willRetry })
     const { drawer } = await openForm()
     fireEvent.click(within(drawer).getByRole('button', { name: 'Adicionar' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Tradução não marcada: Severance ainda não foi sincronizada no Lingarr. Tente de novo no Modo de idioma da página da série.')
+    expect(await screen.findByRole('alert')).toHaveTextContent(message)
     expect(screen.getByRole('link', { name: 'Ver série' })).toHaveAttribute('href', '/sonarr/7')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })

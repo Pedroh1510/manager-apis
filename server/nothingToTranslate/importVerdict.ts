@@ -4,7 +4,7 @@ import { findDownloadOfFile, type DownloadOfFile } from './downloadOfFile.js'
 import { findEnglishSubtitle } from './englishSubtitle.js'
 import type { HandledImport } from './handledImports.js'
 import { RecycleBinOffError, type ImportedFile, type ImportedFilesGateway } from './importedFilesGateway.js'
-import { findOtherRelease } from './otherRelease.js'
+import { hasOtherRelease } from './otherRelease.js'
 
 export type ImportVerdict =
   /** It has English, or it is no longer there. */
@@ -54,9 +54,8 @@ async function judgeDownload({ sonarr, files }: VerdictDeps, file: ImportedFile,
   if (download.kind !== 'found') return keep(file.release, DOWNLOAD_REASONS[download.kind])
   const release = download.release.title
   await files.assertRecycleBin()
-  const other = findOtherRelease(await sonarr.listReleases({ episodeId: episodeIds[0] }), download.release)
-  if (other === 'none') return keep(release, 'Nenhum outro lançamento aprovado')
-  if (other === 'blocked_by_file') return keep(release, 'Há outro lançamento, mas o Sonarr o recusa enquanto este arquivo estiver no disco')
+  const releases = await sonarr.listReleases({ episodeId: episodeIds[0] })
+  if (!hasOtherRelease(releases, download.release)) return keep(release, 'Nenhum outro lançamento aprovado')
   // The search takes up to 90s, enough for another import to take the place of this file.
   return (await files.hasFile(file.id)) ? { kind: 'replace', grabId: download.grabId, release } : { kind: 'fine' }
 }

@@ -5,16 +5,26 @@ import type { SonarrGateway } from '../sonarr/sonarrGateway.js'
 import { invalidBody, parseSeriesId } from '../sonarr/sonarrInput.js'
 import { respondSonarr } from '../sonarr/sonarrRespond.js'
 import { LANGUAGE_MODES, ProfileWithoutModeError, type LanguageMode } from './languageMode.js'
+import { forgetPendingMark, type PendingMarks } from './pendingMarks.js'
 import { LanguageModeHalfSavedError, changeLanguageMode, readLanguageMode, type SeriesLanguageMode } from './seriesLanguageMode.js'
 
 const SONARR_NOT_CONFIGURED = 'Sonarr não configurado (SONARR_URL ausente)'
 
+export interface LanguageModeRouteDeps {
+  /** null when SONARR_URL is absent. */
+  sonarr: SonarrGateway | null
+  lingarr: LingarrGateway | null
+  /** The marks still to be retried; null when no round runs in this server. */
+  pendingMarks: PendingMarks | null
+  logger: JsonLogger
+}
+
 /**
  * `/api/language-mode/series/:id` by Sonarr id: GET reads the mode, PUT `{ mode }` changes it. Lingarr is optional.
  * 409 when a needed profile is missing, 502 when Sonarr fails or when only Lingarr was left behind.
- * @example app.use('/api/language-mode', createLanguageModeRoutes(sonarr, lingarr, logger))
+ * @example app.use('/api/language-mode', createLanguageModeRoutes({ sonarr, lingarr, pendingMarks, logger }))
  */
-export function createLanguageModeRoutes(sonarr: SonarrGateway | null, lingarr: LingarrGateway | null, logger: JsonLogger): Router {
+export function createLanguageModeRoutes({ sonarr, lingarr, pendingMarks, logger }: LanguageModeRouteDeps): Router {
   const router = Router()
   if (!sonarr) {
     router.use((_req, res) => void res.status(503).json({ error: SONARR_NOT_CONFIGURED }))
@@ -25,7 +35,11 @@ export function createLanguageModeRoutes(sonarr: SonarrGateway | null, lingarr: 
     respondSonarr(req, res, logger, () => respondLanguageMode(req, res, logger, load))
   router.get('/series/:id', (req, res) => run(req, res, async () => readLanguageMode(deps, parseSeriesId(req.params.id))))
   router.put('/series/:id', (req, res) => run(req, res, async () => {
-    return changeLanguageMode(deps, parseSeriesId(req.params.id), parseModeBody(req.body))
+    const seriesId = parseSeriesId(req.params.id)
+    const saved = await changeLanguageMode(deps, seriesId, parseModeBody(req.body))
+    // The choice made here is the one that counts, even if the user unmarks the series in Lingarr afterwards.
+    await forgetPendingMark(pendingMarks, seriesId, logger)
+    return saved
   }))
   return router
 }

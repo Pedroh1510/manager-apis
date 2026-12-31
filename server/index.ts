@@ -7,6 +7,8 @@ import { parseServerConfig, type ServerEnv } from './config.js'
 import { DailyAnimeIdList } from './anime/animeIdList.js'
 import { GraphqlAniListGateway } from './anime/anilistGateway.js'
 import { CachedSeasonGateway } from './anime/cachedSeasonGateway.js'
+import { markPendingSeries } from './languageMode/pendingMarkRound.js'
+import { FilePendingMarks } from './languageMode/pendingMarks.js'
 import { FetchLingarrGateway } from './lingarr/lingarrGateway.js'
 import { createJsonLogger, type LineWriter } from './logger.js'
 import { FileHandledImports } from './nothingToTranslate/handledImports.js'
@@ -52,26 +54,35 @@ export async function startServer(env: ServerEnv, write?: LineWriter, { firstChe
   const lingarr = config.lingarr ? new FetchLingarrGateway(config.lingarr) : null
   const translator = config.translator ? new OllamaTranslator(config.translator) : null
   const handledImports = new FileHandledImports(config.nothingToTranslate.dataDir)
-  const app = createApp({ staticDir: STATIC_DIR, qbittorrent, sonarr, uploads, tdarr, animeSeasons, animeIds, lingarr, translator, handledImports, logger })
+  // Only the round retries them, so without it nothing is recorded or promised.
+  const pendingMarks = lingarr && config.nothingToTranslate.isCheckOn ? new FilePendingMarks(config.nothingToTranslate.dataDir) : null
+  const app = createApp({ staticDir: STATIC_DIR, qbittorrent, sonarr, uploads, tdarr, animeSeasons, animeIds, lingarr, translator, handledImports, pendingMarks, logger })
   const server: Server = await new Promise((resolve) => {
     const listening = app.listen(config.port, () => resolve(listening))
   })
   server.requestTimeout = REQUEST_TIMEOUT_MS
   const integrations = { qbittorrent: qbittorrent !== null, sonarr: sonarr !== null, sonarrUpload: uploads !== null, tdarr: tdarr !== null, anilist: true, lingarr: lingarr !== null, translator: translator !== null }
   logger.info('server started', { port: config.port, integrations })
-  const stopCheck = config.sonarr && sonarr && config.nothingToTranslate.isCheckOn
-    ? startNothingToTranslateCheck({ sonarr, files: new FetchImportedFilesGateway(config.sonarr), handled: handledImports, logger }, firstCheckDelayMs)
+  const markPending = async () => {
+    if (sonarr && lingarr && pendingMarks) await markPendingSeries({ sonarr, lingarr, pending: pendingMarks, logger })
+  }
+  const stopRounds = config.sonarr && sonarr && config.nothingToTranslate.isCheckOn
+    ? startRounds({ sonarr, files: new FetchImportedFilesGateway(config.sonarr), handled: handledImports, logger }, markPending, firstCheckDelayMs)
     : () => {}
   const close = () => {
-    stopCheck()
+    stopRounds()
     return new Promise<void>((resolve) => server.close(() => resolve()))
   }
   return { server, close }
 }
 
-function startNothingToTranslateCheck(deps: NothingToTranslateDeps, firstDelayMs: number): () => void {
+/** The marks go first: they take seconds, and the check may search the indexers for minutes. */
+function startRounds(deps: NothingToTranslateDeps, markPending: () => Promise<void>, firstDelayMs: number): () => void {
   const check = new NothingToTranslateCheck(deps)
-  return repeatEvery(() => check.run(), { firstDelayMs, intervalMs: CHECK_INTERVAL_MS })
+  return repeatEvery(async () => {
+    await markPending()
+    await check.run()
+  }, { firstDelayMs, intervalMs: CHECK_INTERVAL_MS })
 }
 
 /**

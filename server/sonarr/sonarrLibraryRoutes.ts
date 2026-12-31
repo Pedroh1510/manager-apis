@@ -1,13 +1,12 @@
 import type { Request, Response, Router } from 'express'
 import type { AnimeIdSource } from '../anime/animeIdList.js'
-import { addSeriesWithMode } from '../languageMode/addSeriesWithMode.js'
+import { addSeriesWithMode, type AddSeriesDeps } from '../languageMode/addSeriesWithMode.js'
 import { toLanguageProfiles } from '../languageMode/languageMode.js'
-import type { LanguageModeDeps } from '../languageMode/seriesLanguageMode.js'
 import { countOutcome } from '../telemetry/business.js'
 import { markAnimation } from './seriesLookup.js'
 import { parseAddSeriesBody, parseEpisodeIdsBody, parseLookupTerm, parseMissingName, parseMissingPage } from './sonarrLibraryInput.js'
 
-export interface SonarrLibraryDeps extends LanguageModeDeps {
+export interface SonarrLibraryDeps extends AddSeriesDeps {
   animeIds: AnimeIdSource
 }
 
@@ -15,7 +14,7 @@ type Run = (req: Request, res: Response, send: () => Promise<void>) => Promise<v
 
 /**
  * Adding series and the missing-episodes screen (PR 3b); same error mapping as the other routes.
- * @example registerSonarrLibraryRoutes(router, { sonarr, lingarr, logger, animeIds }, run)
+ * @example registerSonarrLibraryRoutes(router, { sonarr, lingarr, pendingMarks, logger, animeIds }, run)
  */
 export function registerSonarrLibraryRoutes(router: Router, deps: SonarrLibraryDeps, run: Run): void {
   const { sonarr: gateway, animeIds } = deps

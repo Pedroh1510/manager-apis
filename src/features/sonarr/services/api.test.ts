@@ -22,7 +22,7 @@ describe('language mode requests', () => {
 
 describe('add series request', () => {
   it('sends the choices and resolves to the id and the warning', async () => {
-    const added = { id: 7, warning: 'Lingarr indisponível' }
+    const added = { id: 7, warning: 'Lingarr indisponível', willRetry: true }
     const post = vi.spyOn(serverHttp, 'post').mockResolvedValue({ data: added })
     const input = { tvdbId: 1, resolution: 'hd', languageMode: 'translated', rootFolderPath: '/tv', seriesType: 'anime', monitor: 'all', searchForMissingEpisodes: true } as const
     expect(await addSeries(input)).toEqual(added)

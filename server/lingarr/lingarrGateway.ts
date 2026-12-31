@@ -23,6 +23,8 @@ export interface SeriesRef {
 export interface LingarrGateway {
   isTranslated(series: SeriesRef): Promise<boolean>
   setTranslated(series: SeriesRef, isTranslated: boolean): Promise<void>
+  /** Asks Lingarr to copy the series from Sonarr now; it only queues the job, so they show up some time later. */
+  syncShows(): Promise<void>
   /** The translation queue and its history, newest first. */
   listTranslations(): Promise<TranslationRequest[]>
   /** Lingarr episode id -> Sonarr series id, for the whole library. */
@@ -49,6 +51,7 @@ export const LINGARR_PAGE_SIZE = 50
 
 const ACCESS_REFUSED_STATUSES = [401, 403]
 const SHOWS_PATH = '/api/media/shows'
+const SYNC_SHOWS_PATH = '/api/schedule/job/index/shows'
 const INCLUDE_PATH = '/api/media/include'
 const TRANSLATIONS_PATH = '/api/translationrequest'
 const HTTP_NOT_FOUND = 404
@@ -87,6 +90,11 @@ export class FetchLingarrGateway implements LingarrGateway {
     // Lingarr answers 200 with `false` when nothing was saved.
     const isSaved = await this.call<boolean>(INCLUDE_PATH, { mediaType: 'Show', id, include: isTranslated })
     if (isSaved !== true) throw new LingarrGatewayError(`Lingarr não salvou a tradução de ${series.title}`)
+  }
+
+  async syncShows(): Promise<void> {
+    // Lingarr 1.5.0 ignores the body and answers 200 with none.
+    await this.request(SYNC_SHOWS_PATH, {})
   }
 
   async listTranslations(): Promise<TranslationRequest[]> {

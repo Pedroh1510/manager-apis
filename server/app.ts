@@ -4,6 +4,7 @@ import type { AnimeSeasonGateway } from './anime/anilistGateway.js'
 import type { AnimeIdSource } from './anime/animeIdList.js'
 import { createAnimeSeasonRoutes } from './anime/animeSeasonRoutes.js'
 import { createLanguageModeRoutes } from './languageMode/languageModeRoutes.js'
+import type { PendingMarks } from './languageMode/pendingMarks.js'
 import type { LingarrGateway } from './lingarr/lingarrGateway.js'
 import type { JsonLogger } from './logger.js'
 import type { HandledImports } from './nothingToTranslate/handledImports.js'
@@ -38,12 +39,16 @@ export interface AppDeps {
   translator: Translator | null
   /** What the check of imported files did. */
   handledImports: HandledImports
+  /** Series still to be marked in Lingarr; null when no round runs in this server. */
+  pendingMarks: PendingMarks | null
+  /** Only the tests change it. */
+  markRetryDelaysMs?: readonly number[]
   logger: JsonLogger
 }
 
 /**
  * The SPA and its `/api` on one origin; used by `server/index.ts` and by the tests alike.
- * @example createApp({ staticDir: 'dist', qbittorrent: null, sonarr: null, uploads: null, tdarr: null, animeSeasons, animeIds, lingarr: null, translator: null, handledImports, logger }).listen(3002)
+ * @example createApp({ staticDir: 'dist', qbittorrent: null, sonarr: null, uploads: null, tdarr: null, animeSeasons, animeIds, lingarr: null, translator: null, handledImports, pendingMarks: null, logger }).listen(3002)
  */
 export function createApp(deps: AppDeps): Express {
   const app = express()
@@ -61,10 +66,10 @@ export function createApp(deps: AppDeps): Express {
   app.use('/api', express.json())
   app.use('/api', rejectMalformedJson)
   app.use('/api/qbittorrent', createQbittorrentRoutes(deps.qbittorrent, deps.logger))
-  app.use('/api/sonarr', createSonarrRoutes({ sonarr: deps.sonarr, lingarr: deps.lingarr, animeIds: deps.animeIds, uploadDir: deps.uploads?.dir ?? null, logger: deps.logger }))
+  app.use('/api/sonarr', createSonarrRoutes({ sonarr: deps.sonarr, lingarr: deps.lingarr, pendingMarks: deps.pendingMarks, markRetryDelaysMs: deps.markRetryDelaysMs, animeIds: deps.animeIds, uploadDir: deps.uploads?.dir ?? null, logger: deps.logger }))
   app.use('/api/tdarr', createTdarrRoutes(deps.tdarr, deps.logger))
   app.use('/api/anime', createAnimeSeasonRoutes({ gateway: deps.animeSeasons, animeIds: deps.animeIds, sonarr: deps.sonarr, logger: deps.logger }))
-  app.use('/api/language-mode', createLanguageModeRoutes(deps.sonarr, deps.lingarr, deps.logger))
+  app.use('/api/language-mode', createLanguageModeRoutes(deps))
   app.use('/api/translations', createTranslationRoutes({ lingarr: deps.lingarr, sonarr: deps.sonarr, translator: deps.translator, handledImports: deps.handledImports, logger: deps.logger }))
   app.use('/api', (req, res) => {
     const path = req.originalUrl.split('?')[0]
