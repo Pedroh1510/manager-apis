@@ -1,3 +1,4 @@
+import type { TranslationRequest } from '../lingarr/translationRequests.js'
 import { LingarrGatewayError, LingarrShowNotFoundError, type LingarrGateway, type SeriesRef } from '../lingarr/lingarrGateway.js'
 
 /**
@@ -5,11 +6,13 @@ import { LingarrGatewayError, LingarrShowNotFoundError, type LingarrGateway, typ
  * @example new FakeLingarrGateway({ translated: { 1: false } })
  */
 export class FakeLingarrGateway implements LingarrGateway {
+  /** `retry:3`, `cancel:4` */
+  readonly actions: string[] = []
   readonly writes: { series: SeriesRef; isTranslated: boolean }[] = []
 
   private translated: Record<number, boolean>
 
-  constructor(private readonly data: { translated?: Record<number, boolean>; failWith?: string } = {}) {
+  constructor(private readonly data: { translated?: Record<number, boolean>; failWith?: string; translations?: TranslationRequest[]; episodeSeries?: Record<number, number>; actionError?: Error; translatedLines?: Record<number, number>; linesError?: Error } = {}) {
     this.translated = data.translated ?? {}
   }
 
@@ -24,5 +27,32 @@ export class FakeLingarrGateway implements LingarrGateway {
     await this.isTranslated(series)
     this.writes.push({ series, isTranslated })
     this.translated = { ...this.translated, [series.sonarrId]: isTranslated }
+  }
+
+  async listTranslations(): Promise<TranslationRequest[]> {
+    if (this.data.failWith) throw new LingarrGatewayError(this.data.failWith)
+    return this.data.translations ?? []
+  }
+
+  async listEpisodeSeries(): Promise<Map<number, number>> {
+    return new Map(Object.entries(this.data.episodeSeries ?? {}).map(([episodeId, seriesId]) => [Number(episodeId), seriesId]))
+  }
+
+  async countTranslatedLines(id: number): Promise<number> {
+    if (this.data.linesError) throw this.data.linesError
+    return this.data.translatedLines?.[id] ?? 0
+  }
+
+  async retryTranslation(id: number): Promise<void> {
+    this.act(`retry:${id}`)
+  }
+
+  async cancelTranslation(id: number): Promise<void> {
+    this.act(`cancel:${id}`)
+  }
+
+  private act(action: string): void {
+    if (this.data.actionError) throw this.data.actionError
+    this.actions.push(action)
   }
 }

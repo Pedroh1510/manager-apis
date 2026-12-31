@@ -1,15 +1,17 @@
 import { Link } from 'react-router-dom';
 import { FOCUS_RING } from '../../../components/ui/focusRing';
+import { TranslationBadge } from '../../translations/components/TranslationBadge';
+import type { SeriesTranslation } from '../../translations/services/types';
 import { formatBytes } from '../lib/formatSeries';
 import type { SeriesSummary } from '../services/types';
 import { SeriesPoster } from './SeriesPoster';
 import { SeriesStatusBadge } from './SeriesStatusBadge';
 
 /**
- * Library tile: poster, title, year, status, downloaded/aired episodes and size on disk.
+ * Library tile: poster, title, year, status, downloaded/aired episodes, size on disk and translation badge.
  * @example <SeriesCard series={wire} />
  */
-export function SeriesCard({ series }: { series: SeriesSummary }) {
+export function SeriesCard({ series, translation }: { series: SeriesSummary; translation?: SeriesTranslation }) {
 	const episodes = `${series.episodeFileCount}/${series.episodeCount} episódios`;
 	return (
 		<Link
@@ -24,6 +26,7 @@ export function SeriesCard({ series }: { series: SeriesSummary }) {
 					<SeriesStatusBadge status={series.status} />
 				</p>
 				<p className='font-mono text-xs text-text-subtle'>{series.sizeOnDisk > 0 ? `${episodes} · ${formatBytes(series.sizeOnDisk)}` : episodes}</p>
+				<TranslationBadge state={translation} />
 			</div>
 		</Link>
 	);

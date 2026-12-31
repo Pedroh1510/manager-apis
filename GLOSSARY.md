@@ -5,6 +5,8 @@
 - **Modo de idioma**: o que uma série aceita baixar: Legenda pt-BR (padrão), Legenda EN + tradução (o Lingarr traduz e o Sonarr troca pelo pt-BR quando sair) ou Dublado pt-BR (só áudio em português).
 - **Série com tradução**: série cujos episódios recebem legenda pt-BR traduzida automaticamente quando só têm legenda em inglês.
   _Avoid_: tag, include
+- **Fila de tradução**: os episódios que o Lingarr tem para traduzir a legenda para pt-BR, com status Na fila, Traduzindo, Concluída, Falhou ou Cancelada.
+- **Tradutor**: o modelo local (Ollama no PC) que o Lingarr usa; fora do ar, a Fila de tradução fica parada.
 - **Lixeira**: lugar onde ficam os arquivos apagados durante 7 dias, antes de sumirem de vez.
 - **Apagar do disco**: tirar o arquivo de um episódio, de uma temporada ou de uma série inteira, mandando para a Lixeira.
 - **Tamanho da série**: espaço que os arquivos da série ocupam no disco.

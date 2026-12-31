@@ -124,6 +124,21 @@ describe('Layout', () => {
     }
   })
 
+  it('shows the translations link next to the series ones when lingarr is configured', async () => {
+    vi.mocked(configApi.fetchServerConfig).mockResolvedValue({ qbittorrent: false, sonarr: true, sonarrUpload: false, tdarr: true, anilist: false, lingarr: true })
+    render(
+      <MemoryRouter initialEntries={['/sonarr/traducoes']}>
+        <Layout />
+      </MemoryRouter>
+    )
+    const link = await screen.findByRole('link', { name: 'Traduções' })
+    expect(link).toHaveAttribute('href', '/sonarr/traducoes')
+    expect(link).toHaveAttribute('aria-current', 'page')
+    const labels = screen.getAllByRole('link').map((item) => item.textContent)
+    expect(labels.indexOf('Traduções')).toBe(labels.indexOf('Importar') + 1)
+    expect(screen.getByRole('link', { name: 'Séries' })).not.toHaveAttribute('aria-current')
+  })
+
   it('media links follow the configured integrations', async () => {
     vi.mocked(configApi.fetchServerConfig).mockResolvedValue({ qbittorrent: false, sonarr: true, sonarrUpload: false, tdarr: false, anilist: false, lingarr: false })
     render(

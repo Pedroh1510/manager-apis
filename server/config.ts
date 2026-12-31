@@ -24,6 +24,11 @@ export interface LingarrConfig {
   url: string
 }
 
+/** The Ollama on the PC that Lingarr sends subtitles to; only its status is read here. */
+export interface TranslatorConfig {
+  url: string
+}
+
 export interface ServerConfig {
   port: number
   /** null when QBITTORRENT_URL is absent: the integration is disabled, not broken. */
@@ -40,6 +45,8 @@ export interface ServerConfig {
   animeList: AnimeListConfig
   /** null when LINGARR_URL is absent. */
   lingarr: LingarrConfig | null
+  /** null when TRADUTOR_URL is absent. */
+  translator: TranslatorConfig | null
 }
 
 export interface AniListConfig {
@@ -75,7 +82,7 @@ const MAX_PORT = 65535
  */
 export function parseServerConfig(env: ServerEnv): ServerConfig {
   const sonarr = parseSonarr(env)
-  return { port: parsePort(env.PORT), qbittorrent: parseQbittorrent(env), sonarr, sonarrUpload: parseSonarrUpload(env, sonarr), tdarr: parseTdarr(env), anilist: parseAniList(env), animeList: parseAnimeList(env), lingarr: parseLingarr(env) }
+  return { port: parsePort(env.PORT), qbittorrent: parseQbittorrent(env), sonarr, sonarrUpload: parseSonarrUpload(env, sonarr), tdarr: parseTdarr(env), anilist: parseAniList(env), animeList: parseAnimeList(env), lingarr: parseLingarr(env), translator: parseTranslator(env) }
 }
 
 function parsePort(raw: string | undefined): number {
@@ -129,6 +136,13 @@ function parseLingarr(env: ServerEnv): LingarrConfig | null {
   const url = env.LINGARR_URL
   if (!url) return null
   assertHttpUrl('LINGARR_URL', url)
+  return { url }
+}
+
+function parseTranslator(env: ServerEnv): TranslatorConfig | null {
+  const url = env.TRADUTOR_URL
+  if (!url) return null
+  assertHttpUrl('TRADUTOR_URL', url)
   return { url }
 }
 

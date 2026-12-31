@@ -35,7 +35,7 @@ describe('startServer', () => {
     expect(lines).toHaveLength(1)
     const boot = JSON.parse(lines[0])
     expect(boot.port).toBe(port)
-    expect(boot.integrations).toEqual({ qbittorrent: true, sonarr: false, sonarrUpload: false, tdarr: false, anilist: true, lingarr: false })
+    expect(boot.integrations).toEqual({ qbittorrent: true, sonarr: false, sonarrUpload: false, tdarr: false, anilist: true, lingarr: false, translator: false })
     expect(lines[0]).not.toContain('bob-user')
     expect(lines[0]).not.toContain('s3cr3t-pass')
   })
@@ -61,7 +61,7 @@ describe('startServer', () => {
     const running = await startServer({ PORT: String(port), SONARR_URL: 'http://sonarr:8989', SONARR_API_KEY: 'k3y-abc' }, (line) => lines.push(line))
     await running.close()
 
-    expect(JSON.parse(lines[0]).integrations).toEqual({ qbittorrent: false, sonarr: true, sonarrUpload: false, tdarr: false, anilist: true, lingarr: false })
+    expect(JSON.parse(lines[0]).integrations).toEqual({ qbittorrent: false, sonarr: true, sonarrUpload: false, tdarr: false, anilist: true, lingarr: false, translator: false })
     expect(lines[0]).not.toContain('k3y-abc')
   })
 
@@ -93,6 +93,18 @@ describe('startServer', () => {
 
     expect(body.warning).toContain('Lingarr indisponível em http://127.0.0.1:1')
     expect(JSON.parse(lines[0]).integrations.lingarr).toBe(true)
+  })
+
+  it('boot wires the translator from config', async () => {
+    const lines: string[] = []
+    const env = { PORT: String(await freePort()), LINGARR_URL: 'http://127.0.0.1:1', TRADUTOR_URL: 'http://127.0.0.1:1' }
+    const running = await startServer(env, (line) => lines.push(line))
+    const answer = await fetch(`http://127.0.0.1:${(running.server.address() as AddressInfo).port}/api/translations/translator`)
+    const body = (await answer.json()) as { state: string }
+    await running.close()
+
+    expect(body.state).toBe('offline')
+    expect(JSON.parse(lines[0]).integrations).toMatchObject({ lingarr: true, translator: true })
   })
 
   it('server wires the anilist gateway', async () => {

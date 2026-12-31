@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useErrorToast } from '../../../components/ui/useErrorToast';
 import { useToast } from '../../../components/ui/useToast';
 import { getApiErrorMessage } from '../../../lib/apiError';
+import { TRANSLATIONS_QUERY_KEY } from '../../translations/hooks/useTranslations';
 import { LANGUAGE_MODE_LABELS } from '../lib/languageMode';
 import { fetchLanguageMode, setLanguageMode } from '../services/api';
 import type { LanguageMode } from '../services/types';
@@ -22,6 +23,8 @@ export function useLanguageMode(seriesId: number) {
 		onSuccess: (saved, mode) => {
 			queryClient.setQueryData(queryKey, saved);
 			toast.success(`Modo de idioma: ${LANGUAGE_MODE_LABELS[mode]}`);
+			// Only the translated mode has a badge.
+			return queryClient.invalidateQueries({ queryKey: TRANSLATIONS_QUERY_KEY });
 		},
 		onError: (failure) => {
 			toast.error(getApiErrorMessage(failure));

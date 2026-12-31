@@ -5,6 +5,8 @@ import { LoadingSpinner } from '../../../components/ui/LoadingSpinner';
 import { FOCUS_RING } from '../../../components/ui/focusRing';
 import { getApiErrorStatus } from '../../../lib/apiError';
 import { useServerConfig } from '../../server-config/hooks/useServerConfig';
+import { TranslationBadge } from '../../translations/components/TranslationBadge';
+import { useSeriesTranslations } from '../../translations/hooks/useTranslations';
 import { AlternateTitlesLine } from '../components/AlternateTitlesLine';
 import { DeleteDialog } from '../components/DeleteDialog';
 import type { SeriesRowActions } from '../components/EpisodesTable';
@@ -69,6 +71,7 @@ interface SeriesHeaderProps {
 }
 
 function SeriesHeader({ series, isDeleting, onDelete }: SeriesHeaderProps) {
+	const translation = useSeriesTranslations().get(series.id);
 	return (
 		<header className='flex gap-5'>
 			<SeriesPoster seriesId={series.id} title={series.title} className='w-32 shrink-0 self-start' />
@@ -79,6 +82,7 @@ function SeriesHeader({ series, isDeleting, onDelete }: SeriesHeaderProps) {
 					<span>{series.year}</span>
 					{series.network && <span>{series.network}</span>}
 					<SeriesStatusBadge status={series.status} />
+					<TranslationBadge state={translation} />
 				</p>
 				{series.overview && <p className='max-w-3xl text-sm text-text'>{series.overview}</p>}
 				<p className='flex gap-4 font-mono text-xs text-text-subtle'>

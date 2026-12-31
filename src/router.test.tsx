@@ -11,6 +11,7 @@ import * as queuesApi from './features/queues/services/api'
 import * as configApi from './features/server-config/services/api'
 import * as torrentsApi from './features/torrents/services/api'
 import * as sonarrApi from './features/sonarr/services/api'
+import * as translationsApi from './features/translations/services/api'
 import * as animeSeasonApi from './features/anime-season/services/api'
 
 vi.mock('./features/mangas/services/api')
@@ -18,6 +19,7 @@ vi.mock('./features/queues/services/api')
 vi.mock('./features/server-config/services/api')
 vi.mock('./features/torrents/services/api')
 vi.mock('./features/sonarr/services/api')
+vi.mock('./features/translations/services/api')
 vi.mock('./features/anime-season/services/api')
 
 function renderAt(path: string) {
@@ -52,6 +54,13 @@ beforeEach(() => {
 })
 
 describe('router', () => {
+  it('resolves the translations page before the series detail route', async () => {
+    vi.mocked(translationsApi.fetchTranslationQueue).mockResolvedValue({ queued: [], translating: [], failed: [], completed: [], completedTotal: 0, completedLastWeek: 0 })
+    vi.mocked(translationsApi.fetchTranslatorStatus).mockResolvedValue({ state: 'not_configured', model: 'legendas-ptbr', hasModel: false, reason: null })
+    renderAt('/sonarr/traducoes')
+    expect(await screen.findByRole('heading', { name: 'Traduções', level: 1 })).toBeInTheDocument()
+  })
+
   it('resolves fixed routes before the manga detail route', async () => {
     renderAt('/mangas/list')
     expect(await screen.findByRole('heading', { name: 'Mangás' })).toBeInTheDocument()

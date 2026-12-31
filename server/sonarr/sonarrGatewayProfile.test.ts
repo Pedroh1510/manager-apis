@@ -26,6 +26,11 @@ describe('FetchSonarrGateway series profile', () => {
     expect(await gateway.readSeriesProfile(1)).toEqual({ title: 'The Wire', profileId: 21, profiles: [{ id: 21, name: 'Any · Legenda pt-BR' }] })
   })
 
+  it('lists the profile name of every series', async () => {
+    const gateway = await gatewayWithWire()
+    expect(await gateway.listSeriesProfiles()).toEqual([{ seriesId: 1, profileName: 'Any · Legenda pt-BR' }])
+  })
+
   it('changes only the profile: no search, no delete, the rest of the series unchanged', async () => {
     const gateway = await gatewayWithWire()
     await gateway.setSeriesProfile(1, 23)
