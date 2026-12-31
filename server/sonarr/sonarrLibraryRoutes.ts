@@ -1,7 +1,7 @@
 import type { Request, Response, Router } from 'express'
 import { countOutcome } from '../telemetry/business.js'
 import type { SonarrGateway } from './sonarrGateway.js'
-import { parseAddSeriesBody, parseEpisodeIdsBody, parseLookupTerm, parseMissingPage } from './sonarrLibraryInput.js'
+import { parseAddSeriesBody, parseEpisodeIdsBody, parseLookupTerm, parseMissingName, parseMissingPage } from './sonarrLibraryInput.js'
 
 type Run = (req: Request, res: Response, send: () => Promise<void>) => Promise<void>
 
@@ -20,7 +20,7 @@ export function registerSonarrLibraryRoutes(router: Router, gateway: SonarrGatew
     res.status(201).json({ id })
   }))
   router.get('/missing', (req, res) => run(req, res, async () => {
-    res.json(await gateway.listMissing(parseMissingPage(req.query.page)))
+    res.json(await gateway.listMissing(parseMissingPage(req.query.page), parseMissingName(req.query.nome)))
   }))
   router.post('/episodes/search', (req, res) => run(req, res, async () => {
     const episodeIds = parseEpisodeIdsBody(req.body)

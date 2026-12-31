@@ -2,7 +2,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from 'node:net'
 import type { RawCommand, RawImportCandidate, RawQueueRecord } from '../sonarr/manualImport.js'
 import type { RawCalendarEpisode } from '../sonarr/calendarEpisodes.js'
-import type { RawMissingPage } from '../sonarr/missingEpisodes.js'
+import type { RawMissingEpisode, RawMissingPage } from '../sonarr/missingEpisodes.js'
 import type { RawEpisode, RawEpisodeFile, RawSeries } from '../sonarr/seriesDetail.js'
 import type { RawLookupSeries } from '../sonarr/seriesLookup.js'
 
@@ -22,6 +22,8 @@ export interface FakeSonarrOptions {
   lookup?: RawLookupSeries[]
   qualityProfiles?: unknown[]
   missing?: RawMissingPage
+  /** Every missing episode; `/wanted/missing` slices it by the asked page and pageSize, like Sonarr. Wins over `missing`. */
+  missingEpisodes?: RawMissingEpisode[]
   /** Every `/calendar` answer, whatever the window. */
   calendar?: RawCalendarEpisode[]
   /** Status and body for POST /series (default 201 echoing the request). */
@@ -117,12 +119,20 @@ export class FakeSonarrApi {
       '/api/v3/queue': { page: 1, pageSize: 200, totalRecords: this.options.queue?.length ?? 0, records: this.options.queue ?? [] },
       '/api/v3/manualimport': this.options.importCandidates ?? [],
       '/api/v3/calendar': this.options.calendar ?? [],
-      '/api/v3/wanted/missing': this.options.missing ?? { page: 1, pageSize: 20, totalRecords: 0, records: [] },
+      '/api/v3/wanted/missing': this.missingPage(url.searchParams),
       // One series per fake: every episode belongs to whichever seriesId is asked.
       '/api/v3/episode': url.searchParams.has('seriesId') ? episodes : [],
       '/api/v3/episodefile': this.options.episodeFiles ?? [],
     }
     return routes[url.pathname]
+  }
+
+  private missingPage(params: URLSearchParams): RawMissingPage {
+    const { missingEpisodes, missing = { page: 1, pageSize: 20, totalRecords: 0, records: [] } } = this.options
+    if (!missingEpisodes) return missing
+    const page = Number(params.get('page'))
+    const pageSize = Number(params.get('pageSize'))
+    return { page, pageSize, totalRecords: missingEpisodes.length, records: missingEpisodes.slice((page - 1) * pageSize, page * pageSize) }
   }
 
   private lookup(term: string): RawLookupSeries[] {

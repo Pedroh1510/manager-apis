@@ -18,7 +18,9 @@ import {
 } from './manualImport.js'
 import { toCalendarItems, type CalendarItem, type CalendarWindow, type RawCalendarEpisode } from './calendarEpisodes.js'
 import { selectFiles, type FilesToDelete } from './episodeFiles.js'
-import { MISSING_PAGE_SIZE, toMissingPage, type MissingPage, type RawMissingPage } from './missingEpisodes.js'
+import {
+  MISSING_PAGE_SIZE, MISSING_SCAN_PAGE_SIZE, toFilteredMissingPage, toMissingPage, type MissingPage, type RawMissingEpisode, type RawMissingPage,
+} from './missingEpisodes.js'
 import { orderReleases, toReleaseSummary, type RawRelease, type ReleaseQuery, type ReleaseSummary } from './releases.js'
 import {
   buildSeriesDetail,
@@ -81,7 +83,8 @@ export interface SonarrGateway {
   readAddOptions(): Promise<AddOptions>
   /** Resolves to the id Sonarr gave the new series. */
   addSeries(input: AddSeriesInput): Promise<number>
-  listMissing(page: number): Promise<MissingPage>
+  /** `seriesName` keeps only the series whose title contains it; absent or empty means every series. */
+  listMissing(page: number, seriesName?: string): Promise<MissingPage>
   searchEpisodes(episodeIds: number[]): Promise<void>
   searchAllMissing(): Promise<void>
   listStuckDownloads(): Promise<StuckDownload[]>
@@ -356,12 +359,24 @@ export class FetchSonarrGateway implements SonarrGateway {
     return ((await res.json()) as { id: number }).id
   }
 
-  async listMissing(page: number): Promise<MissingPage> {
+  async listMissing(page: number, seriesName = ''): Promise<MissingPage> {
+    if (seriesName.trim() !== '') return toFilteredMissingPage(await this.readAllMissing(), seriesName, page)
+    return toMissingPage(await this.readMissing(page, MISSING_PAGE_SIZE))
+  }
+
+  private async readAllMissing(): Promise<RawMissingEpisode[]> {
+    const first = await this.readMissing(1, MISSING_SCAN_PAGE_SIZE)
+    const otherPages = Math.max(0, Math.ceil(first.totalRecords / MISSING_SCAN_PAGE_SIZE) - 1)
+    const others = await Promise.all(Array.from({ length: otherPages }, (_, index) => this.readMissing(index + 2, MISSING_SCAN_PAGE_SIZE)))
+    return [first, ...others].flatMap((page) => page.records)
+  }
+
+  private readMissing(page: number, pageSize: number): Promise<RawMissingPage> {
     const params = new URLSearchParams({
-      page: String(page), pageSize: String(MISSING_PAGE_SIZE), includeSeries: 'true', monitored: 'true',
+      page: String(page), pageSize: String(pageSize), includeSeries: 'true', monitored: 'true',
       sortKey: 'airDateUtc', sortDirection: 'descending',
     })
-    return toMissingPage(await this.getJson<RawMissingPage>(`/wanted/missing?${params}`))
+    return this.getJson<RawMissingPage>(`/wanted/missing?${params}`)
   }
 
   async searchEpisodes(episodeIds: number[]): Promise<void> {

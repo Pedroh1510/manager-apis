@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { serverHttp } from '../../../lib/http'
-import { deleteEpisodeFile, deleteSeasonFiles, deleteSeries, fetchLanguageMode, setLanguageMode } from './api'
+import { deleteEpisodeFile, deleteSeasonFiles, deleteSeries, fetchLanguageMode, fetchMissing, setLanguageMode } from './api'
 
 afterEach(() => vi.restoreAllMocks())
 
@@ -17,6 +17,18 @@ describe('language mode requests', () => {
     const put = vi.spyOn(serverHttp, 'put').mockResolvedValue({ data: saved })
     expect(await setLanguageMode(7, 'dubbed')).toEqual(saved)
     expect(put).toHaveBeenCalledWith('/language-mode/series/7', { mode: 'dubbed' })
+  })
+})
+
+describe('missing episodes request', () => {
+  it('sends the name only when there is one', async () => {
+    const get = vi.spyOn(serverHttp, 'get').mockResolvedValue({ data: {} })
+    await fetchMissing(2, '')
+    await fetchMissing(1, 'inazuma')
+    expect(get.mock.calls).toEqual([
+      ['/sonarr/missing', { params: { page: 2 } }],
+      ['/sonarr/missing', { params: { page: 1, nome: 'inazuma' } }],
+    ])
   })
 })
 

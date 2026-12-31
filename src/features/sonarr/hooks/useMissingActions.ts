@@ -4,7 +4,7 @@ import { getApiErrorMessage } from '../../../lib/apiError';
 import { searchAllMissing, searchEpisode, searchEpisodes } from '../services/api';
 
 /**
- * The three searches of the missing screen; each only confirms the send, like the detail (decision P3).
+ * The searches of the missing screen; each only confirms the send, like the detail (decision P3).
  * @example const { searchOne, searchSelected, searchAll } = useMissingActions()
  */
 export function useMissingActions() {
@@ -17,6 +17,7 @@ export function useMissingActions() {
 		searchOne: (episodeId: number) => one.mutate(episodeId),
 		/** `onSent` runs only when Sonarr accepted, so a failure keeps the selection for a retry. */
 		searchSelected: (episodeIds: number[], onSent: () => void) => selected.mutate(episodeIds, { onSuccess: onSent }),
+		searchFiltered: (episodeIds: number[]) => selected.mutate(episodeIds),
 		searchAll: () => all.mutate(),
 		busyEpisodeId: one.isPending ? one.variables : undefined,
 		isSearchingSelected: selected.isPending

@@ -8,7 +8,7 @@ import {
   SonarrRejectedError,
   SonarrSeriesExistsError,
 } from './sonarrGateway.js'
-import type { RawMissingPage } from './missingEpisodes.js'
+import type { RawMissingEpisode, RawMissingPage } from './missingEpisodes.js'
 import type { AddSeriesInput, RawLookupSeries } from './seriesLookup.js'
 
 let sonarr: FakeSonarrApi | undefined
@@ -112,6 +112,41 @@ describe('FetchSonarrGateway library', () => {
       page: 2, pageSize: 20, totalRecords: 45,
       records: [{ episodeId: 60, seriesId: 1, seriesTitle: 'The Wire', seasonNumber: 5, episodeNumber: 10, title: '-30-', airDateUtc: '2008-03-10T01:00:00Z' }],
     })
+  })
+
+  const missingOf = (id: number, title: string): RawMissingEpisode => ({
+    id, seriesId: 1, seasonNumber: 1, episodeNumber: id, title: `Ep ${id}`, series: { title },
+  })
+  const range = (from: number, count: number, title: string) => Array.from({ length: count }, (_, index) => missingOf(from + index, title))
+
+  it('missing by name ignores case and accents and pages the filtered episodes', async () => {
+    const gateway = await gatewayFor({ missingEpisodes: [...range(1, 30, 'The Wire'), ...range(101, 25, 'Pokémon'), missingOf(200, 'Bleach')] })
+    const first = await gateway.listMissing(1, ' POKEMON ')
+    expect(first).toMatchObject({ page: 1, pageSize: 20, totalRecords: 25 })
+    expect(first.records.map((episode) => episode.episodeId)).toEqual(Array.from({ length: 20 }, (_, index) => 101 + index))
+
+    const second = await gateway.listMissing(2, 'pokémon')
+    expect(second).toMatchObject({ page: 2, pageSize: 20, totalRecords: 25 })
+    expect(second.records.map((episode) => episode.episodeId)).toEqual([121, 122, 123, 124, 125])
+  })
+
+  it('missing by name lists the ids of every filtered episode, not only the page', async () => {
+    const gateway = await gatewayFor({ missingEpisodes: [missingOf(1, 'The Wire'), ...range(101, 25, 'Pokémon')] })
+    const page = await gateway.listMissing(2, 'pokemon')
+    expect(page.filteredEpisodeIds).toEqual(Array.from({ length: 25 }, (_, index) => 101 + index))
+  })
+
+  it('missing by name reads every sonarr page, monitored and newest first', async () => {
+    const gateway = await gatewayFor({ missingEpisodes: [...range(1, 1000, 'The Wire'), missingOf(5000, 'Bleach')] })
+    expect((await gateway.listMissing(1, 'bleach')).records.map((episode) => episode.episodeId)).toEqual([5000])
+    const queries = sonarr!.requests.map((request) => Object.fromEntries(new URL(request.url, 'http://fake').searchParams))
+    const common = { pageSize: '1000', includeSeries: 'true', monitored: 'true', sortKey: 'airDateUtc', sortDirection: 'descending' }
+    expect(queries).toEqual([{ page: '1', ...common }, { page: '2', ...common }])
+  })
+
+  it('missing by name without a match is an empty page', async () => {
+    const gateway = await gatewayFor({ missingEpisodes: [missingOf(1, 'The Wire')] })
+    expect(await gateway.listMissing(1, 'bleach')).toEqual({ page: 1, pageSize: 20, totalRecords: 0, records: [], filteredEpisodeIds: [] })
   })
 
   it('bulk episode search sends one EpisodeSearch command', async () => {
