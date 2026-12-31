@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 const MAX_INITIALS = 2;
+const FIT_CLASS = { cover: 'object-cover', 'scale-down': 'object-scale-down' } as const;
 
 /**
  * Up to two uppercase initials of the title, or '?' when it has no words.
@@ -23,6 +24,8 @@ interface MangaCoverProps {
 	height?: number;
 	/** Empty alt for thumbnails sitting next to the title they would repeat. */
 	isDecorative?: boolean;
+	/** `scale-down` shows the whole image and never enlarges it. */
+	fit?: keyof typeof FIT_CLASS;
 	className?: string;
 }
 
@@ -30,7 +33,7 @@ interface MangaCoverProps {
  * Lazy cover image that falls back to the title initials when it fails.
  * @example <MangaCover src={mangaCoverUrl(7)} title='Black Clover' width={32} height={45} />
  */
-export function MangaCover({ src, title, width = 48, height = 68, isDecorative = false, className = '' }: MangaCoverProps) {
+export function MangaCover({ src, title, width = 48, height = 68, isDecorative = false, fit = 'cover', className = '' }: MangaCoverProps) {
 	const [hasFailed, setHasFailed] = useState(false);
 	const sizeCls = `shrink-0 rounded-sm border border-border bg-surface-raised ${className}`;
 	if (hasFailed) {
@@ -55,7 +58,7 @@ export function MangaCover({ src, title, width = 48, height = 68, isDecorative =
 			loading='lazy'
 			onError={() => setHasFailed(true)}
 			style={{ width, height }}
-			className={`${sizeCls} object-cover`}
+			className={`${sizeCls} ${FIT_CLASS[fit]}`}
 		/>
 	);
 }

@@ -1,4 +1,15 @@
-import type { CoverSuggestion } from '../services/types';
+import type { CoverSuggestion, CoverSuggestionConflict } from '../services/types';
+
+export const BAND_LABEL = { strong: 'Forte', possible: 'Possível' } as const;
+export const BAND_VARIANT = { strong: 'success', possible: 'warning' } as const;
+
+/**
+ * Whether the catalog item is already linked to another registered manga.
+ * @example isConflict({ ...suggestion, conflictIdManga: 12, conflictTitle: 'Bleach' }) // true
+ */
+export function isConflict(suggestion: CoverSuggestion): suggestion is CoverSuggestionConflict {
+	return 'conflictIdManga' in suggestion;
+}
 
 /**
  * Integer percentage of a 0-1 similarity score.
