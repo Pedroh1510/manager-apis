@@ -45,6 +45,7 @@ beforeEach(() => {
   vi.mocked(queuesApi.fetchRssQueuesSummary).mockResolvedValue([])
   vi.mocked(configApi.fetchServerConfig).mockResolvedValue({ qbittorrent: true, sonarr: true, sonarrUpload: false, tdarr: false, anilist: false, lingarr: false })
   vi.mocked(sonarrApi.fetchSeriesList).mockResolvedValue([])
+  vi.mocked(sonarrApi.fetchSeriesQueue).mockResolvedValue([])
   vi.mocked(sonarrApi.fetchSeriesDetail).mockResolvedValue({
     id: 1, title: 'The Wire', alternateTitles: [], year: 2002, status: 'ended', network: 'HBO', overview: '', sizeOnDisk: 0, episodeFileCount: 0, episodeCount: 0, seasons: [],
   })

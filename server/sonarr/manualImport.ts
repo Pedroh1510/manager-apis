@@ -6,6 +6,13 @@ export interface RawQueueRecord {
   downloadId?: string
   title: string
   size: number
+  /** bytes still to download */
+  sizeleft?: number
+  seriesId?: number
+  /** Absent when Sonarr could not match the download to an episode. */
+  episodeId?: number
+  /** Download client status, e.g. `downloading`; `trackedDownloadState` is Sonarr's own stage. */
+  status?: string
   trackedDownloadState?: string
   statusMessages?: { title?: string; messages?: string[] }[]
   series?: { title: string }

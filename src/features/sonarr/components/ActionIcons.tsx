@@ -33,18 +33,20 @@ interface IconButtonProps {
 	label: string;
 	onClick: () => void;
 	disabled?: boolean;
+	/** Disables the button and says why in its tooltip. */
+	blockedReason?: string;
 	children: ReactNode;
 }
 
-function IconButton({ label, onClick, disabled = false, children }: IconButtonProps) {
+function IconButton({ label, onClick, disabled = false, blockedReason, children }: IconButtonProps) {
 	return (
 		<button
 			type='button'
 			aria-label={label}
-			title={label}
+			title={blockedReason ? `${label}: ${blockedReason}` : label}
 			onClick={onClick}
-			disabled={disabled}
-			className={`grid h-7 w-7 place-items-center rounded-md text-text-muted transition-colors hover:bg-surface-raised hover:text-text disabled:cursor-wait disabled:opacity-40 ${FOCUS_RING}`}
+			disabled={disabled || blockedReason !== undefined}
+			className={`grid h-7 w-7 place-items-center rounded-md text-text-muted transition-colors hover:bg-surface-raised hover:text-text disabled:opacity-40 ${blockedReason ? 'disabled:cursor-not-allowed' : 'disabled:cursor-wait'} ${FOCUS_RING}`}
 		>
 			{children}
 		</button>
@@ -69,19 +71,21 @@ interface SearchActionsProps {
 	isSearching: boolean;
 	onSearch: () => void;
 	onInteractive: () => void;
+	/** Disables both searches, e.g. `já está baixando`. */
+	blockedReason?: string;
 }
 
 /**
  * Icon-only "Buscar" and "Busca interativa" buttons, as in Sonarr's own UI.
  * @example <SearchActions subject='S01E03' isSearching={false} onSearch={...} onInteractive={...} />
  */
-export function SearchActions({ subject, isSearching, onSearch, onInteractive }: SearchActionsProps) {
+export function SearchActions({ subject, isSearching, onSearch, onInteractive, blockedReason }: SearchActionsProps) {
 	return (
 		<span className='inline-flex gap-1'>
-			<IconButton label={`Buscar ${subject}`} onClick={onSearch} disabled={isSearching}>
+			<IconButton label={`Buscar ${subject}`} onClick={onSearch} disabled={isSearching} blockedReason={blockedReason}>
 				<SearchIcon />
 			</IconButton>
-			<IconButton label={`Busca interativa ${subject}`} onClick={onInteractive}>
+			<IconButton label={`Busca interativa ${subject}`} onClick={onInteractive} blockedReason={blockedReason}>
 				<InteractiveIcon />
 			</IconButton>
 		</span>

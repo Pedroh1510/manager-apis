@@ -33,6 +33,7 @@ import {
   type SeriesDetail,
   type SeriesSummary,
 } from './seriesDetail.js'
+import { toEpisodeDownloads, type EpisodeDownload } from './seriesQueue.js'
 import {
   buildAddSeriesBody,
   toLookupResult,
@@ -67,6 +68,8 @@ export interface SonarrGateway {
   /** The whole library with titles and seasons, to match other catalogues against it. */
   listLibrary(): Promise<LibrarySeries[]>
   getSeriesDetail(seriesId: number): Promise<SeriesDetail>
+  /** The episodes of the series in the download queue; failed downloads are left out. */
+  listSeriesDownloads(seriesId: number): Promise<EpisodeDownload[]>
   getPoster(seriesId: number): Promise<SonarrPoster>
   readSeriesProfile(seriesId: number): Promise<SeriesProfile>
   /** The quality profile of the whole library at once. */
@@ -270,6 +273,11 @@ export class FetchSonarrGateway implements SonarrGateway {
       this.getJson<RawEpisodeFile[]>(`/episodefile?seriesId=${seriesId}`, { notFound }),
     ])
     return buildSeriesDetail(series, episodes, files, this.now())
+  }
+
+  async listSeriesDownloads(seriesId: number): Promise<EpisodeDownload[]> {
+    // Not /queue: that one is paged, and this answers the whole queue of one series.
+    return toEpisodeDownloads(await this.getJson<RawQueueRecord[]>(`/queue/details?seriesId=${seriesId}`))
   }
 
   async getPoster(seriesId: number): Promise<SonarrPoster> {

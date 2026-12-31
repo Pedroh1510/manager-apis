@@ -1,9 +1,10 @@
+import { Badge } from '../../../components/ui/Badge';
 import { Table, Td, Th } from '../../../components/ui/Table';
 import { Toggle } from '../../../components/ui/Toggle';
 import { formatDate } from '../../../lib/formatDate';
 import { targetKey, type ActionTarget } from '../hooks/useSeriesActions';
-import { episodeStateLabel, formatEpisodeCode } from '../lib/formatSeries';
-import type { EpisodeState, SeasonDetail } from '../services/types';
+import { downloadLabel, episodeStateLabel, formatEpisodeCode } from '../lib/formatSeries';
+import type { EpisodeDownload, EpisodeState, SeasonDetail } from '../services/types';
 import { DeleteAction, SearchActions } from './ActionIcons';
 
 const STATE_TONE: Record<EpisodeState, string> = {
@@ -12,6 +13,8 @@ const STATE_TONE: Record<EpisodeState, string> = {
 	unaired: 'text-text-muted',
 	tba: 'text-text-subtle'
 };
+
+const ALREADY_DOWNLOADING = 'já está baixando';
 
 /** What a season or episode row can do; implemented by the detail page. */
 export interface SeriesRowActions {
@@ -25,11 +28,18 @@ export interface SeriesRowActions {
 	busySearchKey: string | null;
 }
 
+interface EpisodesTableProps {
+	season: SeasonDetail;
+	/** By episode id; an episode here shows its download instead of its state. */
+	downloads: ReadonlyMap<number, EpisodeDownload>;
+	actions: SeriesRowActions;
+}
+
 /**
- * Episodes of one season with their state, a monitor switch, the two search actions and delete when there is a file.
- * @example <EpisodesTable season={season} actions={actions} />
+ * Episodes of one season with their state or download, a monitor switch, the two search actions and delete when there is a file.
+ * @example <EpisodesTable season={season} downloads={downloads} actions={actions} />
  */
-export function EpisodesTable({ season, actions }: { season: SeasonDetail; actions: SeriesRowActions }) {
+export function EpisodesTable({ season, downloads, actions }: EpisodesTableProps) {
 	return (
 		<Table>
 			<thead>
@@ -45,13 +55,20 @@ export function EpisodesTable({ season, actions }: { season: SeasonDetail; actio
 			<tbody>
 				{season.episodes.map((episode) => {
 					const code = formatEpisodeCode(season.seasonNumber, episode.episodeNumber);
+					const download = downloads.get(episode.id);
 					const target: ActionTarget = { kind: 'episode', episodeId: episode.id };
 					return (
 						<tr key={episode.id}>
 							<Td className='font-mono'>{code}</Td>
 							<Td>{episode.title}</Td>
 							<Td className='font-mono'>{episode.airDateUtc ? formatDate(episode.airDateUtc) : '—'}</Td>
-							<Td className={STATE_TONE[episode.state]}>{episodeStateLabel(episode.state)}</Td>
+							<Td className={STATE_TONE[episode.state]}>
+								{download ? (
+									<Badge variant={download.state === 'queued' ? 'neutral' : 'warning'}>{downloadLabel(download)}</Badge>
+								) : (
+									episodeStateLabel(episode.state)
+								)}
+							</Td>
 							<Td>
 								<Toggle
 									label={`Monitorar ${code}`}
@@ -67,6 +84,7 @@ export function EpisodesTable({ season, actions }: { season: SeasonDetail; actio
 										isSearching={actions.busySearchKey === targetKey(target)}
 										onSearch={() => actions.search(target)}
 										onInteractive={() => actions.openReleases(target, code)}
+										blockedReason={download && ALREADY_DOWNLOADING}
 									/>
 									{episode.file && <DeleteAction subject={code} isDisabled={actions.isDeleting} onDelete={() => actions.requestDelete(target)} />}
 								</span>

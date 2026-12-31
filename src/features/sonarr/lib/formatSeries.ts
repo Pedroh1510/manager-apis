@@ -1,4 +1,4 @@
-import type { EpisodeState, MissingEpisode } from '../services/types';
+import type { EpisodeDownload, EpisodeState, MissingEpisode } from '../services/types';
 
 const BYTES_PER_MIB = 1024 ** 2;
 const BYTES_PER_GIB = 1024 ** 3;
@@ -49,6 +49,12 @@ export function seriesStatusLabel(status: string): string {
 
 export function episodeStateLabel(state: EpisodeState): string {
 	return EPISODE_STATE[state];
+}
+
+/** @example downloadLabel({ episodeId: 11, state: 'downloading', progress: 62 }) // 'Baixando 62%' */
+export function downloadLabel({ state, progress }: EpisodeDownload): string {
+	if (state === 'downloading') return `Baixando ${progress}%`;
+	return state === 'importing' ? 'Importando' : 'Na fila';
 }
 
 export function healthTypeLabel(type: string): string {

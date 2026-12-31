@@ -12,6 +12,7 @@ vi.mock('../services/api', async (importOriginal) => ({
   ...(await importOriginal<typeof api>()),
   fetchSeriesList: vi.fn(),
   fetchSeriesDetail: vi.fn(),
+  fetchSeriesQueue: vi.fn().mockResolvedValue([]),
   fetchLanguageMode: vi.fn(),
   setLanguageMode: vi.fn(),
 }))

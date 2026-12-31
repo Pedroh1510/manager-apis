@@ -62,6 +62,16 @@ describe('sonarr routes', () => {
     expect(JSON.parse(res.body)).toEqual(wireDetail)
   })
 
+  it('series queue route returns the downloads of the series', async () => {
+    const downloads = [{ episodeId: 11, state: 'downloading' as const, progress: 62 }]
+    const gateway = await withSonarr({ downloads: { 1: downloads } })
+    const res = await get('/api/sonarr/series/1/queue')
+    expect(res.status).toBe(200)
+    expect(JSON.parse(res.body)).toEqual(downloads)
+    expect(gateway.calls).toEqual(['listSeriesDownloads:1'])
+    expect((await get('/api/sonarr/series/abc/queue')).status).toBe(400)
+  })
+
   it('invalid series id returns 400 without calling sonarr', async () => {
     const gateway = await withSonarr()
     for (const id of ['abc', '0', '-1']) {

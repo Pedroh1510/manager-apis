@@ -121,6 +121,14 @@ describe('FetchSonarrGateway', () => {
     expect(detail.alternateTitles).toEqual([{ title: 'Separación', seasonNumbers: [] }, { title: 'Scissione', seasonNumbers: [] }])
   })
 
+  it('series queue asks Sonarr only for that series', async () => {
+    const download = { title: 'rel', size: 100, sizeleft: 40, status: 'downloading', trackedDownloadState: 'downloading' }
+    const gateway = await gatewayFor({ queue: [{ ...download, seriesId: 1, episodeId: 11 }, { ...download, seriesId: 2, episodeId: 99 }] })
+
+    expect(await gateway.listSeriesDownloads(1)).toEqual([{ episodeId: 11, state: 'downloading', progress: 60 }])
+    expect(sonarr!.requests.at(-1)?.url).toBe('/api/v3/queue/details?seriesId=1')
+  })
+
   it('poster reads poster-500 from mediacover', async () => {
     const gateway = await gatewayFor({ posters: { 1: Buffer.from('jpeg-bytes') } })
     const poster = await gateway.getPoster(1)
