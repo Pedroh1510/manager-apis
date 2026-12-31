@@ -127,11 +127,11 @@ describe('SeriesDetailPage', () => {
     expect(within(row('Old Cases')).getByRole('switch')).toHaveAttribute('aria-checked', 'true')
   })
 
-  it('shows not found with a link back', async () => {
+  it('a missing series shows as deleted, with a link to the library', async () => {
     vi.mocked(api.fetchSeriesDetail).mockRejectedValue(httpError(404, 'série 1 não encontrada no Sonarr'))
     renderDetail()
 
-    expect(await screen.findByText('Série não encontrada')).toBeInTheDocument()
+    expect(await screen.findByText('Série apagada')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Voltar para Séries' })).toHaveAttribute('href', '/sonarr')
   })
 

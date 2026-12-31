@@ -32,13 +32,14 @@ const button = (name: string) => screen.getByRole('button', { name })
 const dialog = () => screen.getByRole('dialog')
 const confirm = () => fireEvent.click(within(dialog()).getByRole('button', { name: 'Apagar' }))
 
-async function renderPage(series = wire) {
+async function renderPage(series = wire, history: string[] = []) {
   vi.mocked(api.fetchSeriesDetail).mockResolvedValue(series)
   const queryClient = createTestQueryClient()
+  queryClient.setQueryData(['sonarr', 'series'], [{ id: 1 }, { id: 2 }])
   const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
-  renderWithProviders(<SeriesDetailPage />, { route: '/sonarr/1', path: '/sonarr/:seriesId', queryClient })
+  renderWithProviders(<SeriesDetailPage />, { route: '/sonarr/1', path: '/sonarr/:seriesId', queryClient, history })
   await screen.findByRole('heading', { level: 1, name: 'The Wire' })
-  return { invalidatedKeys: () => invalidate.mock.calls.map(([filters]) => filters?.queryKey) }
+  return { queryClient, invalidatedKeys: () => invalidate.mock.calls.map(([filters]) => filters?.queryKey) }
 }
 
 beforeEach(() => {
@@ -100,6 +101,14 @@ describe('delete from disk', () => {
     await waitFor(() => expect(api.fetchSeriesDetail).toHaveBeenCalledTimes(2))
   })
 
+  it('an episode deletion stays on the page', async () => {
+    await renderPage(wire, ['/sonarr?q=wire'])
+    fireEvent.click(button('Apagar S02E01'))
+    confirm()
+    expect(await screen.findByRole('status')).toHaveTextContent('Lixeira')
+    expect(screen.getByTestId('location')).toHaveTextContent('/sonarr/1')
+  })
+
   it('disables every delete button while one deletion runs', async () => {
     let finish!: () => void
     vi.mocked(api.deleteSeasonFiles).mockReturnValue(new Promise<void>((resolve) => { finish = resolve }))
@@ -140,6 +149,22 @@ describe('delete series', () => {
     expect(api.fetchSeriesDetail).toHaveBeenCalledTimes(1)
   })
 
+  it('returns to the origin screen with its filters', async () => {
+    await renderPage(wire, ['/sonarr?q=wire&status=ended'])
+    fireEvent.click(button('Apagar série'))
+    confirm()
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/sonarr?q=wire&status=ended'))
+  })
+
+  it('drops the series from the cached library and refreshes the season situations', async () => {
+    const { queryClient, invalidatedKeys } = await renderPage()
+    fireEvent.click(button('Apagar série'))
+    confirm()
+    await waitFor(() => expect(queryClient.getQueryData(['sonarr', 'series'])).toEqual([{ id: 2 }]))
+    await waitFor(() => expect(queryClient.getQueryData(['sonarr', 'series', 1])).toBeUndefined())
+    expect(invalidatedKeys()).toContainEqual(['anime', 'sonarr'])
+  })
+
   it('can be deleted without files', async () => {
     await renderPage(empty)
     fireEvent.click(button('Apagar série'))
@@ -150,10 +175,11 @@ describe('delete series', () => {
 
   it('stays on the page when it fails', async () => {
     vi.mocked(api.deleteSeries).mockRejectedValue(httpError('Sonarr indisponível'))
-    await renderPage()
+    const { queryClient } = await renderPage()
     fireEvent.click(button('Apagar série'))
     confirm()
     expect(await screen.findByRole('alert')).toHaveTextContent('Sonarr indisponível')
+    expect(queryClient.getQueryData(['sonarr', 'series'])).toHaveLength(2)
     expect(screen.getByTestId('location')).toHaveTextContent('/sonarr/1')
   })
 })
