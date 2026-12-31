@@ -1,14 +1,13 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { FOCUS_RING } from '../../../components/ui/focusRing';
-import { scorePercent } from '../lib/coverSuggestions';
+import { BAND_LABEL, BAND_VARIANT, isConflict, scorePercent } from '../lib/coverSuggestions';
 import { catalogCoverUrl } from '../services/coverUrls';
 import type { CoverSuggestion, CoverSuggestionConflict } from '../services/types';
+import { CompareCoversDialog } from './CompareCoversDialog';
 import { MangaCover } from './MangaCover';
-
-const BAND_LABEL = { strong: 'Forte', possible: 'Possível' } as const;
-const BAND_VARIANT = { strong: 'success', possible: 'warning' } as const;
 
 interface SuggestionCardProps {
 	suggestion: CoverSuggestion | CoverSuggestionConflict;
@@ -18,24 +17,28 @@ interface SuggestionCardProps {
 	onDismiss: () => void;
 }
 
-function isConflict(suggestion: CoverSuggestion): suggestion is CoverSuggestionConflict {
-	return 'conflictIdManga' in suggestion;
-}
-
 /**
  * One catalog candidate: its cover, title, connector, score and band, with
- * accept (omitted for conflicts) and dismiss.
+ * accept (omitted for conflicts) and dismiss. The cover opens the comparison.
  * @example <SuggestionCard suggestion={s} pluginName='Nexus Toons' isBusy={false} onAccept={...} onDismiss={...} />
  */
 export function SuggestionCard({ suggestion, pluginName, isBusy, onAccept, onDismiss }: SuggestionCardProps) {
+	const [isComparing, setIsComparing] = useState(false);
 	return (
 		<li data-testid='suggestion' className='flex items-center gap-3 rounded-md border border-border bg-surface p-2'>
-			<MangaCover
-				src={catalogCoverUrl(suggestion.idPlugin, suggestion.idMangaPlugin)}
-				title={suggestion.titlePlugin}
-				width={48}
-				height={68}
-			/>
+			<button
+				type='button'
+				aria-label={`Comparar capas de ${suggestion.titlePlugin}`}
+				onClick={() => setIsComparing(true)}
+				className={`shrink-0 cursor-zoom-in rounded-sm transition-opacity hover:opacity-80 ${FOCUS_RING}`}
+			>
+				<MangaCover
+					src={catalogCoverUrl(suggestion.idPlugin, suggestion.idMangaPlugin)}
+					title={suggestion.titlePlugin}
+					width={48}
+					height={68}
+				/>
+			</button>
 			<div className='min-w-0 flex-1'>
 				<p className='truncate text-sm font-medium text-text'>{suggestion.titlePlugin}</p>
 				<p className='text-xs text-text-muted'>{pluginName}</p>
@@ -63,6 +66,16 @@ export function SuggestionCard({ suggestion, pluginName, isBusy, onAccept, onDis
 					Recusar
 				</Button>
 			</div>
+			{isComparing && (
+				<CompareCoversDialog
+					suggestion={suggestion}
+					pluginName={pluginName}
+					isBusy={isBusy}
+					onAccept={onAccept}
+					onDismiss={onDismiss}
+					onClose={() => setIsComparing(false)}
+				/>
+			)}
 		</li>
 	);
 }

@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { SuggestionsPage } from './SuggestionsPage'
 import * as api from '../services/api'
@@ -155,5 +156,110 @@ describe('SuggestionsPage', () => {
 
     expect(await screen.findByText('Candidato 1')).toBeInTheDocument()
     expect(api.fetchCoverSuggestions).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('SuggestionsPage cover comparison', () => {
+  const cover = (name: string) => screen.getByRole('button', { name: `Comparar capas de ${name}` })
+
+  async function openComparison(name: string, response: { suggestions: CoverSuggestion[]; conflicts: CoverSuggestionConflict[] }) {
+    vi.mocked(api.fetchCoverSuggestions).mockResolvedValue(response)
+    renderPage()
+    await screen.findByText('Nexus Toons')
+    await userEvent.click(cover(name))
+    return within(screen.getByRole('dialog', { name: 'Comparar capas' }))
+  }
+  const openSuggestion = () => openComparison('Candidato 1', { suggestions: [suggestion(1)], conflicts: [] })
+  const openConflict = () => openComparison('Duplicado', { suggestions: [], conflicts: [conflict] })
+  const srcs = (dialog: ReturnType<typeof within>) => dialog.getAllByRole('img').map((img: HTMLElement) => img.getAttribute('src'))
+
+  it('shows the registered and the catalog cover in real size with the suggestion data', async () => {
+    const dialog = await openSuggestion()
+
+    expect(screen.getByRole('dialog')).toHaveAttribute('aria-modal', 'true')
+    expect(srcs(dialog)).toEqual([`${API}/mangas/adm/7/cover`, `${API}/mangas/nexustoons/cover/item-1`])
+    for (const img of dialog.getAllByRole('img')) {
+      expect(img).toHaveAttribute('width', '300')
+      expect(img).toHaveAttribute('height', '420')
+    }
+    for (const text of ['Solo Leveling', 'Candidato 1', 'Nexus Toons', '91%', 'Forte']) {
+      expect(dialog.getByText(text)).toBeInTheDocument()
+    }
+  })
+
+  it('shows the initials when a cover fails', async () => {
+    const dialog = await openSuggestion()
+
+    fireEvent.error(dialog.getByRole('img', { name: 'Capa de Solo Leveling' }))
+
+    expect(dialog.getByText('SL')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['Aceitar', api.acceptCoverSuggestion, api.dismissCoverSuggestion],
+    ['Recusar', api.dismissCoverSuggestion, api.acceptCoverSuggestion],
+  ])('%s runs the action and closes', async (label, called, notCalled) => {
+    const dialog = await openSuggestion()
+
+    await userEvent.click(dialog.getByRole('button', { name: label }))
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await waitFor(() => expect(called).toHaveBeenCalledWith(1))
+    expect(notCalled).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['Esc', () => userEvent.keyboard('{Escape}')],
+    ['a click outside', () => userEvent.click(screen.getByTestId('compare-overlay'))],
+    ['the close button', () => userEvent.click(screen.getByRole('button', { name: 'Fechar comparação' }))],
+  ])('%s closes without deciding and gives focus back to the cover', async (_, close) => {
+    await openSuggestion()
+
+    await close()
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(cover('Candidato 1')).toHaveFocus()
+    expect(api.acceptCoverSuggestion).not.toHaveBeenCalled()
+    expect(api.dismissCoverSuggestion).not.toHaveBeenCalled()
+  })
+
+  it('stays open on a click inside', async () => {
+    const dialog = await openSuggestion()
+
+    await userEvent.click(dialog.getByRole('img', { name: 'Capa de Candidato 1' }))
+
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('keeps keyboard focus inside the dialog', async () => {
+    const dialog = await openSuggestion()
+    const first = dialog.getByRole('button', { name: 'Fechar comparação' })
+    const last = dialog.getByRole('button', { name: 'Aceitar' })
+    expect(first).toHaveFocus()
+
+    await userEvent.tab({ shift: true })
+    expect(last).toHaveFocus()
+    await userEvent.tab()
+    expect(first).toHaveFocus()
+
+    await userEvent.click(dialog.getByText('91%'))
+    await userEvent.tab({ shift: true })
+    expect(last).toHaveFocus()
+  })
+
+  it('shows three covers and no accept for a possible duplicate', async () => {
+    const dialog = await openConflict()
+
+    expect(srcs(dialog)).toEqual([
+      `${API}/mangas/adm/7/cover`,
+      `${API}/mangas/nexustoons/cover/item-30`,
+      `${API}/mangas/adm/12/cover`,
+    ])
+    expect(dialog.getByText('Nivelamento Solo')).toBeInTheDocument()
+    expect(dialog.queryByRole('button', { name: 'Aceitar' })).not.toBeInTheDocument()
+
+    await userEvent.click(dialog.getByRole('button', { name: 'Recusar' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await waitFor(() => expect(api.dismissCoverSuggestion).toHaveBeenCalledWith(30))
   })
 })
