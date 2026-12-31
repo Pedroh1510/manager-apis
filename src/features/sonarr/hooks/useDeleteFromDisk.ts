@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useToast } from '../../../components/ui/useToast';
 import { getApiErrorMessage } from '../../../lib/apiError';
@@ -31,6 +31,8 @@ export function useDeleteFromDisk(series: SeriesDetail) {
 	const queryClient = useQueryClient();
 	const toast = useToast();
 	const goBack = useGoBack();
+	/** A ref, not mutation state: leaving can unmount the page before it renders the success. */
+	const isSeriesDeleted = useRef(false);
 
 	const mutation = useMutation({
 		mutationFn: (deletion: Deletion) => sendDeletion(series.id, deletion),
@@ -50,17 +52,16 @@ export function useDeleteFromDisk(series: SeriesDetail) {
 			void queryClient.invalidateQueries({ queryKey: ['sonarr', 'missing'] });
 			void queryClient.invalidateQueries({ queryKey: ['sonarr', 'calendar'] });
 			if (!isSeriesGone) return;
+			isSeriesDeleted.current = true;
 			void queryClient.invalidateQueries({ queryKey: SEASON_SITUATIONS_QUERY_KEY });
 			void queryClient.invalidateQueries({ queryKey: [...SERIES_KEY, series.id], refetchType: 'none' });
 		}
 	});
 
-	const isSeriesDeleted = mutation.isSuccess && mutation.variables.target.kind === 'series';
-	useEffect(() => {
-		if (!isSeriesDeleted) return;
-		// On leaving, not before: the page still reads it. Going forward to it must not show the old series.
-		return () => queryClient.removeQueries({ queryKey: [...SERIES_KEY, series.id] });
-	}, [isSeriesDeleted, queryClient, series.id]);
+	// On leaving, not before: the page still reads it. Going forward to it must not show the old series.
+	useEffect(() => () => {
+		if (isSeriesDeleted.current) queryClient.removeQueries({ queryKey: [...SERIES_KEY, series.id] });
+	}, [queryClient, series.id]);
 
 	const remove = (target: DeleteTarget, keepMonitored: boolean) =>
 		mutation.mutate(
