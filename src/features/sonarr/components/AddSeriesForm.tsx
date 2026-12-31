@@ -2,8 +2,9 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { Button } from '../../../components/ui/Button';
 import { FOCUS_RING } from '../../../components/ui/focusRing';
 import type { AddSeriesPrefs } from '../lib/addSeriesPrefs';
+import { LANGUAGE_MODE_OPTIONS, RESOLUTION_OPTIONS } from '../lib/languageMode';
 import { MONITOR_OPTIONS, SERIES_TYPE_OPTIONS } from '../lib/seriesType';
-import type { AddOptions, MonitorOption, SeriesType } from '../services/types';
+import type { AddOptions, LanguageMode, MonitorOption, Resolution, SeriesType } from '../services/types';
 
 export interface AddSeriesChoices extends AddSeriesPrefs {
 	seriesType: SeriesType;
@@ -28,7 +29,7 @@ interface AddSeriesFormProps {
 }
 
 /**
- * Profile, folder, type, what to monitor and "search on add"; starts from `initial`.
+ * Resolution, language mode, folder, type, what to monitor and "search on add"; starts from `initial`.
  * @example <AddSeriesForm options={options} initial={defaults} isSubmitting={false} onSubmit={add} />
  */
 export function AddSeriesForm({ options, initial, isSubmitting, onSubmit }: AddSeriesFormProps) {
@@ -40,9 +41,14 @@ export function AddSeriesForm({ options, initial, isSubmitting, onSubmit }: AddS
 	};
 	return (
 		<form onSubmit={submit} className='space-y-4'>
-			<Field label='Quality profile'>
-				<select className={SELECT} value={choices.qualityProfileId} onChange={(event) => set('qualityProfileId', Number(event.target.value))}>
-					{options.qualityProfiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.name}</option>)}
+			<Field label='Resolução'>
+				<select className={SELECT} value={choices.resolution} onChange={(event) => set('resolution', event.target.value as Resolution)}>
+					{RESOLUTION_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+				</select>
+			</Field>
+			<Field label='Modo de idioma'>
+				<select className={SELECT} value={choices.languageMode} onChange={(event) => set('languageMode', event.target.value as LanguageMode)}>
+					{LANGUAGE_MODE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
 				</select>
 			</Field>
 			<Field label='Pasta raiz'>

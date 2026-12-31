@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import type { AddedSeries, AddOptions, AddSeriesInput } from '../src/features/sonarr/services/types';
 
 const POSTERS = 'https://artworks.thetvdb.com/banners';
 const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
@@ -13,6 +14,16 @@ const RESULTS = [
 	series(3, 'ONE PIECE (2023)', 2023, 'continuing', false),
 	series(4, 'One Piece: Fan Letter', 2024, 'ended', true)
 ];
+
+const ADD_OPTIONS: AddOptions = {
+	languageProfiles: [
+		{ id: 1, resolution: 'any', languageMode: 'subtitled' },
+		{ id: 6, resolution: 'hd', languageMode: 'subtitled' },
+		{ id: 35, resolution: 'hd', languageMode: 'translated' }
+	],
+	rootFolders: [{ path: '/tv', freeSpace: 1 }, { path: '/anime', freeSpace: 1 }]
+};
+const NOT_SYNCED = 'One Piece ainda não foi sincronizada no Lingarr';
 
 /** The miniature of series 1 is missing on TheTVDB, so its card needs the full poster. */
 async function openAddSeries(page: Page, path = '/sonarr/adicionar', theme = 'light') {
@@ -62,6 +73,60 @@ test('loads miniatures, and the full poster only where the miniature fails', asy
 	await expect(page.getByRole('img', { name: 'Pôster de One Piece', exact: true })).toHaveAttribute('src', `${POSTERS}/1.jpg`);
 	await expect(page.getByRole('img', { name: 'Pôster de The One Piece' })).toHaveAttribute('src', `${POSTERS}/2_t.jpg`);
 	await expect.poll(() => [...new Set(posters)].sort()).toEqual(['1.jpg', '1_t.jpg', '2_t.jpg', '3_t.jpg', '4_t.jpg']);
+});
+
+/** Answers the add like the server: the translated mode warns, since Lingarr does not know a series this new. */
+async function mockAdd(page: Page) {
+	const sent: AddSeriesInput[] = [];
+	await page.route('**/api/sonarr/add-options', (route) => route.fulfill({ json: ADD_OPTIONS }));
+	await page.route('**/api/sonarr/series', (route) => {
+		if (route.request().method() !== 'POST') return route.fallback();
+		const input = route.request().postDataJSON() as AddSeriesInput;
+		sent.push(input);
+		const added: AddedSeries = { id: 7, warning: input.languageMode === 'translated' ? NOT_SYNCED : null };
+		return route.fulfill({ status: 201, json: added });
+	});
+	return sent;
+}
+
+const field = (page: Page, name: string) => page.getByRole('dialog').getByLabel(name);
+const openForm = (page: Page, title: string) => page.getByRole('button', { name: `Adicionar ${title}`, exact: true }).click();
+
+test('adds by resolution and language mode, and remembers both', async ({ page }) => {
+	await openAddSeries(page, '/sonarr/adicionar?q=one%20piece');
+	const sent = await mockAdd(page);
+	await openForm(page, 'One Piece');
+	await expect(field(page, 'Resolução')).toHaveValue('any');
+	await expect(field(page, 'Modo de idioma')).toHaveValue('subtitled');
+	await expect(field(page, 'Tipo')).toHaveValue('anime');
+	await expect(page.getByText('Quality profile')).toBeHidden();
+
+	await field(page, 'Resolução').selectOption('HD 720p/1080p');
+	await field(page, 'Modo de idioma').selectOption('Legenda EN + tradução');
+	await page.screenshot({ animations: 'disabled', path: 'test-results/visual/add-series-form.png' });
+	await page.getByRole('dialog').getByRole('button', { name: 'Adicionar' }).click();
+	await expect(page.getByRole('alert')).toContainText(`Tradução não marcada: ${NOT_SYNCED}`);
+	await expect(page.getByRole('link', { name: 'Na biblioteca' })).toHaveAttribute('href', '/sonarr/7');
+	expect(sent).toEqual([{
+		tvdbId: 1, resolution: 'hd', languageMode: 'translated', rootFolderPath: '/tv', seriesType: 'anime', monitor: 'all', searchForMissingEpisodes: true
+	}]);
+
+	await page.reload();
+	await openForm(page, 'ONE PIECE (2023)');
+	await expect(field(page, 'Resolução')).toHaveValue('hd');
+	await expect(field(page, 'Modo de idioma')).toHaveValue('translated');
+	await expect(field(page, 'Tipo')).toHaveValue('standard');
+});
+
+test('converts the quality profile remembered by the old form', async ({ page }) => {
+	const old = { qualityProfileId: 6, rootFolderPath: '/anime', monitor: 'future', searchForMissingEpisodes: false };
+	await page.addInitScript((value) => localStorage.setItem('sonarr.addSeries.prefs', value), JSON.stringify(old));
+	await openAddSeries(page, '/sonarr/adicionar?q=one%20piece');
+	await mockAdd(page);
+	await openForm(page, 'One Piece');
+	await expect(field(page, 'Resolução')).toHaveValue('hd');
+	await expect(field(page, 'Modo de idioma')).toHaveValue('subtitled');
+	await expect(field(page, 'Pasta raiz')).toHaveValue('/anime');
 });
 
 for (const theme of ['light', 'dark']) {

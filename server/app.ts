@@ -58,7 +58,7 @@ export function createApp(deps: AppDeps): Express {
   app.use('/api', express.json())
   app.use('/api', rejectMalformedJson)
   app.use('/api/qbittorrent', createQbittorrentRoutes(deps.qbittorrent, deps.logger))
-  app.use('/api/sonarr', createSonarrRoutes(deps.sonarr, deps.logger, deps.animeIds, deps.uploads?.dir ?? null))
+  app.use('/api/sonarr', createSonarrRoutes({ sonarr: deps.sonarr, lingarr: deps.lingarr, animeIds: deps.animeIds, uploadDir: deps.uploads?.dir ?? null, logger: deps.logger }))
   app.use('/api/tdarr', createTdarrRoutes(deps.tdarr, deps.logger))
   app.use('/api/anime', createAnimeSeasonRoutes({ gateway: deps.animeSeasons, animeIds: deps.animeIds, sonarr: deps.sonarr, logger: deps.logger }))
   app.use('/api/language-mode', createLanguageModeRoutes(deps.sonarr, deps.lingarr, deps.logger))

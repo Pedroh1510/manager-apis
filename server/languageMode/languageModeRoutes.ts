@@ -4,7 +4,7 @@ import type { JsonLogger } from '../logger.js'
 import type { SonarrGateway } from '../sonarr/sonarrGateway.js'
 import { invalidBody, parseSeriesId } from '../sonarr/sonarrInput.js'
 import { respondSonarr } from '../sonarr/sonarrRespond.js'
-import { LANGUAGE_MODES, MissingProfileError, ProfileWithoutModeError, type LanguageMode } from './languageMode.js'
+import { LANGUAGE_MODES, ProfileWithoutModeError, type LanguageMode } from './languageMode.js'
 import { LanguageModeHalfSavedError, changeLanguageMode, readLanguageMode, type SeriesLanguageMode } from './seriesLanguageMode.js'
 
 const SONARR_NOT_CONFIGURED = 'Sonarr não configurado (SONARR_URL ausente)'
@@ -42,9 +42,7 @@ async function respondLanguageMode(req: Request, res: Response, logger: JsonLogg
   try {
     res.json(await load())
   } catch (error: unknown) {
-    if (error instanceof ProfileWithoutModeError || error instanceof MissingProfileError) {
-      return void res.status(409).json({ error: error.message })
-    }
+    if (error instanceof ProfileWithoutModeError) return void res.status(409).json({ error: error.message })
     if (!(error instanceof LanguageModeHalfSavedError)) throw error
     logger.error('language mode half saved', { path: req.originalUrl, reason: error.message })
     res.status(502).json({ error: error.message })

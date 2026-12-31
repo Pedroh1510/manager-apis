@@ -7,13 +7,13 @@ import { getApiErrorMessage } from '../../../lib/apiError';
 import { readAddSeriesPrefs, resolveAddSeriesDefaults, writeAddSeriesPrefs, type PrefsStorage } from '../lib/addSeriesPrefs';
 import { suggestSeriesType } from '../lib/seriesType';
 import { addSeries, fetchAddOptions } from '../services/api';
-import type { SeriesLookupResult } from '../services/types';
+import type { AddedSeries, SeriesLookupResult } from '../services/types';
 import { AddSeriesForm, type AddSeriesChoices } from './AddSeriesForm';
 
 interface AddSeriesPanelProps {
 	series: SeriesLookupResult;
 	storage: PrefsStorage | null;
-	onAdded: (seriesId: number) => void;
+	onAdded: (added: AddedSeries) => void;
 }
 
 function AddSeriesPanel({ series, storage, onAdded }: AddSeriesPanelProps) {
@@ -26,7 +26,7 @@ function AddSeriesPanel({ series, storage, onAdded }: AddSeriesPanelProps) {
 	});
 	if (options.isPending) return <LoadingSpinner />;
 	if (options.isError) return <ErrorMessage message={getApiErrorMessage(options.error)} />;
-	const initial = { ...resolveAddSeriesDefaults(readAddSeriesPrefs(storage), options.data), seriesType: suggestSeriesType(series.genres) };
+	const initial = { ...resolveAddSeriesDefaults(readAddSeriesPrefs(storage), options.data), seriesType: suggestSeriesType(series) };
 	const submit = ({ seriesType, ...prefs }: AddSeriesChoices) => {
 		writeAddSeriesPrefs(storage, prefs);
 		add.mutate({ ...prefs, seriesType });
@@ -39,7 +39,7 @@ interface AddSeriesDrawerProps {
 	series: SeriesLookupResult | null;
 	storage: PrefsStorage | null;
 	onClose: () => void;
-	onAdded: (series: SeriesLookupResult, seriesId: number) => void;
+	onAdded: (series: SeriesLookupResult, added: AddedSeries) => void;
 }
 
 /**
@@ -50,7 +50,7 @@ export function AddSeriesDrawer({ series, storage, onClose, onAdded }: AddSeries
 	const title = series ? `Adicionar — ${series.title} (${series.year})` : '';
 	return (
 		<Drawer open={series !== null} title={title} onClose={onClose}>
-			{series && <AddSeriesPanel key={series.tvdbId} series={series} storage={storage} onAdded={(id) => onAdded(series, id)} />}
+			{series && <AddSeriesPanel key={series.tvdbId} series={series} storage={storage} onAdded={(added) => onAdded(series, added)} />}
 		</Drawer>
 	);
 }

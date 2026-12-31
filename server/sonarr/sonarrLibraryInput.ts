@@ -1,5 +1,7 @@
+import type { AddSeriesChoices } from '../languageMode/addSeriesWithMode.js'
+import { LANGUAGE_MODES, RESOLUTIONS } from '../languageMode/languageMode.js'
 import { InvalidInputError, invalidBody, isPositiveInteger } from './sonarrInput.js'
-import { MONITOR_OPTIONS, SERIES_TYPES, type AddSeriesInput } from './seriesLookup.js'
+import { MONITOR_OPTIONS, SERIES_TYPES } from './seriesLookup.js'
 
 /** Sonarr's lookup answers 500 to an empty term, so it never gets one. @example parseLookupTerm(' wire ') // ' wire ' */
 export function parseLookupTerm(raw: unknown): string {
@@ -25,18 +27,18 @@ export function parseMissingName(raw: unknown): string {
 
 const isOneOf = <T extends string>(options: readonly T[], value: unknown): value is T => options.includes(value as T)
 
-const ADD_SHAPE = `esperado { tvdbId, qualityProfileId: inteiros positivos, rootFolderPath: texto não vazio, seriesType: ${SERIES_TYPES.join('|')}, monitor: ${MONITOR_OPTIONS.join('|')}, searchForMissingEpisodes: boolean }`
+const ADD_SHAPE = `esperado { tvdbId: inteiro positivo, resolution: ${RESOLUTIONS.join('|')}, languageMode: ${LANGUAGE_MODES.join('|')}, rootFolderPath: texto não vazio, seriesType: ${SERIES_TYPES.join('|')}, monitor: ${MONITOR_OPTIONS.join('|')}, searchForMissingEpisodes: boolean }`
 
-/** @example parseAddSeriesBody({ tvdbId: 1, qualityProfileId: 4, rootFolderPath: '/tv', seriesType: 'anime', monitor: 'all', searchForMissingEpisodes: true }) */
-export function parseAddSeriesBody(body: unknown): AddSeriesInput {
-  const input = (body ?? {}) as Partial<Record<keyof AddSeriesInput, unknown>>
-  const isValid = isPositiveInteger(input.tvdbId) && isPositiveInteger(input.qualityProfileId)
+/** @example parseAddSeriesBody({ tvdbId: 1, resolution: 'hd', languageMode: 'subtitled', rootFolderPath: '/tv', seriesType: 'anime', monitor: 'all', searchForMissingEpisodes: true }) */
+export function parseAddSeriesBody(body: unknown): AddSeriesChoices {
+  const input = (body ?? {}) as Partial<Record<keyof AddSeriesChoices, unknown>>
+  const isValid = isPositiveInteger(input.tvdbId) && isOneOf(RESOLUTIONS, input.resolution) && isOneOf(LANGUAGE_MODES, input.languageMode)
     && typeof input.rootFolderPath === 'string' && input.rootFolderPath !== ''
     && isOneOf(SERIES_TYPES, input.seriesType) && isOneOf(MONITOR_OPTIONS, input.monitor)
     && typeof input.searchForMissingEpisodes === 'boolean'
   if (!isValid) throw invalidBody(ADD_SHAPE, body)
-  const { tvdbId, qualityProfileId, rootFolderPath, seriesType, monitor, searchForMissingEpisodes } = input as AddSeriesInput
-  return { tvdbId, qualityProfileId, rootFolderPath, seriesType, monitor, searchForMissingEpisodes }
+  const { tvdbId, resolution, languageMode, rootFolderPath, seriesType, monitor, searchForMissingEpisodes } = input as AddSeriesChoices
+  return { tvdbId, resolution, languageMode, rootFolderPath, seriesType, monitor, searchForMissingEpisodes }
 }
 
 /** @example parseEpisodeIdsBody({ episodeIds: [60, 59] }) // [60, 59] */

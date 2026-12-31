@@ -5,7 +5,7 @@ import { FakeAnimeIdSource } from '../test/FakeAnimeIdSource.js'
 import { FakeSonarrGateway, type FakeSonarrData } from '../test/FakeSonarrGateway.js'
 import { startTestApp, type TestApp } from '../test/startTestApp.js'
 import { SonarrLookupNotFoundError, SonarrRejectedError, SonarrSeriesExistsError } from './sonarrGateway.js'
-import type { AddSeriesInput, SeriesLookupResult } from './seriesLookup.js'
+import type { SeriesLookupResult } from './seriesLookup.js'
 
 let app: TestApp | undefined
 
@@ -24,8 +24,10 @@ async function withSonarr(data: FakeSonarrData = {}, animeIds = new FakeAnimeIdS
   return gateway
 }
 
-const addBody: AddSeriesInput = {
-  tvdbId: 371980, qualityProfileId: 4, rootFolderPath: '/tv', seriesType: 'anime', monitor: 'lastSeason', searchForMissingEpisodes: false,
+const HD_SUBTITLED_ID = 34
+const addOptions = { qualityProfiles: [{ id: HD_SUBTITLED_ID, name: 'HD · Legenda pt-BR' }], rootFolders: [] }
+const addBody = {
+  tvdbId: 371980, resolution: 'hd', languageMode: 'subtitled', rootFolderPath: '/tv', seriesType: 'anime', monitor: 'lastSeason', searchForMissingEpisodes: false,
 }
 const severance: SeriesLookupResult = {
   tvdbId: 371980, title: 'Severance', year: 2022, status: 'continuing', network: null, overview: null, genres: [], remotePoster: null, seriesId: null,
@@ -78,26 +80,36 @@ describe('sonarr library routes', () => {
     expect(gateway.calls).toEqual([])
   })
 
-  it('add options answers 200', async () => {
-    const options = { qualityProfiles: [{ id: 1, name: 'Any' }], rootFolders: [{ path: '/tv', freeSpace: 10 }] }
-    await withSonarr({ addOptions: options })
+  it('add options tell what each profile means and leave out the ones without a mode', async () => {
+    const rootFolders = [{ path: '/tv', freeSpace: 10 }]
+    const qualityProfiles = [{ id: 1, name: 'Any' }, { id: 2, name: 'SD' }, { id: 6, name: 'HD - 720p/1080p' }, { id: 36, name: 'HD · Dublado' }]
+    await withSonarr({ addOptions: { qualityProfiles, rootFolders } })
     const res = await call('GET', '/api/sonarr/add-options')
     expect(res.status).toBe(200)
-    expect(JSON.parse(res.body)).toEqual(options)
+    expect(JSON.parse(res.body)).toEqual({
+      rootFolders,
+      languageProfiles: [
+        { id: 1, resolution: 'any', languageMode: 'subtitled' },
+        { id: 6, resolution: 'hd', languageMode: 'subtitled' },
+        { id: 36, resolution: 'hd', languageMode: 'dubbed' },
+      ],
+    })
   })
 
   it('add series answers 201 with the new id', async () => {
-    const gateway = await withSonarr({ addedSeriesId: 7 })
+    const gateway = await withSonarr({ addOptions, addedSeriesId: 7 })
     const res = await call('POST', '/api/sonarr/series', addBody)
     expect(res.status).toBe(201)
-    expect(JSON.parse(res.body)).toEqual({ id: 7 })
-    expect(gateway.calls).toEqual([`addSeries:${JSON.stringify(addBody)}`])
+    expect(JSON.parse(res.body)).toEqual({ id: 7, warning: null })
+    expect(gateway.calls).toEqual(['readAddOptions', `addSeries:${JSON.stringify({
+      tvdbId: 371980, rootFolderPath: '/tv', seriesType: 'anime', monitor: 'lastSeason', searchForMissingEpisodes: false, qualityProfileId: HD_SUBTITLED_ID,
+    })}`])
   })
 
   it('invalid add bodies return 400 without calling sonarr', async () => {
     const gateway = await withSonarr()
     const invalid = [
-      {}, { ...addBody, tvdbId: 0 }, { ...addBody, qualityProfileId: 'a' }, { ...addBody, rootFolderPath: '' },
+      {}, { ...addBody, tvdbId: 0 }, { ...addBody, resolution: '4k' }, { ...addBody, languageMode: 'raw' }, { ...addBody, rootFolderPath: '' },
       { ...addBody, seriesType: 'movie' }, { ...addBody, monitor: 'pilot' }, { ...addBody, searchForMissingEpisodes: 'sim' },
     ]
     for (const body of invalid) expectInvalidBody(await call('POST', '/api/sonarr/series', body), body)
@@ -111,7 +123,7 @@ describe('sonarr library routes', () => {
       [new SonarrRejectedError(['Invalid path', 'Other']), 422, 'Sonarr recusou: Invalid path; Other'],
     ]
     for (const [writeError, status, error] of cases) {
-      await withSonarr({ writeError })
+      await withSonarr({ addOptions, writeError })
       const res = await call('POST', '/api/sonarr/series', addBody)
       expect(res.status, error).toBe(status)
       expect(JSON.parse(res.body)).toEqual({ error })

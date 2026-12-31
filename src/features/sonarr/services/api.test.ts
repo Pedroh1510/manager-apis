@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { serverHttp } from '../../../lib/http'
-import { deleteEpisodeFile, deleteSeasonFiles, deleteSeries, fetchLanguageMode, fetchMissing, fetchSeriesQueue, setLanguageMode } from './api'
+import { addSeries, deleteEpisodeFile, deleteSeasonFiles, deleteSeries, fetchLanguageMode, fetchMissing, fetchSeriesQueue, setLanguageMode } from './api'
 
 afterEach(() => vi.restoreAllMocks())
 
@@ -17,6 +17,16 @@ describe('language mode requests', () => {
     const put = vi.spyOn(serverHttp, 'put').mockResolvedValue({ data: saved })
     expect(await setLanguageMode(7, 'dubbed')).toEqual(saved)
     expect(put).toHaveBeenCalledWith('/language-mode/series/7', { mode: 'dubbed' })
+  })
+})
+
+describe('add series request', () => {
+  it('sends the choices and resolves to the id and the warning', async () => {
+    const added = { id: 7, warning: 'Lingarr indisponível' }
+    const post = vi.spyOn(serverHttp, 'post').mockResolvedValue({ data: added })
+    const input = { tvdbId: 1, resolution: 'hd', languageMode: 'translated', rootFolderPath: '/tv', seriesType: 'anime', monitor: 'all', searchForMissingEpisodes: true } as const
+    expect(await addSeries(input)).toEqual(added)
+    expect(post).toHaveBeenCalledWith('/sonarr/series', input)
   })
 })
 

@@ -2,6 +2,7 @@ import { serverHttp } from '../../../lib/http';
 import type {
 	CalendarItem,
 	CalendarQuery,
+	AddedSeries,
 	AddOptions,
 	AddSeriesInput,
 	CommandStatus,
@@ -107,10 +108,10 @@ export async function fetchAddOptions(): Promise<AddOptions> {
 	return data;
 }
 
-/** Resolves to the id Sonarr gave the new series. */
-export async function addSeries(input: AddSeriesInput): Promise<number> {
-	const { data } = await serverHttp.post<{ id: number }>('/sonarr/series', input);
-	return data.id;
+/** Resolves even when the translation mark failed: then `warning` says why. */
+export async function addSeries(input: AddSeriesInput): Promise<AddedSeries> {
+	const { data } = await serverHttp.post<AddedSeries>('/sonarr/series', input);
+	return data;
 }
 
 /** `name` keeps only the series whose title contains it; empty means every series. */

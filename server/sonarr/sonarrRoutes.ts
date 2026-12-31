@@ -1,5 +1,6 @@
 import { Router, type Request, type Response } from 'express'
 import type { AnimeIdSource } from '../anime/animeIdList.js'
+import type { LingarrGateway } from '../lingarr/lingarrGateway.js'
 import type { JsonLogger } from '../logger.js'
 import { registerSonarrActionRoutes } from './sonarrActionRoutes.js'
 import { registerSonarrCalendarRoutes } from './sonarrCalendarRoutes.js'
@@ -9,6 +10,17 @@ import type { SonarrGateway } from './sonarrGateway.js'
 import { parseSeriesId } from './sonarrInput.js'
 import { respondSonarr } from './sonarrRespond.js'
 
+export interface SonarrRouteDeps {
+  /** null when SONARR_URL is absent. */
+  sonarr: SonarrGateway | null
+  /** Only marks the series added in the translated mode; null when LINGARR_URL is absent. */
+  lingarr: LingarrGateway | null
+  animeIds: AnimeIdSource
+  /** SONARR_UPLOAD_DIR, or null when uploads are off. */
+  uploadDir: string | null
+  logger: JsonLogger
+}
+
 const NOT_CONFIGURED = 'Sonarr não configurado (SONARR_URL ausente)'
 const POSTER_CACHE = 'max-age=86400'
 
@@ -16,10 +28,9 @@ const POSTER_CACHE = 'max-age=86400'
  * `/api/sonarr/*`: 503 when the integration is off, 400/404 for bad input or a missing series,
  * 502 when Sonarr fails. Write routes live in sonarrActionRoutes.ts, sonarrLibraryRoutes.ts and sonarrImportRoutes.ts;
  * the week calendar in sonarrCalendarRoutes.ts.
- * `uploadDir` is SONARR_UPLOAD_DIR, or null when uploads are off.
- * @example app.use('/api/sonarr', createSonarrRoutes(gateway, logger, animeIds, '/downloads/manual'))
+ * @example app.use('/api/sonarr', createSonarrRoutes({ sonarr, lingarr, animeIds, uploadDir: '/downloads/manual', logger }))
  */
-export function createSonarrRoutes(gateway: SonarrGateway | null, logger: JsonLogger, animeIds: AnimeIdSource, uploadDir: string | null = null): Router {
+export function createSonarrRoutes({ sonarr: gateway, lingarr, animeIds, uploadDir, logger }: SonarrRouteDeps): Router {
   const router = Router()
   if (!gateway) {
     router.use((_req, res) => void res.status(503).json({ error: NOT_CONFIGURED }))
@@ -39,7 +50,7 @@ export function createSonarrRoutes(gateway: SonarrGateway | null, logger: JsonLo
     res.set({ 'Content-Type': poster.contentType, 'Cache-Control': POSTER_CACHE }).send(Buffer.from(poster.bytes))
   }))
   registerSonarrActionRoutes(router, gateway, run)
-  registerSonarrLibraryRoutes(router, gateway, run, animeIds)
+  registerSonarrLibraryRoutes(router, { sonarr: gateway, lingarr, animeIds, logger }, run)
   registerSonarrImportRoutes(router, gateway, run, uploadDir)
   registerSonarrCalendarRoutes(router, gateway, run)
   return router

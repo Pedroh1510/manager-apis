@@ -8,6 +8,7 @@ import { LoadingSpinner } from '../../../components/ui/LoadingSpinner';
 import { PageHeader } from '../../../components/ui/PageHeader';
 import { useToast } from '../../../components/ui/useToast';
 import { getApiErrorMessage } from '../../../lib/apiError';
+import { TRANSLATIONS_QUERY_KEY } from '../../translations/hooks/useTranslations';
 import { AddSeriesDrawer } from '../components/AddSeriesDrawer';
 import { LookupCard } from '../components/LookupCard';
 import { LookupFilterBar } from '../components/LookupFilterBar';
@@ -15,7 +16,7 @@ import { useLookupParams } from '../hooks/useLookupParams';
 import { browserPrefsStorage, type PrefsStorage } from '../lib/addSeriesPrefs';
 import { matchesLookupFilters, type LookupFilters } from '../lib/filterLookup';
 import { lookupSeries } from '../services/api';
-import type { SeriesLookupResult } from '../services/types';
+import type { AddedSeries, SeriesLookupResult } from '../services/types';
 
 interface LookupResultsProps {
 	term: string;
@@ -74,11 +75,13 @@ export function AddSeriesPage({ prefsStorage }: { prefsStorage?: PrefsStorage | 
 	const toast = useToast();
 	const queryClient = useQueryClient();
 
-	const markAdded = (series: SeriesLookupResult, seriesId: number) => {
+	const markAdded = (series: SeriesLookupResult, { id: seriesId, warning }: AddedSeries) => {
 		setAddedIds((current) => ({ ...current, [series.tvdbId]: seriesId }));
 		setSelected(null);
 		toast.success(`${series.title} adicionada`, { label: 'Ver série', href: `/sonarr/${seriesId}`, onFollow: navigate });
+		if (warning) toast.error(`Tradução não marcada: ${warning}. Tente de novo no Modo de idioma da página da série.`);
 		void queryClient.invalidateQueries({ queryKey: ['sonarr', 'series'] });
+		void queryClient.invalidateQueries({ queryKey: TRANSLATIONS_QUERY_KEY });
 	};
 
 	return (
