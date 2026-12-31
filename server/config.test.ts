@@ -108,6 +108,12 @@ describe('parseServerConfig', () => {
     expect(() => parseServerConfig({ DATA_DIR: 'data' })).toThrow('DATA_DIR inválida: "data", esperado caminho absoluto')
   })
 
+  it('translator is off without TRADUTOR_URL', () => {
+    expect(parseServerConfig({}).translator).toBeNull()
+    expect(parseServerConfig({ TRADUTOR_URL: 'http://pc:11434' }).translator).toEqual({ url: 'http://pc:11434' })
+    expect(() => parseServerConfig({ TRADUTOR_URL: 'pc:11434' })).toThrow('TRADUTOR_URL inválida: "pc:11434", esperado http(s)://host:porta')
+  })
+
   it('lingarr is off without LINGARR_URL and needs no key', () => {
     expect(parseServerConfig({}).lingarr).toBeNull()
     expect(parseServerConfig({ LINGARR_URL: 'http://lingarr:9876' }).lingarr).toEqual({ url: 'http://lingarr:9876' })

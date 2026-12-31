@@ -1,6 +1,7 @@
 import { Input } from '../../../components/ui/Input';
 import { LoadingSpinner } from '../../../components/ui/LoadingSpinner';
 import { PageHeader } from '../../../components/ui/PageHeader';
+import { useSeriesTranslations } from '../../translations/hooks/useTranslations';
 import { LibraryFilters } from '../components/LibraryFilters';
 import { SeriesCard } from '../components/SeriesCard';
 import { SonarrError } from '../components/SonarrError';
@@ -16,6 +17,7 @@ function visibleSeries(series: SeriesSummary[], { query, status, sort }: Library
 }
 
 function SeriesGrid({ series, params }: { series: SeriesSummary[]; params: LibraryParams }) {
+	const translations = useSeriesTranslations();
 	if (series.length === 0) return <p className='py-8 text-center text-sm text-text-muted'>Nenhuma série no Sonarr</p>;
 	const visible = visibleSeries(series, params);
 	if (visible.length === 0) return <p className='py-8 text-center text-sm text-text-muted'>Nenhuma série com esse nome</p>;
@@ -23,7 +25,7 @@ function SeriesGrid({ series, params }: { series: SeriesSummary[]; params: Libra
 		<ul className='grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-3'>
 			{visible.map((item) => (
 				<li key={item.id}>
-					<SeriesCard series={item} />
+					<SeriesCard series={item} translation={translations.get(item.id)} />
 				</li>
 			))}
 		</ul>

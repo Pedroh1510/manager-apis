@@ -6,10 +6,40 @@ export interface FakeLingarrShow {
   sonarrId: number
   title: string
   includeInTranslation: boolean
+  seasons?: { episodes: { id: number }[] }[]
+}
+
+/** Lingarr omits null fields, so everything a request may lack is optional. */
+export interface FakeLingarrRequest {
+  id: number
+  mediaId?: number
+  mediaType: string
+  title: string
+  sourceLanguage: string
+  targetLanguage: string
+  subtitleToTranslate?: string
+  status: string
+  createdAt: string
+  updatedAt: string
+  completedAt?: string
+  errorMessage?: string
+  stackTrace?: string
+  /** Only the detail of one request carries them, like Lingarr. */
+  lines?: { position: number; source: string; target: string }[]
+}
+
+/** @example lingarrRequest({ id: 3, status: 'Failed' }) */
+export function lingarrRequest(overrides: Partial<FakeLingarrRequest> = {}): FakeLingarrRequest {
+  return {
+    id: 1, mediaId: 70, mediaType: 'Episode', title: 'Primal - S01E07 - Plague of Madness', sourceLanguage: 'en', targetLanguage: 'pt-BR',
+    subtitleToTranslate: '/series/Primal/S01E07.en.srt', status: 'Completed',
+    createdAt: '2026-12-29T10:00:00+00:00', updatedAt: '2026-12-29T10:02:00+00:00', ...overrides,
+  }
 }
 
 export interface FakeLingarrOptions {
   shows?: FakeLingarrShow[]
+  translationRequests?: FakeLingarrRequest[]
   /** Answer every request with this status instead of data. */
   failStatus?: number
   /** Answer every request with a body that is not JSON. */
@@ -27,15 +57,17 @@ export interface RecordedLingarrRequest {
 }
 
 /**
- * Local stand-in for Lingarr's media API: title search, paging and the include flag of a show.
+ * Local stand-in for Lingarr's media API (title search, paging, the include flag) and its translation requests.
  * @example const lingarr = await FakeLingarrApi.start({ shows: [{ id: 7, sonarrId: 1, title: 'The Wire', includeInTranslation: false }] })
  */
 export class FakeLingarrApi {
   readonly requests: RecordedLingarrRequest[] = []
   private shows: FakeLingarrShow[]
+  private translationRequests: FakeLingarrRequest[]
 
   private constructor(private readonly server: Server, private readonly options: FakeLingarrOptions) {
     this.shows = options.shows ?? []
+    this.translationRequests = options.translationRequests ?? []
   }
 
   static async start(options: FakeLingarrOptions = {}): Promise<FakeLingarrApi> {
@@ -64,13 +96,52 @@ export class FakeLingarrApi {
     if (this.options.brokenJson) return void res.writeHead(200, { 'Content-Type': 'text/html' }).end('<html>')
     const data = this.route(`${req.method} ${pathname}`, searchParams, body)
     if (data === undefined) return void res.writeHead(404).end('Not Found')
+    // ASP.NET sends a bare string as text/plain, without quotes.
+    if (typeof data === 'string') return void res.writeHead(200, { 'Content-Type': 'text/plain' }).end(data)
     res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(data))
   }
 
   private route(call: string, query: URLSearchParams, body: unknown): unknown {
     if (call === 'GET /api/media/shows') return this.page(query)
     if (call === 'POST /api/media/include') return this.include(body as { mediaType: string; id: number; include: boolean })
+    if (call === 'GET /api/translationrequest/requests') return this.requestPage(query)
+    const [, detailId] = /^GET \/api\/translationrequest\/(\d+)$/.exec(call) ?? []
+    if (detailId) return this.translationRequests.find(({ id }) => id === Number(detailId))
+    if (call === 'POST /api/translationrequest/cancel') return this.cancel(body)
+    if (call === 'POST /api/translationrequest/retry') return this.retry(body)
     return undefined
+  }
+
+  /** Newest first by default, like Lingarr. */
+  private requestPage(query: URLSearchParams): object {
+    const pageSize = Number(query.get('pageSize') ?? 20)
+    const pageNumber = Number(query.get('pageNumber') ?? 1)
+    const newestFirst = [...this.translationRequests].sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id - a.id)
+    const start = (pageNumber - 1) * pageSize
+    return { items: newestFirst.slice(start, start + pageSize).map((request) => ({ ...request, lines: undefined })), totalCount: newestFirst.length, pageNumber, pageSize }
+  }
+
+  private cancel(body: unknown): string | undefined {
+    const request = this.findPosted(body)
+    if (!request) return undefined
+    this.translationRequests = this.translationRequests.map((item) => (item.id === request.id ? { ...item, status: 'Cancelled' } : item))
+    return `Translation request with id ${request.id} has been cancelled`
+  }
+
+  /** Queues a copy and leaves the failed request as it was. */
+  private retry(body: unknown): string | undefined {
+    const request = this.findPosted(body)
+    if (!request) return undefined
+    const id = Math.max(...this.translationRequests.map((item) => item.id)) + 1
+    this.translationRequests = [...this.translationRequests, { ...request, id, status: 'Pending', createdAt: new Date().toISOString() }]
+    return `Translation request with id ${request.id} has been restarted, new job id ${id}`
+  }
+
+  /** Only the id is used, but Lingarr's model binding refuses a body without its `required` members. */
+  private findPosted(body: unknown): FakeLingarrRequest | undefined {
+    const posted = body as Partial<FakeLingarrRequest>
+    const isBindable = [posted.title, posted.sourceLanguage, posted.targetLanguage, posted.mediaType, posted.status].every((value) => typeof value === 'string')
+    return isBindable ? this.translationRequests.find(({ id }) => id === posted.id) : undefined
   }
 
   private page(query: URLSearchParams): object {

@@ -9,3 +9,8 @@ export interface SeriesProfile {
   profileId: number
   profiles: QualityProfile[]
 }
+
+export interface SeriesProfileName {
+  seriesId: number
+  profileName: string
+}

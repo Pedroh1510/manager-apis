@@ -5,7 +5,7 @@ import type { CommandStatus, ImportCandidate, ImportChoice, ImportSource, StuckD
 import type { MissingPage } from '../sonarr/missingEpisodes.js'
 import type { CalendarItem, CalendarWindow } from '../sonarr/calendarEpisodes.js'
 import type { AddOptions, AddSeriesInput, SeriesLookupResult } from '../sonarr/seriesLookup.js'
-import type { QualityProfile, SeriesProfile } from '../sonarr/seriesProfile.js'
+import type { QualityProfile, SeriesProfile, SeriesProfileName } from '../sonarr/seriesProfile.js'
 
 export interface FakeSonarrData {
   status?: SonarrStatusInfo
@@ -76,6 +76,13 @@ export class FakeSonarrGateway implements SonarrGateway {
   async readSeriesProfile(seriesId: number): Promise<SeriesProfile> {
     this.enter(`readSeriesProfile:${seriesId}`)
     return { ...this.found(this.seriesProfiles[seriesId], seriesId), profiles: this.data.qualityProfiles ?? [] }
+  }
+
+  async listSeriesProfiles(): Promise<SeriesProfileName[]> {
+    this.enter('listSeriesProfiles')
+    return Object.entries(this.seriesProfiles).map(([id, { profileId }]) => ({
+      seriesId: Number(id), profileName: this.data.qualityProfiles?.find((profile) => profile.id === profileId)?.name ?? `id ${profileId}`,
+    }))
   }
 
   async setSeriesProfile(seriesId: number, profileId: number): Promise<void> {

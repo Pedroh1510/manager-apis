@@ -39,7 +39,7 @@ import {
   type RawLookupSeries,
   type SeriesLookupResult,
 } from './seriesLookup.js'
-import type { QualityProfile, SeriesProfile } from './seriesProfile.js'
+import type { QualityProfile, SeriesProfile, SeriesProfileName } from './seriesProfile.js'
 
 export interface SonarrHealthItem {
   type: string
@@ -67,6 +67,8 @@ export interface SonarrGateway {
   getSeriesDetail(seriesId: number): Promise<SeriesDetail>
   getPoster(seriesId: number): Promise<SonarrPoster>
   readSeriesProfile(seriesId: number): Promise<SeriesProfile>
+  /** The quality profile of the whole library at once. */
+  listSeriesProfiles(): Promise<SeriesProfileName[]>
   /** Only the quality profile changes: no search starts and no file is touched. */
   setSeriesProfile(seriesId: number, profileId: number): Promise<void>
   setEpisodesMonitored(episodeIds: number[], monitored: boolean): Promise<void>
@@ -278,6 +280,12 @@ export class FetchSonarrGateway implements SonarrGateway {
       this.listQualityProfiles(),
     ])
     return { title: series.title, profileId: series.qualityProfileId, profiles }
+  }
+
+  async listSeriesProfiles(): Promise<SeriesProfileName[]> {
+    const [series, profiles] = await Promise.all([this.getJson<(RawSeries & { qualityProfileId: number })[]>('/series'), this.listQualityProfiles()])
+    const names = new Map(profiles.map(({ id, name }) => [id, name]))
+    return series.map(({ id, qualityProfileId }) => ({ seriesId: id, profileName: names.get(qualityProfileId) ?? `id ${qualityProfileId}` }))
   }
 
   async setSeriesProfile(seriesId: number, profileId: number): Promise<void> {

@@ -12,6 +12,8 @@ import type { SonarrGateway } from './sonarr/sonarrGateway.js'
 import { createSonarrRoutes } from './sonarr/sonarrRoutes.js'
 import type { TdarrGateway } from './tdarr/tdarrGateway.js'
 import { createTdarrRoutes } from './tdarr/tdarrRoutes.js'
+import { createTranslationRoutes } from './translations/translationRoutes.js'
+import type { Translator } from './translations/translator.js'
 import { createUploadRoutes } from './uploads/uploadRoutes.js'
 import type { UploadStore } from './uploads/uploadStore.js'
 
@@ -31,12 +33,14 @@ export interface AppDeps {
   animeIds: AnimeIdSource
   /** null when LINGARR_URL is absent. */
   lingarr: LingarrGateway | null
+  /** null when TRADUTOR_URL is absent. */
+  translator: Translator | null
   logger: JsonLogger
 }
 
 /**
  * The SPA and its `/api` on one origin; used by `server/index.ts` and by the tests alike.
- * @example createApp({ staticDir: 'dist', qbittorrent: null, sonarr: null, uploads: null, tdarr: null, animeSeasons, animeIds, lingarr: null, logger }).listen(3002)
+ * @example createApp({ staticDir: 'dist', qbittorrent: null, sonarr: null, uploads: null, tdarr: null, animeSeasons, animeIds, lingarr: null, translator: null, logger }).listen(3002)
  */
 export function createApp(deps: AppDeps): Express {
   const app = express()
@@ -58,6 +62,7 @@ export function createApp(deps: AppDeps): Express {
   app.use('/api/tdarr', createTdarrRoutes(deps.tdarr, deps.logger))
   app.use('/api/anime', createAnimeSeasonRoutes({ gateway: deps.animeSeasons, animeIds: deps.animeIds, sonarr: deps.sonarr, logger: deps.logger }))
   app.use('/api/language-mode', createLanguageModeRoutes(deps.sonarr, deps.lingarr, deps.logger))
+  app.use('/api/translations', createTranslationRoutes({ lingarr: deps.lingarr, sonarr: deps.sonarr, translator: deps.translator, logger: deps.logger }))
   app.use('/api', (req, res) => {
     const path = req.originalUrl.split('?')[0]
     res.status(404).json({ error: `rota não encontrada: ${req.method} ${path}` })
