@@ -5,6 +5,7 @@ import type { CommandStatus, ImportCandidate, ImportChoice, ImportSource, StuckD
 import type { MissingPage } from '../sonarr/missingEpisodes.js'
 import type { CalendarItem, CalendarWindow } from '../sonarr/calendarEpisodes.js'
 import type { AddOptions, AddSeriesInput, SeriesLookupResult } from '../sonarr/seriesLookup.js'
+import type { QualityProfile, SeriesProfile } from '../sonarr/seriesProfile.js'
 
 export interface FakeSonarrData {
   status?: SonarrStatusInfo
@@ -12,6 +13,9 @@ export interface FakeSonarrData {
   library?: LibrarySeries[]
   details?: Record<number, SeriesDetail>
   posters?: Record<number, SonarrPoster>
+  /** seriesId -> its title and quality profile; setSeriesProfile changes it. */
+  seriesProfiles?: Record<number, { title: string; profileId: number }>
+  qualityProfiles?: QualityProfile[]
   releases?: ReleaseSummary[]
   lookup?: SeriesLookupResult[]
   addOptions?: AddOptions
@@ -38,8 +42,11 @@ const sourceKey = (source: ImportSource) => (source.kind === 'download' ? source
  */
 export class FakeSonarrGateway implements SonarrGateway {
   readonly calls: string[] = []
+  private seriesProfiles: Record<number, { title: string; profileId: number }>
 
-  constructor(private readonly data: FakeSonarrData = {}) {}
+  constructor(private readonly data: FakeSonarrData = {}) {
+    this.seriesProfiles = data.seriesProfiles ?? {}
+  }
 
   async readStatus(): Promise<SonarrStatusInfo> {
     this.enter('readStatus')
@@ -64,6 +71,16 @@ export class FakeSonarrGateway implements SonarrGateway {
   async getPoster(seriesId: number): Promise<SonarrPoster> {
     this.enter(`getPoster:${seriesId}`)
     return this.found(this.data.posters?.[seriesId], seriesId)
+  }
+
+  async readSeriesProfile(seriesId: number): Promise<SeriesProfile> {
+    this.enter(`readSeriesProfile:${seriesId}`)
+    return { ...this.found(this.seriesProfiles[seriesId], seriesId), profiles: this.data.qualityProfiles ?? [] }
+  }
+
+  async setSeriesProfile(seriesId: number, profileId: number): Promise<void> {
+    this.write(`setSeriesProfile:${seriesId}:${profileId}`)
+    this.seriesProfiles = { ...this.seriesProfiles, [seriesId]: { ...this.found(this.seriesProfiles[seriesId], seriesId), profileId } }
   }
 
   async setEpisodesMonitored(episodeIds: number[], monitored: boolean): Promise<void> {

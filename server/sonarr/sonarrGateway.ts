@@ -39,6 +39,7 @@ import {
   type RawLookupSeries,
   type SeriesLookupResult,
 } from './seriesLookup.js'
+import type { QualityProfile, SeriesProfile } from './seriesProfile.js'
 
 export interface SonarrHealthItem {
   type: string
@@ -65,6 +66,9 @@ export interface SonarrGateway {
   listLibrary(): Promise<LibrarySeries[]>
   getSeriesDetail(seriesId: number): Promise<SeriesDetail>
   getPoster(seriesId: number): Promise<SonarrPoster>
+  readSeriesProfile(seriesId: number): Promise<SeriesProfile>
+  /** Only the quality profile changes: no search starts and no file is touched. */
+  setSeriesProfile(seriesId: number, profileId: number): Promise<void>
   setEpisodesMonitored(episodeIds: number[], monitored: boolean): Promise<void>
   setSeasonMonitored(seriesId: number, seasonNumber: number, monitored: boolean): Promise<void>
   searchEpisode(episodeId: number): Promise<void>
@@ -268,6 +272,21 @@ export class FetchSonarrGateway implements SonarrGateway {
     return { contentType: res.headers.get('content-type') ?? 'image/jpeg', bytes: await res.arrayBuffer() }
   }
 
+  async readSeriesProfile(seriesId: number): Promise<SeriesProfile> {
+    const [series, profiles] = await Promise.all([
+      this.getJson<RawSeries & { qualityProfileId: number }>(`/series/${seriesId}`, { notFound: () => new SonarrNotFoundError(seriesId) }),
+      this.listQualityProfiles(),
+    ])
+    return { title: series.title, profileId: series.qualityProfileId, profiles }
+  }
+
+  async setSeriesProfile(seriesId: number, profileId: number): Promise<void> {
+    const notFound = () => new SonarrNotFoundError(seriesId)
+    // Sonarr's PUT /series replaces the whole resource, so everything else goes back unchanged.
+    const series = await this.getJson<Record<string, unknown>>(`/series/${seriesId}`, { notFound })
+    await this.request(`/series/${seriesId}`, { method: 'PUT', body: { ...series, qualityProfileId: profileId }, notFound })
+  }
+
   async setEpisodesMonitored(episodeIds: number[], monitored: boolean): Promise<void> {
     await this.request('/episode/monitor', { method: 'PUT', body: { episodeIds, monitored } })
   }
@@ -312,11 +331,11 @@ export class FetchSonarrGateway implements SonarrGateway {
 
   async readAddOptions(): Promise<AddOptions> {
     const [profiles, rootFolders] = await Promise.all([
-      this.getJson<{ id: number; name: string }[]>('/qualityprofile'),
+      this.listQualityProfiles(),
       this.getJson<{ path: string; freeSpace: number }[]>('/rootfolder'),
     ])
     return {
-      qualityProfiles: profiles.map(({ id, name }) => ({ id, name })),
+      qualityProfiles: profiles,
       rootFolders: rootFolders.map(({ path, freeSpace }) => ({ path, freeSpace })),
     }
   }
@@ -410,6 +429,10 @@ export class FetchSonarrGateway implements SonarrGateway {
       const reason = error instanceof Error ? error.message : String(error)
       throw new SonarrGatewayError(`arquivos apagados, mas os episódios continuam monitorados: ${reason}`)
     }
+  }
+
+  private async listQualityProfiles(): Promise<QualityProfile[]> {
+    return (await this.getJson<QualityProfile[]>('/qualityprofile')).map(({ id, name }) => ({ id, name }))
   }
 
   private readImportCandidates(source: ImportSource): Promise<RawImportCandidate[]> {

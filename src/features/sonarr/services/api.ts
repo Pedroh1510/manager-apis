@@ -8,13 +8,14 @@ import type {
 	ImportCandidate,
 	ImportChoice,
 	ImportFileSource,
+	LanguageMode,
 	MissingPage,
 	ReleaseQuery,
 	ReleaseSummary,
 	SeriesDetail,
+	SeriesLanguageMode,
 	SeriesLookupResult,
 	SeriesSummary,
-	SeriesTranslation,
 	SonarrStatus,
 	StuckDownload,
 	UploadedFile
@@ -40,14 +41,14 @@ export function seriesPosterUrl(seriesId: number): string {
 	return `/api/sonarr/series/${seriesId}/poster`;
 }
 
-export async function fetchSeriesTranslation(seriesId: number): Promise<SeriesTranslation> {
-	const { data } = await serverHttp.get<SeriesTranslation>(`/lingarr/series/${seriesId}`);
+export async function fetchLanguageMode(seriesId: number): Promise<SeriesLanguageMode> {
+	const { data } = await serverHttp.get<SeriesLanguageMode>(`/language-mode/series/${seriesId}`);
 	return data;
 }
 
-/** Resolves to the saved state. */
-export async function setSeriesTranslation(seriesId: number, enabled: boolean): Promise<SeriesTranslation> {
-	const { data } = await serverHttp.put<SeriesTranslation>(`/lingarr/series/${seriesId}`, { enabled });
+/** Changes the Sonarr profile and the Lingarr mark; resolves to the saved state. */
+export async function setLanguageMode(seriesId: number, mode: LanguageMode): Promise<SeriesLanguageMode> {
+	const { data } = await serverHttp.put<SeriesLanguageMode>(`/language-mode/series/${seriesId}`, { mode });
 	return data;
 }
 

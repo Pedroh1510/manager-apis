@@ -82,12 +82,16 @@ describe('startServer', () => {
 
   it('boot wires the lingarr gateway from config', async () => {
     const lines: string[] = []
-    const env = { PORT: String(await freePort()), SONARR_URL: 'http://127.0.0.1:1', SONARR_API_KEY: 'k', LINGARR_URL: 'http://127.0.0.1:1' }
+    const series = { id: 1, title: 'The Wire', sortTitle: 'the wire', year: 2002, status: 'ended', seasons: [], qualityProfileId: 22 }
+    const sonarr = await FakeSonarrApi.start({ series: [series], qualityProfiles: [{ id: 22, name: 'Any · EN + tradução' }] })
+    const env = { PORT: String(await freePort()), SONARR_URL: sonarr.url, SONARR_API_KEY: 'k', LINGARR_URL: 'http://127.0.0.1:1' }
     const running = await startServer(env, (line) => lines.push(line))
-    const answer = await fetch(`http://127.0.0.1:${(running.server.address() as AddressInfo).port}/api/lingarr/series/1`)
+    const answer = await fetch(`http://127.0.0.1:${(running.server.address() as AddressInfo).port}/api/language-mode/series/1`)
+    const body = (await answer.json()) as { warning: string }
     await running.close()
+    await sonarr.close()
 
-    expect(answer.status).toBe(502)
+    expect(body.warning).toContain('Lingarr indisponível em http://127.0.0.1:1')
     expect(JSON.parse(lines[0]).integrations.lingarr).toBe(true)
   })
 

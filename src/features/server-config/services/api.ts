@@ -10,7 +10,7 @@ export interface ServerConfig {
 	tdarr: boolean;
 	/** Always true on the server (ANILIST_URL has a default): the season page shows. */
 	anilist: boolean;
-	/** LINGARR_URL is set: the series page shows the translation switch. */
+	/** LINGARR_URL is set: series in the "Legenda EN + tradução" language mode get marked for translation. */
 	lingarr: boolean;
 }
 
