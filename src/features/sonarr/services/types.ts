@@ -50,6 +50,9 @@ export interface EpisodeDownload {
 
 export type LanguageMode = 'subtitled' | 'translated' | 'dubbed';
 
+/** Any quality, or only 720p and 1080p. */
+export type Resolution = 'any' | 'hd';
+
 /** `GET` and `PUT /api/language-mode/series/:id` */
 export interface SeriesLanguageMode {
 	/** null when the Sonarr profile of the series maps to no mode; `warning` says which one. */
@@ -121,18 +124,27 @@ export type MonitorOption = 'all' | 'future' | 'none' | 'firstSeason' | 'lastSea
 
 /** `GET /api/sonarr/add-options` */
 export interface AddOptions {
-	qualityProfiles: { id: number; name: string }[];
+	/** What each Sonarr profile means; the form offers no profile, only converts preferences saved with one. */
+	languageProfiles: { id: number; resolution: Resolution; languageMode: LanguageMode }[];
 	rootFolders: { path: string; freeSpace: number }[];
 }
 
 /** `POST /api/sonarr/series` body */
 export interface AddSeriesInput {
 	tvdbId: number;
-	qualityProfileId: number;
+	resolution: Resolution;
+	languageMode: LanguageMode;
 	rootFolderPath: string;
 	seriesType: SeriesType;
 	monitor: MonitorOption;
 	searchForMissingEpisodes: boolean;
+}
+
+/** Answer of `POST /api/sonarr/series` */
+export interface AddedSeries {
+	id: number;
+	/** Why the series, already added, is not marked for translation. */
+	warning: string | null;
 }
 
 export interface MissingEpisode {

@@ -22,7 +22,7 @@ export interface LanguageModeDeps {
 
 /** Sonarr has the new profile but Lingarr still has the old mark (502). */
 export class LanguageModeHalfSavedError extends Error {
-  constructor(profileName: string, reason: string) {
+  constructor(profileName: string, readonly reason: string) {
     super(`O perfil no Sonarr já mudou para "${profileName}", mas o Lingarr não foi atualizado: ${reason}`)
   }
 }

@@ -1,4 +1,4 @@
-import type { LanguageMode } from '../services/types';
+import type { LanguageMode, Resolution } from '../services/types';
 
 export const LANGUAGE_MODE_LABELS: Record<LanguageMode, string> = {
 	subtitled: 'Legenda pt-BR',
@@ -10,3 +10,8 @@ export const LANGUAGE_MODE_OPTIONS = (Object.keys(LANGUAGE_MODE_LABELS) as Langu
 	value,
 	label: LANGUAGE_MODE_LABELS[value]
 }));
+
+export const RESOLUTION_OPTIONS: { value: Resolution; label: string }[] = [
+	{ value: 'any', label: 'Qualquer' },
+	{ value: 'hd', label: 'HD 720p/1080p' }
+];

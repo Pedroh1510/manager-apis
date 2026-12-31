@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express'
+import { MissingProfileError } from '../languageMode/languageMode.js'
 import type { JsonLogger } from '../logger.js'
 import {
   SonarrCommandNotFoundError,
@@ -27,12 +28,13 @@ const ERROR_STATUSES: [new (...args: never[]) => Error, number][] = [
   [SonarrImportFileNotFoundError, 404],
   [SonarrCommandNotFoundError, 404],
   [SonarrSeriesExistsError, 409],
+  [MissingProfileError, 409],
   [SonarrRejectedError, 422],
   [UploadDisabledError, 503],
 ]
 
 /**
- * Runs a Sonarr route body and maps its errors: 400 bad input, 404 missing thing, 409 duplicate,
+ * Runs a Sonarr route body and maps its errors: 400 bad input, 404 missing thing, 409 duplicate or missing profile,
  * 422 refused by Sonarr, 502 Sonarr failure.
  * @example router.get('/series', (req, res) => respondSonarr(req, res, logger, async () => ...))
  */

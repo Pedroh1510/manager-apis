@@ -38,16 +38,18 @@ async function totals(name: string): Promise<Record<string, number>> {
   return Object.fromEntries(points.map((point) => [`${point.attributes.source}/${point.attributes.result}`, point.value as number]))
 }
 
-const addBody = { tvdbId: 371980, qualityProfileId: 4, rootFolderPath: '/tv', seriesType: 'anime', monitor: 'lastSeason', searchForMissingEpisodes: false }
+const qualityProfiles = [{ id: 34, name: 'HD · Legenda pt-BR' }]
+const addBody = { tvdbId: 371980, resolution: 'hd', languageMode: 'subtitled', rootFolderPath: '/tv', seriesType: 'anime', monitor: 'lastSeason', searchForMissingEpisodes: false }
 const importBody = { downloadId: 'D1', files: [{ path: '/dl/a.mkv', seriesId: 2, episodeIds: [123, 124] }] }
 
 describe('business counters on the real routes', () => {
   it('adding a series counts ok, a refused add counts fail, a bad body counts nothing', async () => {
-    await withSonarr()
+    const addOptions = { qualityProfiles, rootFolders: [] }
+    await withSonarr({ addOptions })
     expect((await callApp(app!, 'POST', '/api/sonarr/series', addBody)).status).toBe(201)
     expect((await callApp(app!, 'POST', '/api/sonarr/series', { tvdbId: 'x' })).status).toBe(400)
     await app!.close()
-    await withSonarr({ writeError: new SonarrSeriesExistsError(371980) })
+    await withSonarr({ addOptions, writeError: new SonarrSeriesExistsError(371980) })
     expect((await callApp(app!, 'POST', '/api/sonarr/series', addBody)).status).toBe(409)
 
     expect(await totals('apis.series.added')).toEqual({ 'sonarr/ok': 1, 'sonarr/fail': 1 })

@@ -1,4 +1,4 @@
-import type { MonitorOption, SeriesType } from '../services/types';
+import type { MonitorOption, SeriesLookupResult, SeriesType } from '../services/types';
 
 export const SERIES_TYPE_OPTIONS: { value: SeriesType; label: string }[] = [
 	{ value: 'standard', label: 'Padrão' },
@@ -15,9 +15,10 @@ export const MONITOR_OPTIONS: { value: MonitorOption; label: string }[] = [
 ];
 
 /**
- * Sonarr's lookup always says `standard`, even for anime; TVDB's "Anime" genre is the better hint (decision A2').
- * @example suggestSeriesType(['Animation', 'Anime']) // 'anime'
+ * Sonarr's lookup always says `standard`, even for anime; the server's mark is the better hint:
+ * the genre says Anime or Animation, or the anime id list has the series.
+ * @example suggestSeriesType({ isAnimation: true }) // 'anime'
  */
-export function suggestSeriesType(genres: string[]): SeriesType {
-	return genres.includes('Anime') ? 'anime' : 'standard';
+export function suggestSeriesType({ isAnimation }: Pick<SeriesLookupResult, 'isAnimation'>): SeriesType {
+	return isAnimation ? 'anime' : 'standard';
 }

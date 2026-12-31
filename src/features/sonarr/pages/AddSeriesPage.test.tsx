@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AddSeriesPage } from './AddSeriesPage'
 import * as api from '../services/api'
-import type { AddOptions, SeriesLookupResult } from '../services/types'
+import type { AddedSeries, AddOptions, SeriesLookupResult } from '../services/types'
 import { ADD_SERIES_PREFS_KEY } from '../lib/addSeriesPrefs'
 import { MemoryPrefsStorage } from '../../../test/MemoryPrefsStorage'
 import { renderWithProviders } from '../../../test/renderWithProviders'
@@ -19,9 +19,9 @@ const result = (overrides: Partial<SeriesLookupResult>): SeriesLookupResult => (
 })
 const wire = result({ tvdbId: 79126, title: 'The Wire', year: 2002, network: 'HBO', overview: 'Baltimore.', remotePoster: 'https://artworks.thetvdb.com/wire.jpg', seriesId: 1 })
 const severance = result({ tvdbId: 371980, title: 'Severance', year: 2022, network: 'Apple TV', overview: 'Mark leads a team.', remotePoster: 'https://artworks.thetvdb.com/sev.jpg', genres: ['Drama'] })
-const frieren = result({ tvdbId: 424536, title: 'Frieren', year: 2023, genres: ['Animation', 'Anime'] })
+const frieren = result({ tvdbId: 424536, title: 'Frieren', year: 2023, isAnimation: true })
 const options: AddOptions = {
-  qualityProfiles: [{ id: 1, name: 'Any' }, { id: 4, name: 'HD-1080p' }],
+  languageProfiles: [{ id: 1, resolution: 'any', languageMode: 'subtitled' }, { id: 6, resolution: 'hd', languageMode: 'subtitled' }],
   rootFolders: [{ path: '/tv', freeSpace: 1 }, { path: '/anime', freeSpace: 1 }],
 }
 const httpError = (error: string) => ({ isAxiosError: true, response: { status: 409, data: { error } }, message: 'x' })
@@ -31,19 +31,19 @@ function renderPage(route = '/sonarr/adicionar?q=wire', storage = new MemoryPref
   return storage
 }
 
-async function openForm(series = severance) {
+async function openForm(series = severance, savedPrefs?: object) {
   vi.mocked(api.lookupSeries).mockResolvedValue([wire, series])
-  const storage = renderPage()
+  const storage = renderPage(undefined, new MemoryPrefsStorage(savedPrefs && { [ADD_SERIES_PREFS_KEY]: JSON.stringify(savedPrefs) }))
   fireEvent.click(await screen.findByRole('button', { name: `Adicionar ${series.title}` }))
   const drawer = await screen.findByRole('dialog', { name: `Adicionar — ${series.title} (${series.year})` })
-  await within(drawer).findByLabelText('Quality profile')
+  await within(drawer).findByLabelText('Resolução')
   return { drawer, storage }
 }
 
 beforeEach(() => {
   vi.mocked(api.lookupSeries).mockReset().mockResolvedValue([wire, severance])
   vi.mocked(api.fetchAddOptions).mockReset().mockResolvedValue(options)
-  vi.mocked(api.addSeries).mockReset().mockResolvedValue(7)
+  vi.mocked(api.addSeries).mockReset().mockResolvedValue({ id: 7, warning: null })
 })
 
 describe('AddSeriesPage', () => {
@@ -107,7 +107,11 @@ describe('AddSeriesPage', () => {
   it('opens the add form with every field', async () => {
     const { drawer } = await openForm()
     const optionsOf = (label: string) => within(within(drawer).getByLabelText(label)).getAllByRole('option').map((option) => option.textContent)
-    expect(optionsOf('Quality profile')).toEqual(['Any', 'HD-1080p'])
+    expect(optionsOf('Resolução')).toEqual(['Qualquer', 'HD 720p/1080p'])
+    expect(optionsOf('Modo de idioma')).toEqual(['Legenda pt-BR', 'Legenda EN + tradução', 'Dublado pt-BR'])
+    expect(within(drawer).queryByLabelText('Quality profile')).not.toBeInTheDocument()
+    expect(within(drawer).getByLabelText('Resolução')).toHaveValue('any')
+    expect(within(drawer).getByLabelText('Modo de idioma')).toHaveValue('subtitled')
     expect(optionsOf('Pasta raiz')).toEqual(['/tv', '/anime'])
     expect(optionsOf('Tipo')).toEqual(['Padrão', 'Anime', 'Diário'])
     expect(optionsOf('Monitorar')).toEqual(['Todos', 'Futuros', 'Nenhum', '1ª temporada', 'Última temporada'])
@@ -115,29 +119,37 @@ describe('AddSeriesPage', () => {
     expect(within(drawer).getByLabelText('Tipo')).toHaveValue('standard')
   })
 
-  it('type starts as anime for anime genres', async () => {
+  it('type starts as anime when the server marks the series as animation', async () => {
     const { drawer } = await openForm(frieren)
     expect(within(drawer).getByLabelText('Tipo')).toHaveValue('anime')
   })
 
+  it('starts from a preference saved with the old quality profile', async () => {
+    const { drawer } = await openForm(severance, { qualityProfileId: 6, rootFolderPath: '/anime', monitor: 'future', searchForMissingEpisodes: false })
+    expect(within(drawer).getByLabelText('Resolução')).toHaveValue('hd')
+    expect(within(drawer).getByLabelText('Modo de idioma')).toHaveValue('subtitled')
+    expect(within(drawer).getByLabelText('Pasta raiz')).toHaveValue('/anime')
+  })
+
   it('submits the form, disables while pending and saves the prefs', async () => {
-    let finish!: (id: number) => void
+    let finish!: (added: AddedSeries) => void
     vi.mocked(api.addSeries).mockReturnValue(new Promise((resolve) => { finish = resolve }))
     const { drawer, storage } = await openForm()
-    fireEvent.change(within(drawer).getByLabelText('Quality profile'), { target: { value: '4' } })
+    fireEvent.change(within(drawer).getByLabelText('Resolução'), { target: { value: 'hd' } })
+    fireEvent.change(within(drawer).getByLabelText('Modo de idioma'), { target: { value: 'dubbed' } })
     fireEvent.change(within(drawer).getByLabelText('Pasta raiz'), { target: { value: '/anime' } })
     fireEvent.change(within(drawer).getByLabelText('Monitorar'), { target: { value: 'lastSeason' } })
     fireEvent.click(within(drawer).getByRole('checkbox', { name: 'Buscar faltantes ao adicionar' }))
     fireEvent.click(within(drawer).getByRole('button', { name: 'Adicionar' }))
 
     await waitFor(() => expect(api.addSeries).toHaveBeenCalledWith({
-      tvdbId: 371980, qualityProfileId: 4, rootFolderPath: '/anime', seriesType: 'standard', monitor: 'lastSeason', searchForMissingEpisodes: false,
+      tvdbId: 371980, resolution: 'hd', languageMode: 'dubbed', rootFolderPath: '/anime', seriesType: 'standard', monitor: 'lastSeason', searchForMissingEpisodes: false,
     }))
     expect(within(drawer).getByRole('button', { name: 'Adicionar' })).toBeDisabled()
     expect(JSON.parse(storage.getItem(ADD_SERIES_PREFS_KEY) ?? 'null')).toEqual({
-      qualityProfileId: 4, rootFolderPath: '/anime', monitor: 'lastSeason', searchForMissingEpisodes: false,
+      resolution: 'hd', languageMode: 'dubbed', rootFolderPath: '/anime', monitor: 'lastSeason', searchForMissingEpisodes: false,
     })
-    finish(7)
+    finish({ id: 7, warning: null })
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 
@@ -151,6 +163,16 @@ describe('AddSeriesPage', () => {
     expect(screen.getByLabelText('Buscar série')).toHaveValue('wire')
     const links = screen.getAllByRole('link', { name: 'Na biblioteca' }).map((link) => link.getAttribute('href'))
     expect(links).toEqual(['/sonarr/1', '/sonarr/7'])
+  })
+
+  it('a translation warning still counts as added and points to the series page', async () => {
+    vi.mocked(api.addSeries).mockResolvedValue({ id: 7, warning: 'Severance ainda não foi sincronizada no Lingarr' })
+    const { drawer } = await openForm()
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Adicionar' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Tradução não marcada: Severance ainda não foi sincronizada no Lingarr. Tente de novo no Modo de idioma da página da série.')
+    expect(screen.getByRole('link', { name: 'Ver série' })).toHaveAttribute('href', '/sonarr/7')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('a failed add keeps the drawer open with an error toast', async () => {

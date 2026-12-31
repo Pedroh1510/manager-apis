@@ -2,9 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { suggestSeriesType } from './seriesType'
 
 describe('suggestSeriesType', () => {
-  it('suggests anime only when the genres include Anime', () => {
-    expect(suggestSeriesType(['Animation', 'Anime'])).toBe('anime')
-    expect(suggestSeriesType(['Drama'])).toBe('standard')
-    expect(suggestSeriesType([])).toBe('standard')
+  it('suggests anime for what the server marks as animation', () => {
+    expect(suggestSeriesType({ isAnimation: true })).toBe('anime')
+    expect(suggestSeriesType({ isAnimation: false })).toBe('standard')
   })
 })
