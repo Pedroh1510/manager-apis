@@ -1,11 +1,8 @@
+import { normalizeText } from '../../../lib/normalizeText';
+
 interface SearchableSeries {
 	title: string;
 	alternateTitles: string[];
-}
-
-/** Lowercase without diacritics, so "acao" finds "Ação". */
-function normalize(text: string): string {
-	return text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 }
 
 /**
@@ -13,7 +10,7 @@ function normalize(text: string): string {
  * @example series.filter((s) => matchesSeriesQuery(s, 'shingeki'))
  */
 export function matchesSeriesQuery(series: SearchableSeries, query: string): boolean {
-	const needle = normalize(query.trim());
+	const needle = normalizeText(query.trim());
 	if (!needle) return true;
-	return [series.title, ...series.alternateTitles].some((title) => normalize(title).includes(needle));
+	return [series.title, ...series.alternateTitles].some((title) => normalizeText(title).includes(needle));
 }
