@@ -141,7 +141,7 @@ describe('startServer', () => {
     expect(body).toEqual({ situations: { 182255: { kind: 'seasonUnmonitored', seriesId: 7, seasonNumber: 2 } } })
   })
 
-  it('checks the imported files only in production and with Sonarr', async () => {
+  it('checks the imported files only with SCHEDULED_ROUNDS=on and Sonarr', async () => {
     const bootWith = async (env: Record<string, string>) => {
       const sonarr = await FakeSonarrApi.start()
       const lines: string[] = []
@@ -152,10 +152,10 @@ describe('startServer', () => {
       await sonarr.close()
       return { asked: sonarr.requests.length > 0, rounds: lines.filter((line) => line.includes('nothing to translate round')).length }
     }
-    expect(await bootWith({ NODE_ENV: 'production' })).toEqual({ asked: true, rounds: 1 })
+    expect(await bootWith({ SCHEDULED_ROUNDS: 'on' })).toEqual({ asked: true, rounds: 1 })
     // A dev server may point at the real Sonarr, with a record of its own.
-    expect(await bootWith({ NODE_ENV: 'development' })).toEqual({ asked: false, rounds: 0 })
-    expect(await bootWith({ NODE_ENV: 'production', SONARR_URL: '' })).toEqual({ asked: false, rounds: 0 })
+    expect(await bootWith({})).toEqual({ asked: false, rounds: 0 })
+    expect(await bootWith({ SCHEDULED_ROUNDS: 'on', SONARR_URL: '' })).toEqual({ asked: false, rounds: 0 })
   })
 
   it('the round marks the series left pending by a previous run', async () => {
@@ -165,7 +165,7 @@ describe('startServer', () => {
     const dataDir = mkdtempSync(join(tmpdir(), 'manager-apis-data-'))
     const record = join(dataDir, 'pending-translation-marks.json')
     writeFileSync(record, '{"seriesIds":[7]}')
-    const env = { PORT: String(await freePort()), DATA_DIR: dataDir, SONARR_URL: sonarr.url, SONARR_API_KEY: 'k', LINGARR_URL: lingarr.url, NODE_ENV: 'production' }
+    const env = { PORT: String(await freePort()), DATA_DIR: dataDir, SONARR_URL: sonarr.url, SONARR_API_KEY: 'k', LINGARR_URL: lingarr.url, SCHEDULED_ROUNDS: 'on' }
     const running = await startServer(env, () => {}, { firstCheckDelayMs: 0 })
     await vi.waitFor(() => expect(JSON.parse(readFileSync(record, 'utf8'))).toEqual({ seriesIds: [] }))
     await Promise.all([running.close(), sonarr.close(), lingarr.close()])

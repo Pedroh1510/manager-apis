@@ -52,7 +52,7 @@ React 19 SPA with two backend APIs: **anime-rss** and **mangas**, served by its 
 
 **Server (`server/`):** Express + TS, compiled by `tsconfig.server.json`. `createApp(deps)` is shared by `server/index.ts` and the tests; server tests use `// @vitest-environment node` and boot the app in-process. Errors are `{ error: string }`.
 
-**Scheduled check (`server/nothingToTranslate/`):** every 30 min, only with `NODE_ENV=production` and Sonarr configured, it looks at files imported in the last 24h by series in the English mode and replaces the ones without an English subtitle. It moves files to Sonarr's recycle bin and blocks releases, so never run it against the production Sonarr from a dev machine. The same round retries the Lingarr marks that failed when a series was added in the English mode (`server/languageMode/pendingMarkRound.ts`); only those series enter that list, because one unmarked by hand must stay unmarked.
+**Scheduled check (`server/nothingToTranslate/`):** every 30 min, only with `SCHEDULED_ROUNDS=on` (set by the Dockerfile; Coolify overrides `NODE_ENV`) and Sonarr configured, it looks at files imported in the last 24h by series in the English mode and replaces the ones without an English subtitle. It moves files to Sonarr's recycle bin and blocks releases, so never run it against the production Sonarr from a dev machine. The same round retries the Lingarr marks that failed when a series was added in the English mode (`server/languageMode/pendingMarkRound.ts`); only those series enter that list, because one unmarked by hand must stay unmarked.
 
 **Shared UI components:** `src/components/ui/` — `StatusBadge`, `LoadingSpinner`, `ErrorMessage`, `ConfirmDialog`.
 
