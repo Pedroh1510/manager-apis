@@ -300,6 +300,41 @@ describe('SuggestionsPage cover comparison', () => {
     expect(dialog.queryByText('Referência não registrada')).not.toBeInTheDocument()
   })
 
+  const DISABLED_WARNING = 'capa do conector desligado não disponível'
+  const GENERIC_WARNING = 'capa de referência não disponível'
+  const failReference = (dialog: ReturnType<typeof within>) =>
+    fireEvent.error(dialog.getByRole('img', { name: 'Capa de Solo Leveling' }))
+
+  it.each([
+    ['the connector is off', false, DISABLED_WARNING],
+    ['the connector is on', true, GENERIC_WARNING],
+    ['the connector state is unknown', undefined, GENERIC_WARNING],
+  ])('shows the manga cover with a warning when the reference fails and %s', async (_, enabled, warning) => {
+    vi.mocked(api.fetchPlugins).mockResolvedValue([
+      { id: 'nexustoons', name: 'Nexus Toons' },
+      { id: 'mangeek', name: 'Mangeek', enabled },
+    ])
+    const dialog = await openWith(LINK_REFERENCE)
+    expect(dialog.queryByText(warning)).not.toBeInTheDocument()
+
+    failReference(dialog)
+
+    expect(srcs(dialog)).toEqual([`${API}/mangas/adm/7/cover`, `${API}/mangas/nexustoons/cover/item-1`])
+    expect(dialog.getByText(warning)).toBeInTheDocument()
+    expect(dialog.getByText('Capa do mangá')).toBeInTheDocument()
+    expect(dialog.queryByText('Capa do Mangeek')).not.toBeInTheDocument()
+  })
+
+  it('keeps the warning next to the initials when the manga cover fails too', async () => {
+    const dialog = await openWith(LINK_REFERENCE)
+
+    failReference(dialog)
+    failReference(dialog)
+
+    expect(dialog.getByText('SL')).toBeInTheDocument()
+    expect(dialog.getByText(GENERIC_WARNING)).toBeInTheDocument()
+  })
+
   it.each([
     ['the manga cover matched', { origin: 'cover', coverReferenceType: 'manga' }],
     ['only the title matched', { origin: 'title', score: null, coverReferenceType: null }],

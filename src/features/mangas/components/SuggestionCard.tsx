@@ -13,6 +13,8 @@ interface SuggestionCardProps {
 	suggestion: CoverSuggestion | CoverSuggestionConflict;
 	/** Display name of a connector id. */
 	pluginName: (idPlugin: string) => string;
+	/** Whether a connector is known to be turned off for every manga. */
+	isConnectorOff: (idPlugin: string) => boolean;
 	isBusy: boolean;
 	onAccept?: () => void;
 	onDismiss: () => void;
@@ -21,9 +23,9 @@ interface SuggestionCardProps {
 /**
  * One catalog candidate: its cover, title, connector, origin, score and
  * band, with accept (omitted for conflicts) and dismiss. The cover opens the comparison.
- * @example <SuggestionCard suggestion={s} pluginName={(id) => id} isBusy={false} onAccept={...} onDismiss={...} />
+ * @example <SuggestionCard suggestion={s} pluginName={(id) => id} isConnectorOff={() => false} isBusy={false} onAccept={...} onDismiss={...} />
  */
-export function SuggestionCard({ suggestion, pluginName, isBusy, onAccept, onDismiss }: SuggestionCardProps) {
+export function SuggestionCard({ suggestion, pluginName, isConnectorOff, isBusy, onAccept, onDismiss }: SuggestionCardProps) {
 	const [isComparing, setIsComparing] = useState(false);
 	const origin = originLabel(suggestion);
 	return (
@@ -80,6 +82,7 @@ export function SuggestionCard({ suggestion, pluginName, isBusy, onAccept, onDis
 				<CompareCoversDialog
 					suggestion={suggestion}
 					pluginName={pluginName}
+					isConnectorOff={isConnectorOff}
 					isBusy={isBusy}
 					onAccept={onAccept}
 					onDismiss={onDismiss}

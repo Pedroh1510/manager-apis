@@ -1,4 +1,4 @@
-import { useId, useRef } from 'react';
+import { useId, useRef, useState } from 'react';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { FOCUS_RING } from '../../../components/ui/focusRing';
@@ -10,7 +10,8 @@ import {
 	isConflict,
 	matchScore,
 	scorePercent,
-	titlePairOf
+	titlePairOf,
+	type CoverReference
 } from '../lib/coverSuggestions';
 import { catalogCoverUrl, mangaCoverUrl } from '../services/coverUrls';
 import type { CoverSuggestion, CoverSuggestionConflict } from '../services/types';
@@ -24,6 +25,8 @@ interface CompareCoversDialogProps {
 	suggestion: CoverSuggestion | CoverSuggestionConflict;
 	/** Display name of a connector id. */
 	pluginName: (idPlugin: string) => string;
+	/** Whether a connector is known to be turned off for every manga. */
+	isConnectorOff: (idPlugin: string) => boolean;
 	isBusy: boolean;
 	/** Omitted for possible duplicates, which can only be dismissed. */
 	onAccept?: () => void;
@@ -35,9 +38,17 @@ interface CompareCoversDialogProps {
  * Real-size covers of a suggestion side by side (stacked on phones), so the
  * user can decide by looking: the registered cover that matched, the catalog
  * item and, for possible duplicates, the manga it is linked to. Mount it to open; deciding also closes it.
- * @example {isOpen && <CompareCoversDialog suggestion={s} pluginName={(id) => id} isBusy={false} onDismiss={...} onClose={...} />}
+ * @example {isOpen && <CompareCoversDialog suggestion={s} pluginName={(id) => id} isConnectorOff={() => false} isBusy={false} onDismiss={...} onClose={...} />}
  */
-export function CompareCoversDialog({ suggestion, pluginName, isBusy, onAccept, onDismiss, onClose }: CompareCoversDialogProps) {
+export function CompareCoversDialog({
+	suggestion,
+	pluginName,
+	isConnectorOff,
+	isBusy,
+	onAccept,
+	onDismiss,
+	onClose
+}: CompareCoversDialogProps) {
 	const titleId = useId();
 	const panelRef = useRef<HTMLDivElement>(null);
 	useModalFocus(panelRef, onClose);
@@ -80,7 +91,7 @@ export function CompareCoversDialog({ suggestion, pluginName, isBusy, onAccept, 
 							hasThreeCovers ? 'lg:flex-row lg:items-start lg:gap-4' : 'md:flex-row md:items-start'
 						}`}
 					>
-						<ReferenceCover suggestion={suggestion} pluginName={pluginName} />
+						<ReferenceCover suggestion={suggestion} pluginName={pluginName} isConnectorOff={isConnectorOff} />
 						<ComparedCover
 							src={catalogCoverUrl(suggestion.idPlugin, suggestion.idMangaPlugin)}
 							title={suggestion.titlePlugin}
@@ -107,25 +118,40 @@ export function CompareCoversDialog({ suggestion, pluginName, isBusy, onAccept, 
 	);
 }
 
-function ReferenceCover({ suggestion, pluginName }: Pick<CompareCoversDialogProps, 'suggestion' | 'pluginName'>) {
+type ReferenceCoverProps = Pick<CompareCoversDialogProps, 'suggestion' | 'pluginName' | 'isConnectorOff'>;
+
+/** The cover that matched; when it fails, the manga's own cover with a warning that it is not the reference. */
+function ReferenceCover({ suggestion, pluginName, isConnectorOff }: ReferenceCoverProps) {
+	const [hasLinkCoverFailed, setHasLinkCoverFailed] = useState(false);
 	const reference = coverReferenceOf(suggestion);
-	if (reference.kind === 'link') {
+	if (reference.kind === 'link' && !hasLinkCoverFailed) {
 		return (
 			<ComparedCover
+				key='link'
 				src={catalogCoverUrl(reference.idPlugin, reference.idMangaPlugin)}
 				title={suggestion.title}
 				origin={`Capa do ${pluginName(reference.idPlugin)}`}
+				onFail={() => setHasLinkCoverFailed(true)}
 			/>
 		);
 	}
 	return (
+		// Keyed apart from the link cover: MangaCover remembers that its image failed.
 		<ComparedCover
+			key='manga'
 			src={mangaCoverUrl(suggestion.idManga)}
 			title={suggestion.title}
 			origin='Capa do mangá'
-			warning={reference.kind === 'unregistered' ? 'Referência não registrada' : undefined}
+			warning={mangaCoverWarning(reference, isConnectorOff)}
 		/>
 	);
+}
+
+/** Why the manga cover stands in for the matched one; undefined when it is the reference itself. */
+function mangaCoverWarning(reference: CoverReference, isConnectorOff: (idPlugin: string) => boolean): string | undefined {
+	if (reference.kind === 'manga') return undefined;
+	if (reference.kind === 'unregistered') return 'Referência não registrada';
+	return isConnectorOff(reference.idPlugin) ? 'capa do conector desligado não disponível' : 'capa de referência não disponível';
 }
 
 /** The pair of titles behind the title similarity; nothing when not recorded. */
@@ -159,12 +185,21 @@ interface ComparedCoverProps {
 	title: string;
 	origin: string;
 	warning?: string;
+	onFail?: () => void;
 }
 
-function ComparedCover({ src, title, origin, warning }: ComparedCoverProps) {
+function ComparedCover({ src, title, origin, warning, onFail }: ComparedCoverProps) {
 	return (
 		<figure className='max-w-full shrink-0' style={{ width: COVER_WIDTH }}>
-			<MangaCover src={src} title={title} width={COVER_WIDTH} height={COVER_HEIGHT} fit='scale-down' className='max-w-full' />
+			<MangaCover
+				src={src}
+				title={title}
+				width={COVER_WIDTH}
+				height={COVER_HEIGHT}
+				fit='scale-down'
+				className='max-w-full'
+				onFail={onFail}
+			/>
 			<figcaption className='mt-2'>
 				<p className='text-xs text-text-muted'>{origin}</p>
 				<p className='break-words text-sm font-medium text-text'>{title}</p>

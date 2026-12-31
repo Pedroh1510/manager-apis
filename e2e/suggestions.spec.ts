@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { MANGAS_API, mockApis } from './apiMocks';
+import { MANGAS_API, mockApis, PLUGINS } from './apiMocks';
 
 const SHOTS_DIR = 'test-results/visual';
 
@@ -179,3 +179,34 @@ for (const width of [1440, 375]) {
 		await expect(titleOnly.getByText('Referência não registrada')).toHaveCount(0);
 	});
 }
+
+const REFERENCE_COVER = '**/mangas/nexustoons/cover/solo-leveling-ref';
+const MANGA_COVER = '**/mangas/adm/1/cover';
+const notFound = { status: 404, json: { message: 'Cover not found' } };
+
+for (const width of [1440, 375]) {
+	test(`shows the manga cover with a warning when the disabled connector has no cover at ${width}px`, async ({ page }) => {
+		await openPage(page, width);
+		await page.route(REFERENCE_COVER, (route) => route.fulfill(notFound));
+		await page.route('**/mangas/plugins', (route) =>
+			route.fulfill({ json: [...PLUGINS, { id: 'nexustoons', name: 'Nexus Toons', enabled: false }] })
+		);
+		await page.reload();
+		const dialog = await compare(page, suggestion.titlePlugin);
+		await expect(dialog.getByText('capa do conector desligado não disponível')).toBeVisible();
+		const cover = dialog.getByRole('img').first();
+		await expect(cover).toHaveAttribute('src', /\/mangas\/adm\/1\/cover$/);
+		await expect.poll(() => cover.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+		await expect(dialog.getByText('Capa do mangá')).toBeVisible();
+		expect(await hasHorizontalScroll(page)).toBe(false);
+		await page.screenshot({ animations: 'disabled', path: `${SHOTS_DIR}/suggestions-disabled-reference-${width}.png` });
+	});
+}
+
+test('keeps the initials and the warning when no reference cover loads', async ({ page }) => {
+	await openPage(page, 1440);
+	for (const url of [REFERENCE_COVER, MANGA_COVER]) await page.route(url, (route) => route.fulfill(notFound));
+	const dialog = await compare(page, suggestion.titlePlugin);
+	await expect(dialog.getByText('capa de referência não disponível')).toBeVisible();
+	await expect(dialog.getByText('SL', { exact: true })).toBeVisible();
+});
