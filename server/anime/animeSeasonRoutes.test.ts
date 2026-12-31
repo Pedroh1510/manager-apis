@@ -2,7 +2,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { callApp } from '../test/callApp.js'
 import { FakeAniListApi } from '../test/FakeAniListApi.js'
+import { FakeAnimeIdSource } from '../test/FakeAnimeIdSource.js'
 import { FakeAnimeSeasonGateway } from '../test/FakeAnimeSeasonGateway.js'
+import { FakeSonarrGateway } from '../test/FakeSonarrGateway.js'
 import { anilistMediaRange } from '../test/anilistFixtures.js'
 import { startTestApp, type TestApp } from '../test/startTestApp.js'
 import { GraphqlAniListGateway, type AnimeSeasonGateway } from './anilistGateway.js'
@@ -112,5 +114,38 @@ describe('anime season routes', () => {
     expect(JSON.parse(first.body).items).toHaveLength(53)
     expect(second).toEqual(first)
     expect(anilist.requests).toHaveLength(2)
+  })
+})
+
+describe('sonarr situation routes', () => {
+  const animeIds = new FakeAnimeIdSource([[195516, { tvdbId: 424536, seasonNumber: 1 }]])
+  const library = [{ id: 7, tvdbId: 424536, titles: ['Frieren'], seasons: [{ seasonNumber: 1, monitored: true }] }]
+  const FOUND = { situations: { 195516: { kind: 'inSonarr', seriesId: 7, seasonNumber: 1 } } }
+
+  it('season and upcoming answer the situation of each anime found in Sonarr', async () => {
+    const outside = { ...LIST.items[0], id: 1, title: 'Outro' }
+    const gateway = new FakeAnimeSeasonGateway({ list: { ...LIST, items: [...LIST.items, outside] } })
+    app = await startTestApp({ animeSeasons: gateway, animeIds, sonarr: new FakeSonarrGateway({ library }) })
+
+    for (const path of ['/api/anime/seasons/2026/fall/sonarr?type=ona', '/api/anime/seasons/upcoming/sonarr?type=ona']) {
+      const res = await callApp(app, 'GET', path)
+      expect([res.status, JSON.parse(res.body)]).toEqual([200, FOUND])
+    }
+    expect(gateway.calls).toEqual([{ method: 'readSeason', year: 2026, season: 'fall', type: 'ona' }, { method: 'readUpcoming', type: 'ona' }])
+  })
+
+  it('answers 503 when Sonarr is off, 400 on bad input and 502 when Sonarr fails', async () => {
+    const animeSeasons = new FakeAnimeSeasonGateway({ list: LIST })
+    app = await startTestApp({ animeSeasons, animeIds })
+    const off = await callApp(app, 'GET', '/api/anime/seasons/2026/fall/sonarr')
+    await app.close()
+    app = await startTestApp({ animeSeasons, animeIds, sonarr: new FakeSonarrGateway({ failWith: 'Sonarr falhou: HTTP 500' }) })
+    const invalid = await callApp(app, 'GET', '/api/anime/seasons/2026/autumn/sonarr')
+    const failed = await callApp(app, 'GET', '/api/anime/seasons/2026/fall/sonarr')
+
+    expect(off).toEqual({ status: 503, body: JSON.stringify({ error: 'Sonarr não configurado (SONARR_URL ausente)' }) })
+    expect(invalid.status).toBe(400)
+    expect(failed).toEqual({ status: 502, body: JSON.stringify({ error: 'Sonarr falhou: HTTP 500' }) })
+    expect(app.logLines.join('\n')).toContain('Sonarr falhou: HTTP 500')
   })
 })

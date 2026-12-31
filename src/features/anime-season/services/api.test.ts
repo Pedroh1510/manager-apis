@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { serverHttp } from '../../../lib/http';
-import { fetchAnimeSeason, fetchUpcomingAnime } from './api';
+import { fetchAnimeSeason, fetchSeasonSituations, fetchUpcomingAnime, fetchUpcomingSituations } from './api';
 
 vi.mock('../../../lib/http', () => ({ serverHttp: { get: vi.fn() } }));
 
@@ -16,6 +16,17 @@ describe('anime season api', () => {
 		expect(vi.mocked(serverHttp.get).mock.calls).toEqual([
 			['/anime/seasons/2026/fall', { params: { type: 'tv' } }],
 			['/anime/seasons/2027/winter', { params: { type: 'special' } }]
+		]);
+	});
+
+	it('situations come unwrapped from the sonarr route of each list', async () => {
+		const situations = { 1: { kind: 'probable', seriesId: 8 } };
+		vi.mocked(serverHttp.get).mockResolvedValue({ data: { situations } });
+		expect(await fetchSeasonSituations(2026, 'fall', 'tv')).toEqual(situations);
+		expect(await fetchUpcomingSituations('ona')).toEqual(situations);
+		expect(vi.mocked(serverHttp.get).mock.calls).toEqual([
+			['/anime/seasons/2026/fall/sonarr', { params: { type: 'tv' } }],
+			['/anime/seasons/upcoming/sonarr', { params: { type: 'ona' } }]
 		]);
 	});
 

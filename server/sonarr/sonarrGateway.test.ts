@@ -54,6 +54,20 @@ describe('FetchSonarrGateway', () => {
     })
   })
 
+  it('library has every title and season with its tvdb id', async () => {
+    const gateway = await gatewayFor({
+      series: [
+        series({ id: 1, tvdbId: 79126, title: 'The Wire', alternateTitles: [{ title: 'A Escuta', seasonNumber: -1 }], seasons: [{ seasonNumber: 0 }, { seasonNumber: 1, monitored: true }] }),
+        series({ id: 2, tvdbId: 5, title: 'Outra' }),
+      ],
+    })
+
+    expect(await gateway.listLibrary()).toEqual([
+      { id: 1, tvdbId: 79126, titles: ['The Wire', 'A Escuta'], seasons: [{ seasonNumber: 0, monitored: false }, { seasonNumber: 1, monitored: true }] },
+      { id: 2, tvdbId: 5, titles: ['Outra'], seasons: [{ seasonNumber: 1, monitored: false }] },
+    ])
+  })
+
   it('lists series sorted by sortTitle with alternate titles', async () => {
     const gateway = await gatewayFor({
       series: [

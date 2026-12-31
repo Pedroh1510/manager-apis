@@ -7,11 +7,19 @@ const item = (id: number) => ({
 	broadcast: { day: 'saturday', time: '23:00' }, studios: ['MAPPA'], genres: ['Action', 'Fantasy'], isAdult: false
 });
 
+const SITUATIONS = {
+	1: { kind: 'inSonarr', seriesId: 7, seasonNumber: 1 },
+	2: { kind: 'probable', seriesId: 8 },
+	3: { kind: 'seasonUnmonitored', seriesId: 9, seasonNumber: 2 },
+	4: { kind: 'seasonUnlisted', seriesId: 9, seasonNumber: 3 }
+};
+
 /** Same-origin `/api` only; the season page needs nothing from the RSS or mangas APIs. */
 async function mockSeason(page: Page) {
 	await page.route('**/api/**', (route) => {
 		const { pathname } = new URL(route.request().url());
 		if (pathname === '/api/config') return route.fulfill({ json: { qbittorrent: false, sonarr: true, sonarrUpload: false, tdarr: false, anilist: true, lingarr: false } });
+		if (pathname.endsWith('/sonarr') && pathname.startsWith('/api/anime/')) return route.fulfill({ json: { situations: SITUATIONS } });
 		if (pathname.startsWith('/api/anime/seasons/')) return route.fulfill({ json: { items: Array.from({ length: 12 }, (_, index) => item(index + 1)), truncated: false } });
 		return route.fulfill({ json: {} });
 	});
@@ -41,7 +49,7 @@ const coverSvg = ({ width, height }: typeof WIDE) =>
 
 test('wide cover shows whole in the same 2:3 frame as a portrait one', async ({ page }) => {
 	await mockSeason(page);
-	await page.route('**/api/anime/seasons/**', (route) =>
+	await page.route(/\/api\/anime\/seasons\/\d+\/\w+\?/, (route) =>
 		route.fulfill({ json: { items: [{ ...item(1), imageUrl: `${COVER_HOST}/wide.svg` }, { ...item(2), imageUrl: `${COVER_HOST}/portrait.svg` }], truncated: false } })
 	);
 	await page.route(`${COVER_HOST}/**`, (route) =>
@@ -57,4 +65,19 @@ test('wide cover shows whole in the same 2:3 frame as a portrait one', async ({ 
 	expect(wideBox?.height).toBe(portraitBox?.height);
 	expect(wideBox!.height / wideBox!.width).toBeCloseTo(1.5, 1);
 	await page.screenshot({ path: 'test-results/visual/anime-season-covers.png' });
+});
+
+test('each sonarr situation fits its card', async ({ page }) => {
+	await mockSeason(page);
+	for (const [name, width] of [['desktop', 1440], ['tablet', 1024]] as const) {
+		await page.setViewportSize({ width, height: 1000 });
+		await page.goto('/anime/temporadas');
+		await expect(page.getByText('Série no Sonarr · T2 não monitorada')).toBeVisible();
+		const overflowing = await page.getByTestId('season-card').evaluateAll((cards) => cards.filter((card) => card.scrollWidth > card.clientWidth).length);
+		expect(overflowing).toBe(0);
+		await page.screenshot({ path: `test-results/visual/anime-season-sonarr-${name}.png` });
+	}
+	await page.getByRole('group', { name: 'Situação no Sonarr' }).getByRole('button', { name: 'No Sonarr', exact: true }).click();
+	await expect(page).toHaveURL(/\?sonarr=no$/);
+	await expect(page.getByTestId('season-card')).toHaveCount(1);
 });

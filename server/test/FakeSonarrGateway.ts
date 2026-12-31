@@ -1,5 +1,5 @@
 import { SonarrGatewayError, SonarrNotFoundError, type SonarrGateway, type SonarrPoster, type SonarrStatusInfo } from '../sonarr/sonarrGateway.js'
-import type { SeriesDetail, SeriesSummary } from '../sonarr/seriesDetail.js'
+import type { LibrarySeries, SeriesDetail, SeriesSummary } from '../sonarr/seriesDetail.js'
 import type { ReleaseQuery, ReleaseSummary } from '../sonarr/releases.js'
 import type { CommandStatus, ImportCandidate, ImportChoice, ImportSource, StuckDownload } from '../sonarr/manualImport.js'
 import type { MissingPage } from '../sonarr/missingEpisodes.js'
@@ -9,6 +9,7 @@ import type { AddOptions, AddSeriesInput, SeriesLookupResult } from '../sonarr/s
 export interface FakeSonarrData {
   status?: SonarrStatusInfo
   series?: SeriesSummary[]
+  library?: LibrarySeries[]
   details?: Record<number, SeriesDetail>
   posters?: Record<number, SonarrPoster>
   releases?: ReleaseSummary[]
@@ -48,6 +49,11 @@ export class FakeSonarrGateway implements SonarrGateway {
   async listSeries(): Promise<SeriesSummary[]> {
     this.enter('listSeries')
     return this.data.series ?? []
+  }
+
+  async listLibrary(): Promise<LibrarySeries[]> {
+    this.enter('listLibrary')
+    return this.data.library ?? []
   }
 
   async getSeriesDetail(seriesId: number): Promise<SeriesDetail> {

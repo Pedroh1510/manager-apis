@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { createApp } from './app.js'
 import { parseServerConfig, type ServerEnv } from './config.js'
+import { DailyAnimeIdList } from './anime/animeIdList.js'
 import { GraphqlAniListGateway } from './anime/anilistGateway.js'
 import { CachedSeasonGateway } from './anime/cachedSeasonGateway.js'
 import { FetchLingarrGateway } from './lingarr/lingarrGateway.js'
@@ -38,8 +39,9 @@ export async function startServer(env: ServerEnv, write?: LineWriter): Promise<R
   const tdarr = config.tdarr ? new FetchTdarrGateway(config.tdarr) : null
   // One gateway, so one rate limiter and one cache for the whole process (doors 2 and 3).
   const animeSeasons = new CachedSeasonGateway(new GraphqlAniListGateway(config.anilist))
+  const animeIds = new DailyAnimeIdList(config.animeList, logger)
   const lingarr = config.lingarr ? new FetchLingarrGateway(config.lingarr) : null
-  const app = createApp({ staticDir: STATIC_DIR, qbittorrent, sonarr, uploads, tdarr, animeSeasons, lingarr, logger })
+  const app = createApp({ staticDir: STATIC_DIR, qbittorrent, sonarr, uploads, tdarr, animeSeasons, animeIds, lingarr, logger })
   const server: Server = await new Promise((resolve) => {
     const listening = app.listen(config.port, () => resolve(listening))
   })

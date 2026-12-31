@@ -22,7 +22,9 @@ import { MISSING_PAGE_SIZE, toMissingPage, type MissingPage, type RawMissingPage
 import { orderReleases, toReleaseSummary, type RawRelease, type ReleaseQuery, type ReleaseSummary } from './releases.js'
 import {
   buildSeriesDetail,
+  toLibrarySeries,
   toSeriesSummary,
+  type LibrarySeries,
   type RawEpisode,
   type RawEpisodeFile,
   type RawSeries,
@@ -59,6 +61,8 @@ export interface SonarrPoster {
 export interface SonarrGateway {
   readStatus(): Promise<SonarrStatusInfo>
   listSeries(): Promise<SeriesSummary[]>
+  /** The whole library with titles and seasons, to match other catalogues against it. */
+  listLibrary(): Promise<LibrarySeries[]>
   getSeriesDetail(seriesId: number): Promise<SeriesDetail>
   getPoster(seriesId: number): Promise<SonarrPoster>
   setEpisodesMonitored(episodeIds: number[], monitored: boolean): Promise<void>
@@ -243,6 +247,10 @@ export class FetchSonarrGateway implements SonarrGateway {
   async listSeries(): Promise<SeriesSummary[]> {
     const series = await this.getJson<RawSeries[]>('/series')
     return [...series].sort((a, b) => a.sortTitle.localeCompare(b.sortTitle)).map(toSeriesSummary)
+  }
+
+  async listLibrary(): Promise<LibrarySeries[]> {
+    return (await this.getJson<RawSeries[]>('/series')).map(toLibrarySeries)
   }
 
   async getSeriesDetail(seriesId: number): Promise<SeriesDetail> {

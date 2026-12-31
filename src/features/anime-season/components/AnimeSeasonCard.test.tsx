@@ -2,12 +2,18 @@ import { fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { loadImage } from '../../../test/loadImage';
 import { renderWithProviders } from '../../../test/renderWithProviders';
-import type { Weekday } from '../services/types';
+import type { SonarrSituation, Weekday } from '../services/types';
 import { seasonItem } from '../test/fixtures';
 import { AnimeSeasonCard } from './AnimeSeasonCard';
 
-const renderCard = (item = seasonItem(), { isUpcoming = false, isSonarrOn = true } = {}) =>
-	renderWithProviders(<AnimeSeasonCard item={item} isUpcoming={isUpcoming} isSonarrOn={isSonarrOn} />);
+interface CardOptions {
+	isUpcoming?: boolean;
+	isSonarrOn?: boolean;
+	situation?: SonarrSituation;
+}
+
+const renderCard = (item = seasonItem(), { isUpcoming = false, isSonarrOn = true, situation }: CardOptions = {}) =>
+	renderWithProviders(<AnimeSeasonCard item={item} isUpcoming={isUpcoming} isSonarrOn={isSonarrOn} situation={situation} />);
 
 describe('AnimeSeasonCard', () => {
 	it('card shows the season fields', () => {
@@ -122,5 +128,24 @@ describe('AnimeSeasonCard', () => {
 
 		renderCard(seasonItem(), { isSonarrOn: false });
 		expect(screen.queryByRole('link', { name: 'Adicionar no Sonarr' })).not.toBeInTheDocument();
+	});
+
+	it.each<{ situation: SonarrSituation; badge: string; hasAdd: boolean; monitor: string | null }>([
+		{ situation: { kind: 'inSonarr', seriesId: 7, seasonNumber: 2 }, badge: 'No Sonarr', hasAdd: false, monitor: null },
+		{ situation: { kind: 'probable', seriesId: 7 }, badge: 'No Sonarr?', hasAdd: true, monitor: null },
+		{ situation: { kind: 'seasonUnmonitored', seriesId: 7, seasonNumber: 2 }, badge: 'Série no Sonarr · T2 não monitorada', hasAdd: false, monitor: 'Monitorar T2' },
+		{ situation: { kind: 'seasonUnlisted', seriesId: 7, seasonNumber: 3 }, badge: 'Série no Sonarr · T3 ainda não listada', hasAdd: false, monitor: null }
+	])('$situation.kind shows "$badge" and its actions', ({ situation, badge, hasAdd, monitor }) => {
+		renderCard(seasonItem(), { situation });
+		expect(screen.getByText(badge)).toBeInTheDocument();
+		expect(screen.getByRole('link', { name: 'Abrir série' })).toHaveAttribute('href', '/sonarr/7');
+		expect(screen.queryAllByRole('link', { name: 'Adicionar no Sonarr' })).toHaveLength(hasAdd ? 1 : 0);
+		expect(screen.queryAllByRole('button', { name: /^Monitorar/ }).map((button) => button.textContent)).toEqual(monitor ? [monitor] : []);
+	});
+
+	it('outside Sonarr has no badge nor series link', () => {
+		renderCard();
+		expect(screen.queryByText(/No Sonarr|Série no Sonarr/)).not.toBeInTheDocument();
+		expect(screen.queryByRole('link', { name: 'Abrir série' })).not.toBeInTheDocument();
 	});
 });

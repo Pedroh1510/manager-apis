@@ -2,12 +2,15 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as configApi from '../../server-config/services/api';
 import { renderWithProviders } from '../../../test/renderWithProviders';
+import * as sonarrApi from '../../sonarr/services/api';
 import * as api from '../services/api';
+import type { SituationsById } from '../services/types';
 import { seasonItem, seasonList } from '../test/fixtures';
 import { AnimeSeasonPage } from './AnimeSeasonPage';
 
 vi.mock('../services/api');
 vi.mock('../../server-config/services/api');
+vi.mock('../../sonarr/services/api');
 
 const httpError = (status: number, error: string) => ({ isAxiosError: true, response: { status, data: { error } }, message: 'x' });
 const renderPage = (route = '/anime/temporadas') => renderWithProviders(<AnimeSeasonPage />, { route });
@@ -36,6 +39,8 @@ beforeEach(() => {
 	vi.mocked(configApi.fetchServerConfig).mockResolvedValue({ qbittorrent: false, sonarr: true, sonarrUpload: false, tdarr: false, anilist: true, lingarr: false });
 	vi.mocked(api.fetchAnimeSeason).mockResolvedValue(seasonList(ITEMS));
 	vi.mocked(api.fetchUpcomingAnime).mockResolvedValue(seasonList(ITEMS));
+	vi.mocked(api.fetchSeasonSituations).mockResolvedValue({});
+	vi.mocked(api.fetchUpcomingSituations).mockResolvedValue({});
 });
 
 afterEach(() => vi.useRealTimers());
@@ -244,5 +249,88 @@ describe('AnimeSeasonPage', () => {
 		renderPage('/anime/temporadas?aba=anunciados');
 		await screen.findAllByTestId('season-card');
 		expect(screen.queryByText(/Lista limitada/)).not.toBeInTheDocument();
+	});
+});
+
+describe('AnimeSeasonPage with the Sonarr situation', () => {
+	const SITUATIONS: SituationsById = {
+		1: { kind: 'inSonarr', seriesId: 7, seasonNumber: 1 },
+		2: { kind: 'seasonUnmonitored', seriesId: 8, seasonNumber: 2 }
+	};
+	const filterGroup = () => screen.findByRole('group', { name: 'Situação no Sonarr' });
+	const sonarrOff = { qbittorrent: false, sonarr: false, sonarrUpload: false, tdarr: false, anilist: true, lingarr: false };
+
+	beforeEach(() => {
+		vi.mocked(api.fetchSeasonSituations).mockResolvedValue(SITUATIONS);
+		vi.mocked(api.fetchUpcomingSituations).mockResolvedValue(SITUATIONS);
+	});
+
+	it('filter writes the url and narrows the cards', async () => {
+		renderPage();
+		expect(await screen.findByText('No Sonarr', { selector: 'article *' })).toBeInTheDocument();
+		const group = within(await filterGroup());
+		expect(group.getAllByRole('button').map((chip) => chip.textContent)).toEqual(['Todos', 'Fora do Sonarr', 'No Sonarr']);
+
+		fireEvent.click(group.getByRole('button', { name: 'Fora do Sonarr' }));
+		expect(location()).toBe('/anime/temporadas?sonarr=fora');
+		expect(cardTitles()).toEqual(['Kusuriya no Hitorigoto', 'Dandadan']);
+
+		fireEvent.click(group.getByRole('button', { name: 'No Sonarr' }));
+		expect(location()).toBe('/anime/temporadas?sonarr=no');
+		expect(cardTitles()).toEqual(['Sousou no Frieren']);
+
+		fireEvent.click(group.getByRole('button', { name: 'Todos' }));
+		expect(location()).toBe('/anime/temporadas');
+		expect(cardTitles()).toHaveLength(3);
+	});
+
+	it.each(['anunciados', 'sem-data'])('filter from the url works on the %s tab', async (tab) => {
+		const startDate = tab === 'sem-data' ? null : { year: 2027, month: 1, day: null };
+		vi.mocked(api.fetchUpcomingAnime).mockResolvedValue(seasonList(ITEMS.map((item) => ({ ...item, startDate }))));
+		renderPage(`/anime/temporadas?aba=${tab}&sonarr=no`);
+		await screen.findAllByTestId('season-card');
+		expect(cardTitles()).toEqual(['Sousou no Frieren']);
+		expect(api.fetchUpcomingSituations).toHaveBeenCalledWith('tv');
+		expect(within(await filterGroup()).getByRole('button', { name: 'No Sonarr' })).toHaveAttribute('aria-pressed', 'true');
+	});
+
+	it('monitoring a season updates its card', async () => {
+		vi.mocked(sonarrApi.setSeasonMonitored).mockResolvedValue(undefined);
+		renderPage();
+		const button = await screen.findByRole('button', { name: 'Monitorar T2' });
+		vi.mocked(api.fetchSeasonSituations).mockResolvedValue({ ...SITUATIONS, 2: { kind: 'inSonarr', seriesId: 8, seasonNumber: 2 } });
+		fireEvent.click(button);
+
+		await waitFor(() => expect(screen.queryByRole('button', { name: 'Monitorar T2' })).not.toBeInTheDocument());
+		expect(sonarrApi.setSeasonMonitored).toHaveBeenCalledWith(8, 2, true);
+		expect(screen.getAllByText('No Sonarr', { selector: 'article *' })).toHaveLength(2);
+	});
+
+	it('sonarr off hides badges and filter, and ignores the url filter', async () => {
+		vi.mocked(configApi.fetchServerConfig).mockResolvedValue(sonarrOff);
+		renderPage('/anime/temporadas?sonarr=no');
+		await screen.findAllByTestId('season-card');
+		expect(cardTitles()).toHaveLength(3);
+		expect(screen.queryByRole('group', { name: 'Situação no Sonarr' })).not.toBeInTheDocument();
+		expect(screen.queryByRole('link', { name: 'Abrir série' })).not.toBeInTheDocument();
+		expect(api.fetchSeasonSituations).not.toHaveBeenCalled();
+	});
+
+	it('a filtered page waits for the situations instead of flashing every card', async () => {
+		vi.mocked(api.fetchSeasonSituations).mockReturnValue(new Promise(() => undefined));
+		renderPage('/anime/temporadas?sonarr=no');
+		await waitFor(() => expect(api.fetchSeasonSituations).toHaveBeenCalled());
+		await waitFor(() => expect(api.fetchAnimeSeason).toHaveBeenCalled());
+		expect(screen.getAllByTestId('season-card-skeleton')).toHaveLength(12);
+		expect(screen.queryByTestId('season-card')).not.toBeInTheDocument();
+	});
+
+	it('sonarr failure says so and keeps every card with the add link', async () => {
+		vi.mocked(api.fetchSeasonSituations).mockRejectedValue(httpError(502, 'Sonarr falhou: HTTP 500'));
+		renderPage('/anime/temporadas?sonarr=no');
+		expect(await screen.findByText('Situação no Sonarr indisponível: Sonarr falhou: HTTP 500')).toBeInTheDocument();
+		await screen.findAllByTestId('season-card');
+		expect(screen.getAllByRole('link', { name: 'Adicionar no Sonarr' })).toHaveLength(3);
+		expect(screen.queryByRole('group', { name: 'Situação no Sonarr' })).not.toBeInTheDocument();
 	});
 });
