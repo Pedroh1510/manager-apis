@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { isAbsolute, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { parseServerConfig } from './config.js'
 
@@ -97,6 +97,15 @@ describe('parseServerConfig', () => {
     expect(parseServerConfig({ ANILIST_URL: 'http://localhost:9999/graphql' }).anilist).toEqual({ url: 'http://localhost:9999/graphql' })
     expect(() => parseServerConfig({ ANILIST_URL: 'ftp://x' })).toThrow('ANILIST_URL inválida: "ftp://x", esperado http(s)://host:porta')
     expect(parseServerConfig({})).not.toHaveProperty(REMOVED_FLAG)
+  })
+
+  it('anime list url defaults and is validated at boot', () => {
+    const { animeList } = parseServerConfig({})
+    expect(animeList.url).toBe('https://raw.githubusercontent.com/Fribb/anime-lists/master/anime-list-mini.json')
+    expect(isAbsolute(animeList.dataDir)).toBe(true)
+    expect(parseServerConfig({ ANIME_LIST_URL: 'http://localhost:1/l.json', DATA_DIR: '/app/data' }).animeList).toEqual({ url: 'http://localhost:1/l.json', dataDir: '/app/data' })
+    expect(() => parseServerConfig({ ANIME_LIST_URL: 'x' })).toThrow('ANIME_LIST_URL inválida: "x", esperado http(s)://host:porta')
+    expect(() => parseServerConfig({ DATA_DIR: 'data' })).toThrow('DATA_DIR inválida: "data", esperado caminho absoluto')
   })
 
   it('lingarr is off without LINGARR_URL and needs no key', () => {

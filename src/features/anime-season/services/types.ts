@@ -40,3 +40,12 @@ export interface AnimeSeasonList {
 	/** The upcoming list hit the server's page cap. */
 	truncated: boolean;
 }
+
+/** Mirrors server/anime/sonarrSituation.ts; "Situação no Sonarr" in GLOSSARY.md. */
+export type SonarrSituation =
+	| { kind: 'inSonarr' | 'seasonUnmonitored' | 'seasonUnlisted'; seriesId: number; seasonNumber: number }
+	/** Matched by title only, so the season is unknown. */
+	| { kind: 'probable'; seriesId: number };
+
+/** By AniList id; a missing id is outside Sonarr. */
+export type SituationsById = Partial<Record<number, SonarrSituation>>;

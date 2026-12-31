@@ -5,7 +5,8 @@ export interface QbittorrentConfig {
 }
 
 import { accessSync, constants, statSync } from 'node:fs'
-import { isAbsolute } from 'node:path'
+import { tmpdir } from 'node:os'
+import { isAbsolute, join } from 'node:path'
 
 export interface SonarrConfig {
   url: string
@@ -35,6 +36,8 @@ export interface ServerConfig {
   tdarr: TdarrConfig | null
   /** Never null: AniList is public, so ANILIST_URL only overrides the default (door 1). */
   anilist: AniListConfig
+  /** Never null: the AniList → TheTVDB id list is public too. */
+  animeList: AnimeListConfig
   /** null when LINGARR_URL is absent. */
   lingarr: LingarrConfig | null
 }
@@ -42,6 +45,16 @@ export interface ServerConfig {
 export interface AniListConfig {
   url: string
 }
+
+export interface AnimeListConfig {
+  url: string
+  /** Where the last good copy of the list stays between restarts. */
+  dataDir: string
+}
+
+/** Fribb/anime-lists (ODbL). */
+export const DEFAULT_ANIME_LIST_URL = 'https://raw.githubusercontent.com/Fribb/anime-lists/master/anime-list-mini.json'
+const DEFAULT_DATA_DIR = join(tmpdir(), 'manager-apis')
 
 export const DEFAULT_ANILIST_URL = 'https://graphql.anilist.co'
 
@@ -62,7 +75,7 @@ const MAX_PORT = 65535
  */
 export function parseServerConfig(env: ServerEnv): ServerConfig {
   const sonarr = parseSonarr(env)
-  return { port: parsePort(env.PORT), qbittorrent: parseQbittorrent(env), sonarr, sonarrUpload: parseSonarrUpload(env, sonarr), tdarr: parseTdarr(env), anilist: parseAniList(env), lingarr: parseLingarr(env) }
+  return { port: parsePort(env.PORT), qbittorrent: parseQbittorrent(env), sonarr, sonarrUpload: parseSonarrUpload(env, sonarr), tdarr: parseTdarr(env), anilist: parseAniList(env), animeList: parseAnimeList(env), lingarr: parseLingarr(env) }
 }
 
 function parsePort(raw: string | undefined): number {
@@ -102,6 +115,14 @@ function parseAniList(env: ServerEnv): AniListConfig {
   const url = env.ANILIST_URL || DEFAULT_ANILIST_URL
   assertHttpUrl('ANILIST_URL', url)
   return { url }
+}
+
+function parseAnimeList(env: ServerEnv): AnimeListConfig {
+  const url = env.ANIME_LIST_URL || DEFAULT_ANIME_LIST_URL
+  assertHttpUrl('ANIME_LIST_URL', url)
+  const dataDir = env.DATA_DIR || DEFAULT_DATA_DIR
+  if (!isAbsolute(dataDir)) throw new Error(`DATA_DIR inválida: "${dataDir}", esperado caminho absoluto`)
+  return { url, dataDir }
 }
 
 function parseLingarr(env: ServerEnv): LingarrConfig | null {

@@ -7,6 +7,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { loadEnvFileIfPresent, startServer } from './index.js'
 import { FakeAniListApi } from './test/FakeAniListApi.js'
+import { FakeAnimeListApi } from './test/FakeAnimeListApi.js'
+import { FakeSonarrApi } from './test/FakeSonarrApi.js'
 import { anilistMediaRange } from './test/anilistFixtures.js'
 
 async function freePort(): Promise<number> {
@@ -102,6 +104,24 @@ describe('startServer', () => {
     expect(body.items).toHaveLength(2)
     expect(anilist.requests.map(({ variables }) => variables)).toEqual([{ season: 'FALL', seasonYear: 2026, formats: ['TV', 'TV_SHORT'], page: 1 }])
     expect(JSON.parse(lines[0]).integrations.anilist).toBe(true)
+  })
+
+  it('server wires the anime id list and Sonarr into the situation route', async () => {
+    const [anilist, animeList, sonarr] = await Promise.all([
+      FakeAniListApi.start({ pages: [[{ ...anilistMediaRange(1, 1)[0], id: 182255 }]] }),
+      FakeAnimeListApi.start(),
+      FakeSonarrApi.start({ series: [{ id: 7, tvdbId: 424536, title: 'Frieren', sortTitle: 'frieren', year: 2023, status: 'continuing', seasons: [{ seasonNumber: 2, monitored: false }] }] }),
+    ])
+    const env = {
+      PORT: String(await freePort()), ANILIST_URL: anilist.url, ANIME_LIST_URL: animeList.url, SONARR_URL: sonarr.url, SONARR_API_KEY: 'k',
+      DATA_DIR: mkdtempSync(join(tmpdir(), 'manager-apis-data-')),
+    }
+    const running = await startServer(env, () => {})
+    const answer = await fetch(`http://127.0.0.1:${env.PORT}/api/anime/seasons/2026/fall/sonarr`)
+    const body = await answer.json()
+    await Promise.all([running.close(), anilist.close(), animeList.close(), sonarr.close()])
+
+    expect(body).toEqual({ situations: { 182255: { kind: 'seasonUnmonitored', seriesId: 7, seasonNumber: 2 } } })
   })
 
   it('loads a local .env only when the file exists, without overriding the environment', () => {

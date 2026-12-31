@@ -8,3 +8,7 @@
 - **Apagar do disco**: tirar o arquivo de um episódio, de uma temporada ou de uma série inteira, mandando para a Lixeira.
 - **Tamanho da série**: espaço que os arquivos da série ocupam no disco.
   _Avoid_: tamanho para quantidade de episódios
+- **Temporada de anime**: período de estreias do AniList: inverno, primavera, verão ou outono de um ano.
+  _Avoid_: season
+- **Temporada da série**: uma temporada numerada (T1, T2…) de uma série no Sonarr.
+- **Situação no Sonarr**: o que a biblioteca já tem de um anime da Temporada de anime: No Sonarr, Provável, Temporada não monitorada, Temporada não listada ou Fora do Sonarr.

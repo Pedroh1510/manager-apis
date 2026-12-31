@@ -15,6 +15,9 @@ COPY package*.json .npmrc ./
 RUN npm ci --omit=dev
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/dist-server ./dist-server
+# Copy of the anime id list; mount a volume here to keep it across deploys.
+ENV DATA_DIR=/app/data
+RUN mkdir -p /app/data && chown node:node /app/data
 EXPOSE 3002
 USER node
 # node fetch instead of curl/wget: no extra binary in the image. Coolify gates deploys on this.

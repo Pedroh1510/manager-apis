@@ -1,6 +1,7 @@
 /** The fields of a Sonarr API v3 `/series` item this server reads. */
 export interface RawSeries {
   id: number
+  tvdbId?: number
   title: string
   sortTitle: string
   /** Scene mappings; `seasonNumber` -1 or absent means the whole series. */
@@ -50,6 +51,16 @@ export interface SeriesSummary {
   sizeOnDisk: number
   /** ISO date; empty when Sonarr omits it */
   added: string
+}
+
+/** What it takes to find an anime in the library. */
+export interface LibrarySeries {
+  id: number
+  /** null when Sonarr omits it */
+  tvdbId: number | null
+  /** The main title first, then every alternate one. */
+  titles: string[]
+  seasons: { seasonNumber: number; monitored: boolean }[]
 }
 
 export interface EpisodeDetail {
@@ -109,6 +120,18 @@ export function toSeriesSummary(series: RawSeries): SeriesSummary {
     episodeCount: series.statistics?.episodeCount ?? 0,
     sizeOnDisk: series.statistics?.sizeOnDisk ?? 0,
     added: series.added ?? '',
+  }
+}
+
+/**
+ * @example toLibrarySeries(await sonarr.get('/series/1')).titles[0] // 'The Wire'
+ */
+export function toLibrarySeries({ id, tvdbId, title, alternateTitles = [], seasons }: RawSeries): LibrarySeries {
+  return {
+    id,
+    tvdbId: tvdbId ?? null,
+    titles: [title, ...alternateTitles.map((alternate) => alternate.title)],
+    seasons: seasons.map(({ seasonNumber, monitored }) => ({ seasonNumber, monitored: monitored ?? false })),
   }
 }
 

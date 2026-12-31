@@ -3,13 +3,16 @@ import { Link } from 'react-router-dom';
 import { CoverImage } from '../../../components/ui/CoverImage';
 import { FOCUS_RING } from '../../../components/ui/focusRing';
 import { STATUS_LABELS, formatBroadcast, formatCount, formatEpisodes, formatPremiere, formatScore } from '../lib/formatSeasonCard';
-import type { AnimeSeasonItem } from '../services/types';
+import type { AnimeSeasonItem, SonarrSituation as Situation } from '../services/types';
+import { SonarrSituation } from './SonarrSituation';
 
 interface AnimeSeasonCardProps {
 	item: AnimeSeasonItem;
 	/** Upcoming cards show the premiere date instead of the weekly slot. */
 	isUpcoming: boolean;
 	isSonarrOn: boolean;
+	/** Absent when the anime is outside Sonarr. */
+	situation?: Situation;
 }
 
 const linkCls = `rounded text-xs font-medium text-accent hover:underline ${FOCUS_RING}`;
@@ -53,11 +56,21 @@ function sonarrSearchPath(item: AnimeSeasonItem): string {
 	return `/sonarr/adicionar?q=${encodeURIComponent(item.titleEnglish ?? item.title)}`;
 }
 
+function SonarrLinks({ item, situation }: { item: AnimeSeasonItem; situation?: Situation }) {
+	const canAdd = !situation || situation.kind === 'probable';
+	return (
+		<>
+			{situation && <Link to={`/sonarr/${situation.seriesId}`} className={linkCls}>Abrir série</Link>}
+			{canAdd && <Link to={sonarrSearchPath(item)} className={linkCls}>Adicionar no Sonarr</Link>}
+		</>
+	);
+}
+
 /**
- * One anime of the season grid: cover, titles, score, slot, studios, genres, synopsis and links (decision Q8).
+ * One anime of the season grid: cover, titles, score, slot, studios, genres, synopsis, Sonarr situation and links (decision Q8).
  * @example <AnimeSeasonCard item={item} isUpcoming={false} isSonarrOn />
  */
-export function AnimeSeasonCard({ item, isUpcoming, isSonarrOn }: AnimeSeasonCardProps) {
+export function AnimeSeasonCard({ item, isUpcoming, isSonarrOn, situation }: AnimeSeasonCardProps) {
 	const hasEnglishTitle = item.titleEnglish !== null && item.titleEnglish !== item.title;
 	const slot = isUpcoming ? formatPremiere(item.startDate) : item.broadcast && formatBroadcast(item.broadcast);
 	return (
@@ -79,9 +92,10 @@ export function AnimeSeasonCard({ item, isUpcoming, isSonarrOn }: AnimeSeasonCar
 					{item.genres.map((genre) => <li key={genre} className='rounded-sm bg-surface-raised px-1.5 py-0.5 text-[11px] text-text-muted'>{genre}</li>)}
 				</ul>
 				<Synopsis synopsis={item.synopsis} />
-				<div className='mt-auto flex items-center justify-between gap-2 border-t border-border pt-2'>
+				{situation && <SonarrSituation situation={situation} />}
+				<div className='mt-auto flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-border pt-2'>
 					<a href={item.url} target='_blank' rel='noopener noreferrer' className={linkCls}>{externalLinkLabel(item.url)}</a>
-					{isSonarrOn && <Link to={sonarrSearchPath(item)} className={linkCls}>Adicionar no Sonarr</Link>}
+					{isSonarrOn && <SonarrLinks item={item} situation={situation} />}
 				</div>
 			</div>
 		</article>

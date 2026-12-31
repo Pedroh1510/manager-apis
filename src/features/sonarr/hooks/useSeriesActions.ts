@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useToast } from '../../../components/ui/useToast';
 import { getApiErrorMessage } from '../../../lib/apiError';
+import { SEASON_SITUATIONS_QUERY_KEY } from '../lib/queryKeys';
 import { searchEpisode, searchSeason, setEpisodesMonitored, setSeasonMonitored } from '../services/api';
 
 /** What the screen is acting on, so only that control shows as busy. */
@@ -10,7 +11,7 @@ export const targetKey = (target: ActionTarget) =>
 	target.kind === 'episode' ? `episode:${target.episodeId}` : `season:${target.seasonNumber}`;
 
 /**
- * Monitor toggles refresh the detail (Sonarr's saved state); searches only confirm the send,
+ * Monitor toggles refresh the detail and the anime season cards (Sonarr's saved state); searches only confirm the send,
  * because their result arrives minutes later.
  * @example const { toggleMonitored, search, busyMonitorKey } = useSeriesActions(seriesId)
  */
@@ -26,7 +27,10 @@ export function useSeriesActions(seriesId: number) {
 				: setSeasonMonitored(seriesId, target.seasonNumber, monitored),
 		onSuccess: (_data, { monitored }) => {
 			toast.success(monitored ? 'Monitoramento ativado' : 'Monitoramento desativado');
-			return queryClient.invalidateQueries({ queryKey: ['sonarr', 'series', seriesId] });
+			return Promise.all([
+				queryClient.invalidateQueries({ queryKey: ['sonarr', 'series', seriesId] }),
+				queryClient.invalidateQueries({ queryKey: SEASON_SITUATIONS_QUERY_KEY })
+			]);
 		},
 		onError
 	});
