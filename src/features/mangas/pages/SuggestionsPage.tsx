@@ -53,7 +53,7 @@ function SuggestionsBody({ actions, pluginName }: { actions: Actions; pluginName
 						<SuggestionCard
 							key={suggestion.idSuggestion}
 							suggestion={suggestion}
-							pluginName={pluginName(suggestion.idPlugin)}
+							pluginName={pluginName}
 							isBusy={isBusy}
 							onAccept={() => accept.mutate(suggestion)}
 							onDismiss={() => dismiss.mutate(suggestion)}
@@ -71,7 +71,7 @@ function SuggestionsBody({ actions, pluginName }: { actions: Actions; pluginName
 							<SuggestionCard
 								key={conflict.idSuggestion}
 								suggestion={conflict}
-								pluginName={pluginName(conflict.idPlugin)}
+								pluginName={pluginName}
 								isBusy={isBusy}
 								onDismiss={() => dismiss.mutate(conflict)}
 							/>

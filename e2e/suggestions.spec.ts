@@ -12,7 +12,44 @@ const suggestion = {
 	titlePlugin: 'Na Honjaman Level Up: O Caçador Mais Fraco de Todos',
 	score: 0.913,
 	band: 'strong',
+	origin: 'both',
+	titleSimilarity: 0.87,
+	coverReferenceType: 'link',
+	coverReferenceIdPlugin: 'nexustoons',
+	coverReferenceIdMangaPlugin: 'solo-leveling-ref',
+	referenceTitle: 'Na Honjaman Level Up',
+	matchedTitle: 'Na Honjaman Level Up: O Caçador Mais Fraco de Todos'
+};
+
+/** As stored before the references were recorded: none of the new fields. */
+const olderSuggestion = {
+	idSuggestion: 3,
+	idManga: 3,
+	title: 'Black Clover',
+	idPlugin: 'mangeek',
+	idMangaPlugin: 'black-clover',
+	titlePlugin: 'Trevo Negro',
+	score: 0.82,
+	band: 'possible',
+	origin: 'cover',
 	titleSimilarity: 0
+};
+
+const titleOnlySuggestion = {
+	...suggestion,
+	idSuggestion: 4,
+	idManga: 4,
+	title: 'Bleach',
+	idMangaPlugin: 'bleach',
+	titlePlugin: 'Bleach (Colorido)',
+	score: null,
+	origin: 'title',
+	titleSimilarity: 0.94,
+	coverReferenceType: null,
+	coverReferenceIdPlugin: null,
+	coverReferenceIdMangaPlugin: null,
+	referenceTitle: 'Bleach',
+	matchedTitle: 'Bleach (Colorido)'
 };
 
 const conflict = {
@@ -22,6 +59,7 @@ const conflict = {
 	titlePlugin: 'Item duplicado',
 	score: 0.85,
 	band: 'possible',
+	origin: 'cover',
 	conflictIdManga: 2,
 	conflictTitle: 'Nivelamento Solo'
 };
@@ -39,7 +77,7 @@ async function openPage(page: Page, width: number) {
 		if (pathname.includes('/cover/') || pathname.endsWith('/cover')) {
 			return route.fulfill({ contentType: 'image/svg+xml', body: coverSvg(pathname) });
 		}
-		if (pathname === '/mangas/adm/suggestions') return route.fulfill({ json: { suggestions: [suggestion], conflicts: [conflict] } });
+		if (pathname === '/mangas/adm/suggestions') return route.fulfill({ json: { suggestions: [suggestion, olderSuggestion, titleOnlySuggestion], conflicts: [conflict] } });
 		return route.fallback();
 	});
 	await page.goto('/mangas/sugestoes');
@@ -102,3 +140,42 @@ test('closes on a click outside', async ({ page }) => {
 	await page.mouse.click(5, 450);
 	await expect(dialog).toBeHidden();
 });
+
+for (const width of [1440, 375]) {
+	test(`shows the origin of each suggestion at ${width}px`, async ({ page }) => {
+		await openPage(page, width);
+		const cards = page.getByTestId('suggestion');
+		for (const [index, origin] of ['Capa + título', 'Capa', 'Título', 'Capa'].entries()) {
+			await expect(cards.nth(index).getByText(origin, { exact: true })).toBeVisible();
+		}
+		await expect(cards.nth(2).getByText('94%')).toBeVisible();
+		await page.screenshot({ animations: 'disabled', fullPage: true, path: `${SHOTS_DIR}/suggestions-${width}.png` });
+	});
+
+	test(`shows the matched reference and the titles at ${width}px`, async ({ page }) => {
+		await openPage(page, width);
+		const dialog = await compare(page, suggestion.titlePlugin);
+		await expect(dialog.getByRole('img').first()).toHaveAttribute('src', /\/mangas\/nexustoons\/cover\/solo-leveling-ref$/);
+		await expect(dialog.getByText(/^Capa do nexus ?toons$/i)).toBeVisible();
+		const titles = dialog.getByRole('region', { name: 'Títulos comparados' });
+		await titles.scrollIntoViewIfNeeded();
+		await expect(titles).toContainText(suggestion.referenceTitle);
+		await expect(titles).toContainText(suggestion.matchedTitle);
+		await expect(titles).toContainText('87%');
+		expect(await hasHorizontalScroll(page)).toBe(false);
+		await page.screenshot({ animations: 'disabled', path: `${SHOTS_DIR}/suggestions-titles-${width}.png` });
+	});
+
+	test(`falls back to the fixed cover at ${width}px`, async ({ page }) => {
+		await openPage(page, width);
+		const older = await compare(page, olderSuggestion.titlePlugin);
+		await expect(older.getByRole('img').first()).toHaveAttribute('src', /\/mangas\/adm\/3\/cover$/);
+		await expect(older.getByText('Referência não registrada')).toBeVisible();
+		await page.screenshot({ animations: 'disabled', path: `${SHOTS_DIR}/suggestions-unregistered-${width}.png` });
+		await page.keyboard.press('Escape');
+
+		const titleOnly = await compare(page, titleOnlySuggestion.titlePlugin);
+		await expect(titleOnly.getByText('Capa do mangá')).toBeVisible();
+		await expect(titleOnly.getByText('Referência não registrada')).toHaveCount(0);
+	});
+}

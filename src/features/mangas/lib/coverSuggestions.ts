@@ -2,6 +2,48 @@ import type { CoverSuggestion, CoverSuggestionConflict } from '../services/types
 
 export const BAND_LABEL = { strong: 'Forte', possible: 'Possível' } as const;
 export const BAND_VARIANT = { strong: 'success', possible: 'warning' } as const;
+const ORIGIN_LABEL = { cover: 'Capa', title: 'Título', both: 'Capa + título' } as const;
+
+export type CoverReference = { kind: 'link'; idPlugin: string; idMangaPlugin: string } | { kind: 'manga' } | { kind: 'unregistered' };
+
+/**
+ * What made the suggestion appear, or null when the API does not say.
+ * @example originLabel({ ...suggestion, origin: 'both' }) // 'Capa + título'
+ */
+export function originLabel({ origin }: CoverSuggestion): string | null {
+	return origin ? ORIGIN_LABEL[origin] : null;
+}
+
+/**
+ * Similarity that sustains the suggestion: the cover's, or the title's when
+ * only the title matched.
+ * @example matchScore({ ...suggestion, score: null, titleSimilarity: 0.95 }) // 0.95
+ */
+export function matchScore({ score, titleSimilarity }: CoverSuggestion): number {
+	return score ?? titleSimilarity ?? 0;
+}
+
+/**
+ * Registered cover to compare with the catalog item. Title-only suggestions
+ * have no matched cover and use the manga's; `unregistered` means the
+ * suggestion is older than the recording of references.
+ * @example coverReferenceOf({ ...suggestion, origin: 'title' }) // { kind: 'manga' }
+ */
+export function coverReferenceOf(suggestion: CoverSuggestion): CoverReference {
+	const { origin, coverReferenceType, coverReferenceIdPlugin, coverReferenceIdMangaPlugin } = suggestion;
+	if (coverReferenceType === 'link' && coverReferenceIdPlugin && coverReferenceIdMangaPlugin) {
+		return { kind: 'link', idPlugin: coverReferenceIdPlugin, idMangaPlugin: coverReferenceIdMangaPlugin };
+	}
+	return { kind: coverReferenceType === 'manga' || origin === 'title' ? 'manga' : 'unregistered' };
+}
+
+/**
+ * Pair of titles compared, or null when it was not recorded.
+ * @example titlePairOf({ ...suggestion, referenceTitle: 'Solo Leveling', matchedTitle: 'Level Up' }) // { reference: 'Solo Leveling', matched: 'Level Up' }
+ */
+export function titlePairOf({ referenceTitle, matchedTitle }: CoverSuggestion): { reference: string; matched: string } | null {
+	return referenceTitle && matchedTitle ? { reference: referenceTitle, matched: matchedTitle } : null;
+}
 
 /**
  * Whether the catalog item is already linked to another registered manga.

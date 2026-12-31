@@ -13,4 +13,5 @@
 - **Temporada da série**: uma temporada numerada (T1, T2…) de uma série no Sonarr.
 - **Situação no Sonarr**: o que a biblioteca já tem de um anime da Temporada de anime: No Sonarr, Provável, Temporada não monitorada, Temporada não listada ou Fora do Sonarr.
 - **Sugestão de link**: item de um Catálogo proposto como Link de conector de um mangá cadastrado, porque as capas se parecem; o usuário aceita ou recusa.
+- **Origem da sugestão**: o que fez a Sugestão de link aparecer: Capa, Título ou Capa + título.
 - **Possível duplicata**: Sugestão de link cujo item do Catálogo já está ligado a outro mangá cadastrado; indica que os dois mangás podem ser a mesma obra.
