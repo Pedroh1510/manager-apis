@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it } from 'vitest'
 import { callApp } from '../test/callApp.js'
+import { FakeAnimeIdSource } from '../test/FakeAnimeIdSource.js'
 import { FakeSonarrGateway, type FakeSonarrData } from '../test/FakeSonarrGateway.js'
 import { startTestApp, type TestApp } from '../test/startTestApp.js'
 import { SonarrLookupNotFoundError, SonarrRejectedError, SonarrSeriesExistsError } from './sonarrGateway.js'
@@ -17,9 +18,9 @@ function call(method: string, path: string, body?: unknown) {
   return callApp(app!, method, path, body)
 }
 
-async function withSonarr(data: FakeSonarrData = {}): Promise<FakeSonarrGateway> {
+async function withSonarr(data: FakeSonarrData = {}, animeIds = new FakeAnimeIdSource()): Promise<FakeSonarrGateway> {
   const gateway = new FakeSonarrGateway(data)
-  app = await startTestApp({ sonarr: gateway })
+  app = await startTestApp({ sonarr: gateway, animeIds })
   return gateway
 }
 
@@ -27,7 +28,7 @@ const addBody: AddSeriesInput = {
   tvdbId: 371980, qualityProfileId: 4, rootFolderPath: '/tv', seriesType: 'anime', monitor: 'lastSeason', searchForMissingEpisodes: false,
 }
 const severance: SeriesLookupResult = {
-  tvdbId: 371980, title: 'Severance', year: 2022, network: null, overview: null, genres: [], remotePoster: null, seriesId: null,
+  tvdbId: 371980, title: 'Severance', year: 2022, status: 'continuing', network: null, overview: null, genres: [], remotePoster: null, seriesId: null,
 }
 
 const NEW_ROUTES: [string, string, unknown?][] = [
@@ -51,8 +52,20 @@ describe('sonarr library routes', () => {
     const gateway = await withSonarr({ lookup: [severance] })
     const res = await call('GET', '/api/sonarr/lookup?term=the%20wire')
     expect(res.status).toBe(200)
-    expect(JSON.parse(res.body)).toEqual([severance])
+    expect(JSON.parse(res.body)).toEqual([{ ...severance, isAnimation: false }])
     expect(gateway.calls).toEqual(['lookupSeries:the wire'])
+  })
+
+  it('lookup marks animation by genre or by the anime id list', async () => {
+    const lookup = [
+      { ...severance, tvdbId: 1, genres: ['Drama', 'Anime'] },
+      { ...severance, tvdbId: 2, genres: ['Animation'] },
+      { ...severance, tvdbId: 424536, genres: ['Adventure'] },
+      { ...severance, tvdbId: 4, genres: ['Drama'] },
+    ]
+    await withSonarr({ lookup }, new FakeAnimeIdSource([[182255, { tvdbId: 424536, seasonNumber: 2 }]]))
+    const items = JSON.parse((await call('GET', '/api/sonarr/lookup?term=x')).body) as { tvdbId: number; isAnimation: boolean }[]
+    expect(items.map(({ tvdbId, isAnimation }) => [tvdbId, isAnimation])).toEqual([[1, true], [2, true], [424536, true], [4, false]])
   })
 
   it('blank lookup term returns 400 without calling sonarr', async () => {

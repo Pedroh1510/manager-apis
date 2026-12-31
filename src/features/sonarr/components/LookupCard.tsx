@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { FOCUS_RING } from '../../../components/ui/focusRing';
+import { posterThumbnail } from '../lib/posterThumbnail';
 import type { SeriesLookupResult } from '../services/types';
 import { PosterImage } from './PosterImage';
 
@@ -7,7 +8,7 @@ function LookupSummary({ series }: { series: SeriesLookupResult }) {
 	const meta = [series.year, series.network].filter(Boolean).join(' · ');
 	return (
 		<>
-			<PosterImage src={series.remotePoster} title={series.title} className='w-20 shrink-0' />
+			<PosterImage src={series.remotePoster} thumbnailSrc={posterThumbnail(series.remotePoster)} title={series.title} className='w-20 shrink-0' />
 			<div className='min-w-0 flex-1 space-y-1 text-left'>
 				<p className='truncate text-sm font-medium text-text'>{series.title}</p>
 				<p className='text-xs text-text-muted'>{meta}</p>

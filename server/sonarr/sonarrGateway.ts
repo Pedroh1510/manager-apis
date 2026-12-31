@@ -34,8 +34,11 @@ import {
   type SeriesSummary,
 } from './seriesDetail.js'
 import { toEpisodeDownloads, type EpisodeDownload } from './seriesQueue.js'
+import { TtlCache } from '../ttlCache.js'
 import {
+  LOOKUP_TTL_MS,
   buildAddSeriesBody,
+  lookupCacheKey,
   toLookupResult,
   type AddOptions,
   type AddSeriesInput,
@@ -82,6 +85,7 @@ export interface SonarrGateway {
   searchSeason(seriesId: number, seasonNumber: number): Promise<void>
   listReleases(query: ReleaseQuery): Promise<ReleaseSummary[]>
   grabRelease(guid: string, indexerId: number): Promise<void>
+  /** Answers may be up to `LOOKUP_TTL_MS` old, but never older than this gateway's last add or delete. */
   lookupSeries(term: string): Promise<SeriesLookupResult[]>
   readAddOptions(): Promise<AddOptions>
   /** Resolves to the id Sonarr gave the new series. */
@@ -231,6 +235,8 @@ interface RequestOptions {
  * @example const series = await new FetchSonarrGateway(config.sonarr).listSeries()
  */
 export class FetchSonarrGateway implements SonarrGateway {
+  private readonly lookups = new TtlCache<SeriesLookupResult[]>(() => this.now().getTime())
+
   constructor(
     private readonly config: SonarrConfig,
     readonly timeoutMs = SONARR_TIMEOUT_MS,
@@ -343,7 +349,11 @@ export class FetchSonarrGateway implements SonarrGateway {
     await this.request('/release', { method: 'POST', body: { guid, indexerId }, notFound: () => new SonarrReleaseExpiredError() })
   }
 
-  async lookupSeries(term: string): Promise<SeriesLookupResult[]> {
+  lookupSeries(term: string): Promise<SeriesLookupResult[]> {
+    return this.lookups.get(lookupCacheKey(term), () => this.fetchLookup(term), () => LOOKUP_TTL_MS)
+  }
+
+  private async fetchLookup(term: string): Promise<SeriesLookupResult[]> {
     const series = await this.getJson<RawLookupSeries[]>(`/series/lookup?${new URLSearchParams({ term })}`)
     return series.map(toLookupResult)
   }
@@ -363,8 +373,13 @@ export class FetchSonarrGateway implements SonarrGateway {
     const [series] = await this.getJson<RawLookupSeries[]>(`/series/lookup?${new URLSearchParams({ term: `tvdb:${input.tvdbId}` })}`)
     if (!series) throw new SonarrLookupNotFoundError(input.tvdbId)
     const badRequest = (failures: unknown) => toAddSeriesError(input.tvdbId, failures)
-    const res = await this.request('/series', { method: 'POST', body: buildAddSeriesBody(series, input), badRequest })
-    return ((await res.json()) as { id: number }).id
+    try {
+      const res = await this.request('/series', { method: 'POST', body: buildAddSeriesBody(series, input), badRequest })
+      return ((await res.json()) as { id: number }).id
+    } finally {
+      // Even on failure: a timeout may have added it, and a duplicate means the cached answer was wrong.
+      this.lookups.clear()
+    }
   }
 
   async listMissing(page: number, seriesName = ''): Promise<MissingPage> {
@@ -449,7 +464,11 @@ export class FetchSonarrGateway implements SonarrGateway {
   async deleteSeries(seriesId: number): Promise<void> {
     const params = new URLSearchParams({ deleteFiles: 'true', addImportListExclusion: 'true' })
     const notFound = () => new SonarrNotFoundError(seriesId)
-    await this.request(`/series/${seriesId}?${params}`, { method: 'DELETE', timeoutMs: this.deleteTimeoutMs, notFound })
+    try {
+      await this.request(`/series/${seriesId}?${params}`, { method: 'DELETE', timeoutMs: this.deleteTimeoutMs, notFound })
+    } finally {
+      this.lookups.clear()
+    }
   }
 
   /** The files are already gone here, so a failure must not read as "nothing happened". */

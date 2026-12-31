@@ -1,3 +1,4 @@
+import { ChipGroup, type ChipOption } from '../../../components/ui/ChipGroup';
 import { FOCUS_RING } from '../../../components/ui/focusRing';
 import { Input } from '../../../components/ui/Input';
 import { Toggle } from '../../../components/ui/Toggle';
@@ -19,42 +20,15 @@ interface SeasonFiltersProps {
 	onAdultShown: (isShown: boolean) => void;
 }
 
-interface Chip<T> {
-	value: T;
-	label: string;
-}
-
-const TYPE_CHIPS: Chip<AnimeType>[] = [
+const TYPE_CHIPS: ChipOption<AnimeType>[] = [
 	{ value: 'tv', label: 'TV' }, { value: 'ona', label: 'ONA' }, { value: 'movie', label: 'Filme' }, { value: 'ova', label: 'OVA' }, { value: 'special', label: 'Especial' }
 ];
 
-const SONARR_CHIPS: Chip<SonarrFilter>[] = [
+const SONARR_CHIPS: ChipOption<SonarrFilter>[] = [
 	{ value: 'all', label: 'Todos' }, { value: 'outside', label: 'Fora do Sonarr' }, { value: 'inSonarr', label: 'No Sonarr' }
 ];
 
 const SORT_LABELS: Record<SeasonSort, string> = { popularity: 'Popularidade', score: 'Score', weekday: 'Dia de exibição' };
-
-const chipCls = (isActive: boolean) =>
-	`h-7 rounded-full border px-3 text-xs font-medium transition-colors ${FOCUS_RING} ${isActive ? 'border-accent bg-accent text-white' : 'border-border bg-surface text-text-muted hover:text-text'}`;
-
-interface ChipGroupProps<T> {
-	name: string;
-	chips: Chip<T>[];
-	value: T;
-	onChange: (value: T) => void;
-}
-
-function ChipGroup<T extends string>({ name, chips, value, onChange }: ChipGroupProps<T>) {
-	return (
-		<div role='group' aria-label={name} className='flex flex-wrap gap-1.5'>
-			{chips.map((chip) => (
-				<button key={chip.value} type='button' aria-pressed={chip.value === value} className={chipCls(chip.value === value)} onClick={() => onChange(chip.value)}>
-					{chip.label}
-				</button>
-			))}
-		</div>
-	);
-}
 
 /**
  * Type and Sonarr chips, sort, title search and the adult toggle of the season screen.

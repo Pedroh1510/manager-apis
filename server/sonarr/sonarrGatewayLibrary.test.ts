@@ -8,6 +8,7 @@ import {
   SonarrRejectedError,
   SonarrSeriesExistsError,
 } from './sonarrGateway.js'
+import { LOOKUP_TTL_MS } from './seriesLookup.js'
 import type { RawMissingEpisode, RawMissingPage } from './missingEpisodes.js'
 import type { AddSeriesInput, RawLookupSeries } from './seriesLookup.js'
 
@@ -18,17 +19,17 @@ afterEach(async () => {
   sonarr = undefined
 })
 
-async function gatewayFor(options: FakeSonarrOptions) {
+async function gatewayFor(options: FakeSonarrOptions, now?: () => Date) {
   sonarr = await FakeSonarrApi.start(options)
-  return new FetchSonarrGateway({ url: sonarr.url, apiKey: 'k3y' })
+  return new FetchSonarrGateway({ url: sonarr.url, apiKey: 'k3y' }, undefined, now)
 }
 
 const wire: RawLookupSeries = {
-  id: 1, tvdbId: 79126, title: 'The Wire', year: 2002, network: 'HBO', overview: 'Baltimore.',
+  id: 1, tvdbId: 79126, title: 'The Wire', year: 2002, status: 'ended', network: 'HBO', overview: 'Baltimore.',
   genres: ['Crime'], remotePoster: 'https://artworks.thetvdb.com/wire.jpg', seasons: [], images: [],
 }
 const severance: RawLookupSeries = {
-  tvdbId: 371980, title: 'Severance', year: 2022, genres: ['Drama'],
+  tvdbId: 371980, title: 'Severance', year: 2022, status: 'continuing', genres: ['Drama'],
   seasons: [{ seasonNumber: 1, monitored: true }], images: [{ coverType: 'poster', remoteUrl: 'https://x/p.jpg' }],
 }
 const addInput: AddSeriesInput = {
@@ -42,9 +43,42 @@ describe('FetchSonarrGateway library', () => {
 
     expect(sonarr!.requests[0].url).toBe('/api/v3/series/lookup?term=the+wire')
     expect(results).toEqual([
-      { tvdbId: 79126, title: 'The Wire', year: 2002, network: 'HBO', overview: 'Baltimore.', genres: ['Crime'], remotePoster: 'https://artworks.thetvdb.com/wire.jpg', seriesId: 1 },
-      { tvdbId: 371980, title: 'Severance', year: 2022, network: null, overview: null, genres: ['Drama'], remotePoster: null, seriesId: null },
+      { tvdbId: 79126, title: 'The Wire', year: 2002, status: 'ended', network: 'HBO', overview: 'Baltimore.', genres: ['Crime'], remotePoster: 'https://artworks.thetvdb.com/wire.jpg', seriesId: 1 },
+      { tvdbId: 371980, title: 'Severance', year: 2022, status: 'continuing', network: null, overview: null, genres: ['Drama'], remotePoster: null, seriesId: null },
     ])
+  })
+
+  it('the same term answers from the cache for 10 minutes', async () => {
+    const clock = { now: Date.UTC(2026, 11, 31, 12) }
+    const gateway = await gatewayFor({ lookup: [severance] }, () => new Date(clock.now))
+    const first = await gateway.lookupSeries('One Piece')
+    clock.now += LOOKUP_TTL_MS - 1
+    expect(await gateway.lookupSeries('  one   PIECE ')).toEqual(first)
+    expect(sonarr!.requests).toHaveLength(1)
+
+    clock.now += 1
+    await gateway.lookupSeries('one piece')
+    expect(LOOKUP_TTL_MS).toBe(10 * 60 * 1000)
+    expect(sonarr!.requests).toHaveLength(2)
+  })
+
+  it('terms that differ only by an accent or a dakuten are separate lookups', async () => {
+    const gateway = await gatewayFor({ lookup: [] })
+    for (const term of ['か', 'が']) await gateway.lookupSeries(term)
+    expect(sonarr!.requests).toHaveLength(2)
+  })
+
+  it('adding or deleting a series drops the cached lookups, which say what is in the library', async () => {
+    const gateway = await gatewayFor({ lookup: [severance], addResponse: { id: 7 } })
+    const lookups = () => sonarr!.requests.filter(({ url }) => url.endsWith('/series/lookup?term=severance')).length
+    await gateway.lookupSeries('severance')
+    await gateway.addSeries(addInput)
+    await gateway.lookupSeries('severance')
+    expect(lookups()).toBe(2)
+
+    await gateway.deleteSeries(7)
+    await gateway.lookupSeries('severance')
+    expect(lookups()).toBe(3)
   })
 
   it('add options keep only ids, names, paths and free space', async () => {
