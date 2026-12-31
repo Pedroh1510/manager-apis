@@ -1,5 +1,6 @@
 import { SonarrGatewayError, SonarrNotFoundError, type SonarrGateway, type SonarrPoster, type SonarrStatusInfo } from '../sonarr/sonarrGateway.js'
 import type { LibrarySeries, SeriesDetail, SeriesSummary } from '../sonarr/seriesDetail.js'
+import type { EpisodeDownload } from '../sonarr/seriesQueue.js'
 import type { ReleaseQuery, ReleaseSummary } from '../sonarr/releases.js'
 import type { CommandStatus, ImportCandidate, ImportChoice, ImportSource, StuckDownload } from '../sonarr/manualImport.js'
 import type { MissingPage } from '../sonarr/missingEpisodes.js'
@@ -12,6 +13,8 @@ export interface FakeSonarrData {
   series?: SeriesSummary[]
   library?: LibrarySeries[]
   details?: Record<number, SeriesDetail>
+  /** seriesId -> its episodes in the download queue */
+  downloads?: Record<number, EpisodeDownload[]>
   posters?: Record<number, SonarrPoster>
   /** seriesId -> its title and quality profile; setSeriesProfile changes it. */
   seriesProfiles?: Record<number, { title: string; profileId: number }>
@@ -66,6 +69,11 @@ export class FakeSonarrGateway implements SonarrGateway {
   async getSeriesDetail(seriesId: number): Promise<SeriesDetail> {
     this.enter(`getSeriesDetail:${seriesId}`)
     return this.found(this.data.details?.[seriesId], seriesId)
+  }
+
+  async listSeriesDownloads(seriesId: number): Promise<EpisodeDownload[]> {
+    this.enter(`listSeriesDownloads:${seriesId}`)
+    return this.data.downloads?.[seriesId] ?? []
   }
 
   async getPoster(seriesId: number): Promise<SonarrPoster> {

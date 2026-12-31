@@ -16,6 +16,7 @@ async function openSeries(page: Page, { failures = 0 } = {}) {
 		const { pathname } = new URL(route.request().url());
 		if (pathname === '/api/config') return route.fulfill({ json: { qbittorrent: false, sonarr: true, sonarrUpload: false, tdarr: false, anilist: false, lingarr: true } });
 		if (pathname === '/api/sonarr/series/1') return route.fulfill({ json: series });
+		if (pathname === '/api/sonarr/series/1/queue') return route.fulfill({ json: [] });
 		if (pathname === '/api/translations/series') return route.fulfill({ json: [] });
 		if (pathname !== '/api/language-mode/series/1') return route.fulfill({ json: {} });
 		if (route.request().method() === 'GET') return route.fulfill({ json: state });

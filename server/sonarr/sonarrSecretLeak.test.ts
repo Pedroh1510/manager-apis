@@ -5,7 +5,7 @@ import { FakeSonarrApi, type FakeSonarrOptions } from '../test/FakeSonarrApi.js'
 import { startTestApp, type TestApp } from '../test/startTestApp.js'
 
 const API_KEY = 'k3y-abc'
-const ROUTES = ['/api/config', '/api/sonarr/status', '/api/sonarr/series', '/api/sonarr/series/1']
+const ROUTES = ['/api/config', '/api/sonarr/status', '/api/sonarr/series', '/api/sonarr/series/1', '/api/sonarr/series/1/queue']
 const opened: { close(): Promise<void> }[] = []
 
 afterEach(async () => {

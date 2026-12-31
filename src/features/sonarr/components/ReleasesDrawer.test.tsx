@@ -8,6 +8,7 @@ import { renderWithProviders } from '../../../test/renderWithProviders'
 vi.mock('../services/api', async (importOriginal) => ({
   ...(await importOriginal<typeof api>()),
   fetchSeriesDetail: vi.fn(),
+  fetchSeriesQueue: vi.fn().mockResolvedValue([]),
   fetchLanguageMode: vi.fn().mockResolvedValue({ mode: 'subtitled', warning: null, canRetry: false }),
   fetchReleases: vi.fn(),
   grabRelease: vi.fn(),

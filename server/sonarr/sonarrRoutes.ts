@@ -30,6 +30,9 @@ export function createSonarrRoutes(gateway: SonarrGateway | null, logger: JsonLo
   router.get('/series/:id', (req, res) => run(req, res, async () => {
     res.json(await gateway.getSeriesDetail(parseSeriesId(req.params.id)))
   }))
+  router.get('/series/:id/queue', (req, res) => run(req, res, async () => {
+    res.json(await gateway.listSeriesDownloads(parseSeriesId(req.params.id)))
+  }))
   router.get('/series/:id/poster', (req, res) => run(req, res, async () => {
     const poster = await gateway.getPoster(parseSeriesId(req.params.id))
     res.set({ 'Content-Type': poster.contentType, 'Cache-Control': POSTER_CACHE }).send(Buffer.from(poster.bytes))

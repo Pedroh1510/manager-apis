@@ -14,6 +14,7 @@ async function fakeSonarr(page: Page) {
 		if (pathname === '/api/config') return route.fulfill({ json: { qbittorrent: false, sonarr: true, sonarrUpload: false, tdarr: false, anilist: false, lingarr: false } });
 		if (pathname === '/api/sonarr/series') return route.fulfill({ json: LIBRARY.filter(({ id }) => !deleted.has(id)) });
 		if (pathname.startsWith('/api/language-mode/')) return route.fulfill({ json: { mode: 'subtitled', warning: null, canRetry: false } });
+		if (pathname.endsWith('/queue')) return route.fulfill({ json: [] });
 		const id = Number(/^\/api\/sonarr\/series\/(\d+)$/.exec(pathname)?.[1]);
 		if (!id) return route.fulfill({ json: {} });
 		const series = LIBRARY.find((item) => item.id === id && !deleted.has(id));

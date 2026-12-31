@@ -5,6 +5,7 @@ import type {
 	AddOptions,
 	AddSeriesInput,
 	CommandStatus,
+	EpisodeDownload,
 	ImportCandidate,
 	ImportChoice,
 	ImportFileSource,
@@ -28,6 +29,11 @@ export async function fetchSeriesList(): Promise<SeriesSummary[]> {
 
 export async function fetchSeriesDetail(seriesId: number): Promise<SeriesDetail> {
 	const { data } = await serverHttp.get<SeriesDetail>(`/sonarr/series/${seriesId}`);
+	return data;
+}
+
+export async function fetchSeriesQueue(seriesId: number): Promise<EpisodeDownload[]> {
+	const { data } = await serverHttp.get<EpisodeDownload[]>(`/sonarr/series/${seriesId}/queue`);
 	return data;
 }
 

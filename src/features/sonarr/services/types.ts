@@ -38,6 +38,16 @@ export interface SeasonDetail {
 	episodes: EpisodeDetail[];
 }
 
+export type DownloadState = 'downloading' | 'queued' | 'importing';
+
+/** `GET /api/sonarr/series/:id/queue` item: an episode in Sonarr's download queue */
+export interface EpisodeDownload {
+	episodeId: number;
+	state: DownloadState;
+	/** 0-100, whole */
+	progress: number;
+}
+
 export type LanguageMode = 'subtitled' | 'translated' | 'dubbed';
 
 /** `GET` and `PUT /api/language-mode/series/:id` */

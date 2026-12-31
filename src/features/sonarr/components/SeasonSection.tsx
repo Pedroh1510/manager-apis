@@ -2,7 +2,7 @@ import { FOCUS_RING } from '../../../components/ui/focusRing';
 import { Toggle } from '../../../components/ui/Toggle';
 import { targetKey, type ActionTarget } from '../hooks/useSeriesActions';
 import { seasonLabel } from '../lib/formatSeries';
-import type { SeasonDetail } from '../services/types';
+import type { EpisodeDownload, SeasonDetail } from '../services/types';
 import { DeleteAction, SearchActions } from './ActionIcons';
 import { EpisodesTable, type SeriesRowActions } from './EpisodesTable';
 
@@ -10,17 +10,20 @@ interface SeasonSectionProps {
 	season: SeasonDetail;
 	isOpen: boolean;
 	onToggle: () => void;
+	/** Downloads of the whole series, by episode id. */
+	downloads: ReadonlyMap<number, EpisodeDownload>;
 	actions: SeriesRowActions;
 }
 
 /**
- * Collapsible season: header with count, monitor switch, search and delete actions; episodes when open.
- * @example <SeasonSection season={season} isOpen onToggle={toggle} actions={actions} />
+ * Collapsible season: header with counts, monitor switch, search and delete actions; episodes when open.
+ * @example <SeasonSection season={season} isOpen onToggle={toggle} downloads={downloads} actions={actions} />
  */
-export function SeasonSection({ season, isOpen, onToggle, actions }: SeasonSectionProps) {
+export function SeasonSection({ season, isOpen, onToggle, downloads, actions }: SeasonSectionProps) {
 	const title = seasonLabel(season.seasonNumber);
 	const target: ActionTarget = { kind: 'season', seasonNumber: season.seasonNumber };
 	const hasFiles = season.episodes.some((episode) => episode.file);
+	const downloadCount = season.episodes.filter((episode) => downloads.has(episode.id)).length;
 	return (
 		<section className='space-y-2'>
 			<div className='flex items-center gap-3'>
@@ -32,7 +35,10 @@ export function SeasonSection({ season, isOpen, onToggle, actions }: SeasonSecti
 						className={`flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-sm font-semibold text-text hover:bg-surface-raised ${FOCUS_RING}`}
 					>
 						<span>{title}</span>
-						<span className='font-mono text-xs font-normal text-text-muted'>{`${season.episodeFileCount}/${season.episodeCount}`}</span>
+						<span className='flex gap-3 text-xs font-normal'>
+							{downloadCount > 0 && <span className='text-warning'>{`${downloadCount} baixando`}</span>}
+							<span className='font-mono text-text-muted'>{`${season.episodeFileCount}/${season.episodeCount}`}</span>
+						</span>
 					</button>
 				</h2>
 				<Toggle
@@ -56,7 +62,7 @@ export function SeasonSection({ season, isOpen, onToggle, actions }: SeasonSecti
 					)}
 				</span>
 			</div>
-			{isOpen && <EpisodesTable season={season} actions={actions} />}
+			{isOpen && <EpisodesTable season={season} downloads={downloads} actions={actions} />}
 		</section>
 	);
 }

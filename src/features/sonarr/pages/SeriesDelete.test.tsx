@@ -8,6 +8,7 @@ import { createTestQueryClient, renderWithProviders } from '../../../test/render
 vi.mock('../services/api', async (importOriginal) => ({
   ...(await importOriginal<typeof api>()),
   fetchSeriesDetail: vi.fn(),
+  fetchSeriesQueue: vi.fn().mockResolvedValue([]),
   fetchLanguageMode: vi.fn().mockResolvedValue({ mode: 'subtitled', warning: null, canRetry: false }),
   deleteEpisodeFile: vi.fn(),
   deleteSeasonFiles: vi.fn(),

@@ -117,6 +117,7 @@ export class FakeSonarrApi {
       '/api/v3/series/lookup': this.lookup(url.searchParams.get('term') ?? ''),
       '/api/v3/qualityprofile': this.options.qualityProfiles ?? [],
       '/api/v3/queue': { page: 1, pageSize: 200, totalRecords: this.options.queue?.length ?? 0, records: this.options.queue ?? [] },
+      '/api/v3/queue/details': (this.options.queue ?? []).filter((record) => record.seriesId === Number(url.searchParams.get('seriesId'))),
       '/api/v3/manualimport': this.options.importCandidates ?? [],
       '/api/v3/calendar': this.options.calendar ?? [],
       '/api/v3/wanted/missing': this.missingPage(url.searchParams),

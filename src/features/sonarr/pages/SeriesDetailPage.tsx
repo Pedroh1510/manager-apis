@@ -19,6 +19,7 @@ import { SonarrError } from '../components/SonarrError';
 import { useDeleteFromDisk } from '../hooks/useDeleteFromDisk';
 import { useGoBack } from '../hooks/useGoBack';
 import { useSeriesDetail } from '../hooks/useSeries';
+import { useSeriesDownloads } from '../hooks/useSeriesDownloads';
 import { useSeriesActions, type ActionTarget } from '../hooks/useSeriesActions';
 import { describeDeletion, type DeleteTarget } from '../lib/deletion';
 import { formatBytes } from '../lib/formatSeries';
@@ -103,6 +104,7 @@ function SeriesHeader({ series, isDeleting, onDelete }: SeriesHeaderProps) {
 
 /** Only the first (newest) season starts open; each header toggles its own season. */
 function SeasonList({ series, actions }: { series: SeriesDetail; actions: SeriesRowActions }) {
+	const downloads = useSeriesDownloads(series.id);
 	const [openSeasons, setOpenSeasons] = useState(() => new Set(series.seasons.slice(0, 1).map((s) => s.seasonNumber)));
 	const toggle = (seasonNumber: number) =>
 		setOpenSeasons((current) => {
@@ -119,6 +121,7 @@ function SeasonList({ series, actions }: { series: SeriesDetail; actions: Series
 					season={season}
 					isOpen={openSeasons.has(season.seasonNumber)}
 					onToggle={() => toggle(season.seasonNumber)}
+					downloads={downloads}
 					actions={actions}
 				/>
 			))}
