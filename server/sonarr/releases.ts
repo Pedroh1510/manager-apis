@@ -10,6 +10,8 @@ export interface RawRelease {
   leechers?: number | null
   ageHours: number
   approved: boolean
+  /** Torrents only. */
+  infoHash?: string | null
   /** Sonarr v4 sends strings; older builds sent `{ reason }` objects. */
   rejections?: (string | { reason: string })[]
 }
@@ -26,6 +28,8 @@ export interface ReleaseSummary {
   ageHours: number
   approved: boolean
   rejections: string[]
+  /** null outside torrents */
+  infoHash: string | null
 }
 
 /** Either one episode or one whole season, as Sonarr's `/release` accepts. */
@@ -47,6 +51,7 @@ export function toReleaseSummary(release: RawRelease): ReleaseSummary {
     ageHours: release.ageHours,
     approved: release.approved,
     rejections: (release.rejections ?? []).map((rejection) => (typeof rejection === 'string' ? rejection : rejection.reason)),
+    infoHash: release.infoHash ?? null,
   }
 }
 

@@ -1,13 +1,14 @@
 // @vitest-environment node
 import { createServer } from 'node:net'
 import type { AddressInfo } from 'node:net'
-import { describe, expect, it } from 'vitest'
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { describe, expect, it, vi } from 'vitest'
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { loadEnvFileIfPresent, startServer } from './index.js'
 import { FakeAniListApi } from './test/FakeAniListApi.js'
 import { FakeAnimeListApi } from './test/FakeAnimeListApi.js'
+import { FakeLingarrApi } from './test/FakeLingarrApi.js'
 import { FakeSonarrApi } from './test/FakeSonarrApi.js'
 import { anilistMediaRange } from './test/anilistFixtures.js'
 
@@ -138,6 +139,38 @@ describe('startServer', () => {
     await Promise.all([running.close(), anilist.close(), animeList.close(), sonarr.close()])
 
     expect(body).toEqual({ situations: { 182255: { kind: 'seasonUnmonitored', seriesId: 7, seasonNumber: 2 } } })
+  })
+
+  it('checks the imported files only in production and with Sonarr', async () => {
+    const bootWith = async (env: Record<string, string>) => {
+      const sonarr = await FakeSonarrApi.start()
+      const lines: string[] = []
+      const dataDir = mkdtempSync(join(tmpdir(), 'manager-apis-data-'))
+      const running = await startServer({ PORT: String(await freePort()), DATA_DIR: dataDir, SONARR_URL: sonarr.url, SONARR_API_KEY: 'k', ...env }, (line) => lines.push(line), { firstCheckDelayMs: 0 })
+      await new Promise((resolve) => setTimeout(resolve, 150))
+      await running.close()
+      await sonarr.close()
+      return { asked: sonarr.requests.length > 0, rounds: lines.filter((line) => line.includes('nothing to translate round')).length }
+    }
+    expect(await bootWith({ NODE_ENV: 'production' })).toEqual({ asked: true, rounds: 1 })
+    // A dev server may point at the real Sonarr, with a record of its own.
+    expect(await bootWith({ NODE_ENV: 'development' })).toEqual({ asked: false, rounds: 0 })
+    expect(await bootWith({ NODE_ENV: 'production', SONARR_URL: '' })).toEqual({ asked: false, rounds: 0 })
+  })
+
+  it('the round marks the series left pending by a previous run', async () => {
+    const series = { id: 7, title: 'Frieren', sortTitle: 'frieren', year: 2023, status: 'continuing', seasons: [], qualityProfileId: 22 }
+    const sonarr = await FakeSonarrApi.start({ series: [series], qualityProfiles: [{ id: 22, name: 'Any · EN + tradução' }] })
+    const lingarr = await FakeLingarrApi.start({ shows: [{ id: 70, sonarrId: 7, title: 'Frieren', includeInTranslation: false }] })
+    const dataDir = mkdtempSync(join(tmpdir(), 'manager-apis-data-'))
+    const record = join(dataDir, 'pending-translation-marks.json')
+    writeFileSync(record, '{"seriesIds":[7]}')
+    const env = { PORT: String(await freePort()), DATA_DIR: dataDir, SONARR_URL: sonarr.url, SONARR_API_KEY: 'k', LINGARR_URL: lingarr.url, NODE_ENV: 'production' }
+    const running = await startServer(env, () => {}, { firstCheckDelayMs: 0 })
+    await vi.waitFor(() => expect(JSON.parse(readFileSync(record, 'utf8'))).toEqual({ seriesIds: [] }))
+    await Promise.all([running.close(), sonarr.close(), lingarr.close()])
+
+    expect(lingarr.requests.filter(({ method }) => method === 'POST')).toMatchObject([{ path: '/api/media/include', body: { mediaType: 'Show', id: 70, include: true } }])
   })
 
   it('loads a local .env only when the file exists, without overriding the environment', () => {

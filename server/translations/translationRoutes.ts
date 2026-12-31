@@ -1,8 +1,9 @@
 import { Router, type Request, type Response } from 'express'
-import { ProfileWithoutModeError, languageModeOf } from '../languageMode/languageMode.js'
+import { listTranslatedModeSeries } from '../languageMode/translatedSeries.js'
 import { LingarrGatewayError, type LingarrGateway } from '../lingarr/lingarrGateway.js'
 import { TranslationNotFoundError, TranslationStateError, type TranslationRequest } from '../lingarr/translationRequests.js'
 import type { JsonLogger } from '../logger.js'
+import type { HandledImport, HandledImports } from '../nothingToTranslate/handledImports.js'
 import type { SonarrGateway } from '../sonarr/sonarrGateway.js'
 import { InvalidInputError, isPositiveInteger } from '../sonarr/sonarrInput.js'
 import { respondSonarr } from '../sonarr/sonarrRespond.js'
@@ -17,6 +18,7 @@ export interface TranslationRoutesDeps {
   sonarr: SonarrGateway | null
   /** null when TRADUTOR_URL is absent. */
   translator: Translator | null
+  handledImports: HandledImports
   logger: JsonLogger
 }
 
@@ -24,11 +26,11 @@ const NOT_CONFIGURED = 'Lingarr não configurado (LINGARR_URL ausente)'
 const TRANSLATOR_OFF = { state: 'not_configured', model: TRANSLATOR_MODEL, hasModel: false, reason: null }
 
 /**
- * `/api/translations`: the queue, `/series` badges, `/translator` status, and retry or cancel by Lingarr request id.
+ * `/api/translations`: the queue, `/series` badges, `/translator` status, `/nothing-to-translate`, and retry or cancel by Lingarr request id.
  * 503 without Lingarr, 404 unknown id, 409 when the request moved on, 502 when Lingarr or Sonarr fails.
- * @example app.use('/api/translations', createTranslationRoutes({ lingarr, sonarr, translator, logger }))
+ * @example app.use('/api/translations', createTranslationRoutes({ lingarr, sonarr, translator, handledImports, logger }))
  */
-export function createTranslationRoutes({ lingarr, sonarr, translator, logger }: TranslationRoutesDeps): Router {
+export function createTranslationRoutes({ lingarr, sonarr, translator, handledImports, logger }: TranslationRoutesDeps): Router {
   const router = Router()
   if (!lingarr) {
     router.use((_req, res) => void res.status(503).json({ error: NOT_CONFIGURED }))
@@ -57,6 +59,15 @@ export function createTranslationRoutes({ lingarr, sonarr, translator, logger }:
   router.get('/translator', (req, res) => run(req, res, async () => {
     res.json(translator ? await translator.readStatus() : TRANSLATOR_OFF)
   }))
+  router.get('/nothing-to-translate', async (_req, res) => {
+    try {
+      res.json((await handledImports.read()).map(toNothingToTranslate))
+    } catch (error: unknown) {
+      const reason = error instanceof Error ? error.message : String(error)
+      logger.error('nothing to translate read failed', { reason })
+      res.status(500).json({ error: reason })
+    }
+  })
   router.post('/:id/retry', (req, res) => run(req, res, async () => {
     await lingarr.retryTranslation(parseTranslationId(req.params.id))
     res.status(202).end()
@@ -67,6 +78,10 @@ export function createTranslationRoutes({ lingarr, sonarr, translator, logger }:
   }))
   return router
 }
+
+/** Leaves out what only the check needs to go on. */
+const toNothingToTranslate = ({ fileId, seriesId, title, release, action, reason, checkedAt }: HandledImport) =>
+  ({ id: fileId, seriesId, title, release, action, reason, checkedAt })
 
 const episodeIdsOf = (requests: TranslationRequest[]) => requests.flatMap(({ episodeId }) => (episodeId === null ? [] : [episodeId]))
 
@@ -89,20 +104,6 @@ function parseTranslationId(raw: string): number {
   const id = Number(raw)
   if (isPositiveInteger(id)) return id
   throw new InvalidInputError(`id de tradução inválido: "${raw}", esperado inteiro positivo`)
-}
-
-async function listTranslatedModeSeries(sonarr: SonarrGateway): Promise<Set<number>> {
-  const profiles = await sonarr.listSeriesProfiles()
-  return new Set(profiles.filter(({ profileName }) => isTranslatedMode(profileName)).map(({ seriesId }) => seriesId))
-}
-
-function isTranslatedMode(profileName: string): boolean {
-  try {
-    return languageModeOf(profileName) === 'translated'
-  } catch (error: unknown) {
-    if (error instanceof ProfileWithoutModeError) return false
-    throw error
-  }
 }
 
 /** Maps the Lingarr errors; everything else goes on to respondSonarr. */

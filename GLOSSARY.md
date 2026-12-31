@@ -7,6 +7,7 @@
   _Avoid_: tag, include
 - **Série anime**: série que o Sonarr numera também pelo episódio absoluto, como os fansubs ("Título - 02"), e casa com os títulos de cena de cada temporada.
 - **Fila de tradução**: os episódios que o Lingarr tem para traduzir a legenda para pt-BR, com status Na fila, Traduzindo, Concluída, Falhou ou Cancelada.
+- **Sem legenda para traduzir**: episódio de uma Série com tradução cujo arquivo não traz legenda em inglês, então o Lingarr não tem o que traduzir.
 - **Tradutor**: o modelo local (Ollama no PC) que o Lingarr usa; fora do ar, a Fila de tradução fica parada.
 - **Lixeira**: lugar onde ficam os arquivos apagados durante 7 dias, antes de sumirem de vez.
 - **Apagar do disco**: tirar o arquivo de um episódio, de uma temporada ou de uma série inteira, mandando para a Lixeira.

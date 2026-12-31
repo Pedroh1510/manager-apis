@@ -108,6 +108,13 @@ describe('parseServerConfig', () => {
     expect(() => parseServerConfig({ DATA_DIR: 'data' })).toThrow('DATA_DIR inválida: "data", esperado caminho absoluto')
   })
 
+  it('the check of imported files needs production and sonarr, and shares DATA_DIR', () => {
+    const sonarr = { SONARR_URL: 'http://sonarr:8989', SONARR_API_KEY: 'k' }
+    const read = (env: Record<string, string>) => parseServerConfig(env).nothingToTranslate
+    expect(read({ ...sonarr, NODE_ENV: 'production', DATA_DIR: '/app/data' })).toEqual({ dataDir: '/app/data', isCheckOn: true })
+    expect([read(sonarr).isCheckOn, read({ NODE_ENV: 'production' }).isCheckOn]).toEqual([false, false])
+  })
+
   it('translator is off without TRADUTOR_URL', () => {
     expect(parseServerConfig({}).translator).toBeNull()
     expect(parseServerConfig({ TRADUTOR_URL: 'http://pc:11434' }).translator).toEqual({ url: 'http://pc:11434' })

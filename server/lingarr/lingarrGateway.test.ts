@@ -52,6 +52,14 @@ describe('FetchLingarrGateway', () => {
     expect(lingarr!.requests.some(({ method }) => method === 'POST')).toBe(false)
   })
 
+  it('asks lingarr to copy the series from sonarr', async () => {
+    const gateway = await gatewayFor({})
+    await gateway.syncShows()
+    expect(lingarr!.requests).toMatchObject([{ method: 'POST', path: '/api/schedule/job/index/shows' }])
+    await lingarr!.close()
+    await expect((await gatewayFor({ failStatus: 500 })).syncShows()).rejects.toThrow(LingarrGatewayError)
+  })
+
   it('sets the include flag by the lingarr id', async () => {
     const gateway = await gatewayFor({ shows: [show(7, 1, 'The Wire')] })
     await gateway.setTranslated(WIRE, true)

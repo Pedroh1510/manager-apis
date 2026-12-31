@@ -53,3 +53,18 @@ export interface SeriesTranslationState {
 	seriesId: number;
 	state: SeriesTranslation;
 }
+
+/** `GET /api/translations/nothing-to-translate` item: an imported file without an English subtitle. */
+export interface NothingToTranslate {
+	/** Sonarr episode file id */
+	id: number;
+	seriesId: number;
+	/** `Show - S01E02` */
+	title: string;
+	release: string;
+	/** `half_done`: the replacement started and the server is still finishing it. */
+	action: 'replaced' | 'kept' | 'half_done';
+	/** Why, in pt-BR. */
+	reason: string;
+	checkedAt: string;
+}

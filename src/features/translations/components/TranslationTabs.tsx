@@ -4,12 +4,15 @@ import { Button } from '../../../components/ui/Button';
 import { FOCUS_RING } from '../../../components/ui/focusRing';
 import { formatDateTime } from '../../../lib/formatDate';
 import type { QueuedTranslation, TranslationQueue } from '../services/types';
+import { NothingToTranslateList } from './NothingToTranslateList';
+import { RowList } from './RowList';
 import { TranslationTitle } from './TranslationTitle';
 
 const TABS = [
 	{ id: 'fila', label: 'Fila' },
 	{ id: 'concluidas', label: 'Concluídas' },
-	{ id: 'falhas', label: 'Falhas' }
+	{ id: 'falhas', label: 'Falhas' },
+	{ id: 'sem-legenda', label: 'Sem legenda para traduzir' }
 ] as const;
 type TabId = (typeof TABS)[number]['id'];
 
@@ -38,11 +41,6 @@ function TranslationRow({ item, date, detail, action }: RowProps) {
 	);
 }
 
-function RowList({ emptyText, children }: { emptyText: string; children: ReactNode[] }) {
-	if (children.length === 0) return <p className='px-4 py-6 text-center text-sm text-text-muted'>{emptyText}</p>;
-	return <ul className='divide-y divide-border'>{children}</ul>;
-}
-
 interface TranslationTabsProps {
 	queue: TranslationQueue;
 	busyId: number | null;
@@ -51,6 +49,7 @@ interface TranslationTabsProps {
 }
 
 function TabContent({ tab, queue, busyId, onRetry, onCancel }: TranslationTabsProps & { tab: TabId }) {
+	if (tab === 'sem-legenda') return <NothingToTranslateList />;
 	if (tab === 'concluidas') {
 		return <RowList emptyText='Nenhuma tradução concluída'>{queue.completed.map((item) => <TranslationRow key={item.id} item={item} date={item.completedAt} />)}</RowList>;
 	}
@@ -92,7 +91,7 @@ function TabContent({ tab, queue, busyId, onRetry, onCancel }: TranslationTabsPr
 }
 
 /**
- * Queue, completed and failed requests; the selected tab lives in `?aba=`.
+ * Queue, completed and failed requests, and the files with nothing to translate; the selected tab lives in `?aba=`.
  * @example <TranslationTabs queue={queue} busyId={null} onRetry={retry} onCancel={setPendingCancel} />
  */
 export function TranslationTabs(props: TranslationTabsProps) {
@@ -103,7 +102,7 @@ export function TranslationTabs(props: TranslationTabsProps) {
 	return (
 		<section aria-label='Traduções por estado' className='rounded-lg border border-border bg-surface shadow-raised'>
 			<div className='flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2'>
-				<div role='tablist' aria-label='Estado' className='inline-flex rounded-md border border-border bg-surface p-0.5'>
+				<div role='tablist' aria-label='Estado' className='inline-flex flex-wrap rounded-md border border-border bg-surface p-0.5'>
 					{TABS.map(({ id, label }) => (
 						<button
 							key={id}

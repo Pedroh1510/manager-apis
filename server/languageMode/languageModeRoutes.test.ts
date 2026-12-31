@@ -5,6 +5,7 @@ import { SonarrGatewayError } from '../sonarr/sonarrGateway.js'
 import { callApp } from '../test/callApp.js'
 import { FakeLingarrGateway } from '../test/FakeLingarrGateway.js'
 import { FakeSonarrGateway, type FakeSonarrData } from '../test/FakeSonarrGateway.js'
+import { InMemoryPendingMarks } from '../test/InMemoryPendingMarks.js'
 import { startTestApp, type TestApp } from '../test/startTestApp.js'
 
 const PATH = '/api/language-mode/series/1'
@@ -32,9 +33,9 @@ afterEach(async () => {
   app = undefined
 })
 
-async function boot(sonarr: FakeSonarrGateway | null, lingarr: LingarrGateway | null) {
+async function boot(sonarr: FakeSonarrGateway | null, lingarr: LingarrGateway | null, pendingMarks?: InMemoryPendingMarks) {
   await app?.close()
-  app = await startTestApp({ sonarr, lingarr })
+  app = await startTestApp({ sonarr, lingarr, pendingMarks })
 }
 
 async function call(method: string, path = PATH, body?: unknown) {
@@ -159,6 +160,28 @@ describe('PUT /api/language-mode/series/:id', () => {
     expect(await call('PUT', PATH, { mode: 'translated' })).toEqual({ status: 200, body: { mode: 'translated', warning: null, canRetry: false } })
     expect(sonarrWrites(sonarr)).toEqual([])
     expect(lingarr.writes).toHaveLength(1)
+  })
+
+  it.each(['translated', 'dubbed'])('choosing the mode %s by hand ends the automatic retries of that series', async (mode) => {
+    const pending = new InMemoryPendingMarks([1, 2])
+    await boot(sonarrWith('HD · EN + tradução'), new FakeLingarrGateway({ translated: { 1: false } }), pending)
+    expect((await call('PUT', PATH, { mode })).status).toBe(200)
+    expect(pending.seriesIds).toEqual([2])
+  })
+
+  it('a saved mode is not an error when the record of retries is unreadable', async () => {
+    const pending = new InMemoryPendingMarks([1])
+    pending.error = new Error('ilegíveis')
+    await boot(sonarrWith('HD · EN + tradução'), new FakeLingarrGateway({ translated: { 1: false } }), pending)
+    expect((await call('PUT', PATH, { mode: 'dubbed' })).status).toBe(200)
+    expect(app!.logLines.join('\n')).toContain('ilegíveis')
+  })
+
+  it('a mode that lingarr did not take keeps the retries', async () => {
+    const pending = new InMemoryPendingMarks([1])
+    await boot(sonarrWith('HD · EN + tradução'), new FakeLingarrGateway({ failWith: LINGARR_DOWN }), pending)
+    expect((await call('PUT', PATH, { mode: 'translated' })).status).toBe(502)
+    expect(pending.seriesIds).toEqual([1])
   })
 
   it('a sonarr failure leaves lingarr alone', async () => {

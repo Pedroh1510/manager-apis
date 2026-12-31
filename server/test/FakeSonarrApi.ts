@@ -44,6 +44,14 @@ export interface FakeSonarrOptions {
   /** Answer every request with this status instead of data. */
   failStatus?: number
   delayMs?: number
+  /** GET /history/series, whatever the series. */
+  history?: unknown[]
+  /** GET /filesystem: folder with its trailing slash -> file names; an unknown folder answers empty, like Sonarr. */
+  folders?: Record<string, string[]>
+  /** GET /config/mediamanagement */
+  mediaManagement?: { recycleBin?: string; autoUnmonitorPreviouslyDownloadedEpisodes: boolean }
+  /** GET /config/downloadclient */
+  downloadClient?: { autoRedownloadFailed: boolean; autoRedownloadFailedFromInteractiveSearch: boolean }
 }
 
 export interface RecordedSonarrRequest {
@@ -105,6 +113,8 @@ export class FakeSonarrApi {
     if (one) return series.find((item) => item.id === Number(one[1]))
     const episode = url.pathname.match(/^\/api\/v3\/episode\/(\d+)$/)
     if (episode) return episodes.find((item) => item.id === Number(episode[1]))
+    const episodeFile = url.pathname.match(/^\/api\/v3\/episodefile\/(\d+)$/)
+    if (episodeFile) return this.options.episodeFiles?.find((item) => item.id === Number(episodeFile[1]))
     const command = url.pathname.match(/^\/api\/v3\/command\/(\d+)$/)
     if (command) return this.options.commands?.[Number(command[1])]
     const routes: Record<string, unknown> = {
@@ -123,6 +133,10 @@ export class FakeSonarrApi {
       '/api/v3/wanted/missing': this.missingPage(url.searchParams),
       // One series per fake: every episode belongs to whichever seriesId is asked.
       '/api/v3/episode': url.searchParams.has('seriesId') ? episodes : [],
+      '/api/v3/history/series': this.options.history ?? [],
+      '/api/v3/filesystem': { directories: [], files: (this.options.folders?.[url.searchParams.get('path') ?? ''] ?? []).map((name) => ({ type: 'file', name })) },
+      '/api/v3/config/mediamanagement': this.options.mediaManagement,
+      '/api/v3/config/downloadclient': this.options.downloadClient,
       '/api/v3/episodefile': this.options.episodeFiles ?? [],
     }
     return routes[url.pathname]
@@ -148,6 +162,7 @@ export class FakeSonarrApi {
       const answer = JSON.stringify(this.options.addResponse ?? body ?? {})
       return void res.writeHead(this.options.addStatus ?? 201, { 'Content-Type': 'application/json' }).end(answer)
     }
+    if (method === 'POST' && /^\/api\/v3\/history\/failed\/\d+$/.test(path)) return void res.writeHead(200, { 'Content-Type': 'application/json' }).end('{}')
     if (method === 'DELETE' && /^\/api\/v3\/(episodefile\/(\d+|bulk)|series\/\d+)$/.test(path)) {
       return void res.writeHead(this.options.deleteStatus ?? 200, { 'Content-Type': 'application/json' }).end('{}')
     }

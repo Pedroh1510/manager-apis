@@ -104,6 +104,7 @@ export class FakeLingarrApi {
   private route(call: string, query: URLSearchParams, body: unknown): unknown {
     if (call === 'GET /api/media/shows') return this.page(query)
     if (call === 'POST /api/media/include') return this.include(body as { mediaType: string; id: number; include: boolean })
+    if (call === 'POST /api/schedule/job/index/shows') return ''
     if (call === 'GET /api/translationrequest/requests') return this.requestPage(query)
     const [, detailId] = /^GET \/api\/translationrequest\/(\d+)$/.exec(call) ?? []
     if (detailId) return this.translationRequests.find(({ id }) => id === Number(detailId))

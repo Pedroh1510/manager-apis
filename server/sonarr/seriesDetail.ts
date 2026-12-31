@@ -10,6 +10,7 @@ export interface RawSeries {
   alternateTitles?: { title: string; seasonNumber?: number }[]
   year: number
   status: string
+  monitored?: boolean
   network?: string
   overview?: string
   /** ISO date the series was added to Sonarr */
@@ -36,6 +37,12 @@ export interface RawEpisode {
 export interface RawEpisodeFile {
   id: number
   size: number
+  path?: string
+  /** Name of the download it came from. */
+  sceneName?: string
+  dateAdded?: string
+  /** Absent until Sonarr reads the file; `subtitles` is `eng/por`, empty without tracks. */
+  mediaInfo?: { subtitles?: string; audioLanguages?: string } | null
 }
 
 export type EpisodeState = 'downloaded' | 'missing' | 'unaired' | 'tba'

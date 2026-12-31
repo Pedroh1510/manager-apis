@@ -47,6 +47,14 @@ export interface ServerConfig {
   lingarr: LingarrConfig | null
   /** null when TRADUTOR_URL is absent. */
   translator: TranslatorConfig | null
+  nothingToTranslate: NothingToTranslateConfig
+}
+
+export interface NothingToTranslateConfig {
+  /** Where the record of handled files stays between restarts. */
+  dataDir: string
+  /** Only in production: a dev server may point at the real Sonarr, and its own record would repeat what was already done. */
+  isCheckOn: boolean
 }
 
 export interface AniListConfig {
@@ -82,7 +90,8 @@ const MAX_PORT = 65535
  */
 export function parseServerConfig(env: ServerEnv): ServerConfig {
   const sonarr = parseSonarr(env)
-  return { port: parsePort(env.PORT), qbittorrent: parseQbittorrent(env), sonarr, sonarrUpload: parseSonarrUpload(env, sonarr), tdarr: parseTdarr(env), anilist: parseAniList(env), animeList: parseAnimeList(env), lingarr: parseLingarr(env), translator: parseTranslator(env) }
+  const nothingToTranslate = { dataDir: parseDataDir(env), isCheckOn: sonarr !== null && env.NODE_ENV === 'production' }
+  return { port: parsePort(env.PORT), qbittorrent: parseQbittorrent(env), sonarr, sonarrUpload: parseSonarrUpload(env, sonarr), tdarr: parseTdarr(env), anilist: parseAniList(env), animeList: parseAnimeList(env), lingarr: parseLingarr(env), translator: parseTranslator(env), nothingToTranslate }
 }
 
 function parsePort(raw: string | undefined): number {
@@ -127,9 +136,13 @@ function parseAniList(env: ServerEnv): AniListConfig {
 function parseAnimeList(env: ServerEnv): AnimeListConfig {
   const url = env.ANIME_LIST_URL || DEFAULT_ANIME_LIST_URL
   assertHttpUrl('ANIME_LIST_URL', url)
+  return { url, dataDir: parseDataDir(env) }
+}
+
+function parseDataDir(env: ServerEnv): string {
   const dataDir = env.DATA_DIR || DEFAULT_DATA_DIR
   if (!isAbsolute(dataDir)) throw new Error(`DATA_DIR inválida: "${dataDir}", esperado caminho absoluto`)
-  return { url, dataDir }
+  return dataDir
 }
 
 function parseLingarr(env: ServerEnv): LingarrConfig | null {

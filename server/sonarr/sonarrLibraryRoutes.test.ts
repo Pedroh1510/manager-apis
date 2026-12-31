@@ -100,7 +100,7 @@ describe('sonarr library routes', () => {
     const gateway = await withSonarr({ addOptions, addedSeriesId: 7 })
     const res = await call('POST', '/api/sonarr/series', addBody)
     expect(res.status).toBe(201)
-    expect(JSON.parse(res.body)).toEqual({ id: 7, warning: null })
+    expect(JSON.parse(res.body)).toEqual({ id: 7, warning: null, willRetry: false })
     expect(gateway.calls).toEqual(['readAddOptions', `addSeries:${JSON.stringify({
       tvdbId: 371980, rootFolderPath: '/tv', seriesType: 'anime', monitor: 'lastSeason', searchForMissingEpisodes: false, qualityProfileId: HD_SUBTITLED_ID,
     })}`])

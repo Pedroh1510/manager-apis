@@ -1,8 +1,9 @@
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { AnimeListConfig } from '../config.js'
 import { describeFetchFailure } from '../describeFetchFailure.js'
 import type { JsonLogger } from '../logger.js'
+import { writeJsonFile } from '../writeJsonFile.js'
 
 /** Where an AniList anime lives on TheTVDB, the ids Sonarr uses. */
 export interface TvdbSeason {
@@ -130,14 +131,10 @@ export class DailyAnimeIdList implements AnimeIdSource {
     }
   }
 
-  /** Written aside and renamed, so a crash midway never leaves half a file. */
   private async saveToDisk({ downloadedAt, ids }: ListCopy): Promise<void> {
     const saved: SavedList = { downloadedAt, ids: [...ids] }
-    const partialPath = `${this.path}.partial`
     try {
-      await mkdir(this.config.dataDir, { recursive: true })
-      await writeFile(partialPath, JSON.stringify(saved))
-      await rename(partialPath, this.path)
+      await writeJsonFile(this.path, saved)
     } catch (error: unknown) {
       this.logger.error('anime id list not saved', { path: this.path, reason: String(error) })
     }

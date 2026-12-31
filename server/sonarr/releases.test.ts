@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { orderReleases, toReleaseSummary, type ReleaseSummary } from './releases.js'
 
 const release = (guid: string, approved: boolean): ReleaseSummary => ({
-  guid, indexerId: 1, title: guid, indexer: 'x', quality: 'q', size: 1, seeders: null, leechers: null, ageHours: 1, approved, rejections: [],
+  guid, indexerId: 1, title: guid, indexer: 'x', quality: 'q', size: 1, seeders: null, leechers: null, ageHours: 1, approved, rejections: [], infoHash: null,
 })
 
 describe('releases', () => {

@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { TranslationNotFoundError, TranslationStateError, type TranslationRequest } from '../lingarr/translationRequests.js'
 import { callApp } from '../test/callApp.js'
 import { FakeLingarrGateway } from '../test/FakeLingarrGateway.js'
+import type { HandledImport } from '../nothingToTranslate/handledImports.js'
+import { InMemoryHandledImports } from '../test/InMemoryHandledImports.js'
 import { FakeSonarrGateway } from '../test/FakeSonarrGateway.js'
 import { startTestApp, type TestApp } from '../test/startTestApp.js'
 import type { TranslatorStatus } from './translator.js'
@@ -99,6 +101,26 @@ describe('/api/translations', () => {
     expect((await call('POST', '/3/retry')).status).toBe(404)
     await boot({ lingarr: new FakeLingarrGateway({ actionError: new TranslationStateError('Primal', 'cancelada') }) })
     expect(await call('POST', '/3/cancel')).toEqual({ status: 409, body: { error: 'Primal não pode mais ser cancelada: o estado da tradução mudou' } })
+  })
+
+  it('answers what was done about the files without english, without the internal fields', async () => {
+    const entry: HandledImport = {
+      fileId: 900, seriesId: 217, episodeIds: [30], title: 'Chuhai Lips - S01E03', release: '[ToonsHub] OV', action: 'kept',
+      reason: 'Nenhum outro lançamento aprovado', checkedAt: '2026-12-31T12:00:00Z', attempts: 1, isFinal: true, grabId: null,
+    }
+    await boot({ lingarr: new FakeLingarrGateway(), handledImports: new InMemoryHandledImports([entry]) })
+    expect(await call('GET', '/nothing-to-translate')).toEqual({
+      status: 200,
+      body: [{ id: 900, seriesId: 217, title: 'Chuhai Lips - S01E03', release: '[ToonsHub] OV', action: 'kept', reason: 'Nenhum outro lançamento aprovado', checkedAt: '2026-12-31T12:00:00Z' }],
+    })
+  })
+
+  it('an unreadable record answers 500 and is logged', async () => {
+    const handledImports = new InMemoryHandledImports()
+    handledImports.readError = new Error('registro ilegível')
+    await boot({ lingarr: new FakeLingarrGateway(), handledImports })
+    expect(await call('GET', '/nothing-to-translate')).toEqual({ status: 500, body: { error: 'registro ilegível' } })
+    expect(app!.logLines.join('\n')).toContain('nothing to translate read failed')
   })
 
   it('a lingarr failure answers 502 and is logged', async () => {

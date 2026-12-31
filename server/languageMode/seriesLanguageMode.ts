@@ -27,7 +27,7 @@ export class LanguageModeHalfSavedError extends Error {
   }
 }
 
-const LINGARR_OFF = 'Lingarr não configurado (LINGARR_URL ausente): a legenda em inglês não será traduzida'
+export const LINGARR_OFF = 'Lingarr não configurado (LINGARR_URL ausente): a legenda em inglês não será traduzida'
 const NOT_MARKED = 'A série ainda não está marcada para tradução no Lingarr'
 const STILL_MARKED = 'A série continua marcada para tradução no Lingarr'
 
@@ -73,7 +73,8 @@ async function markInLingarr(lingarr: LingarrGateway | null, series: SeriesRef, 
   }
 }
 
-function profileNameIn({ profileId, profiles }: SeriesProfile): string {
+/** @example profileNameIn(await sonarr.readSeriesProfile(1)) // 'HD · Dublado' */
+export function profileNameIn({ profileId, profiles }: SeriesProfile): string {
   return profiles.find(({ id }) => id === profileId)?.name ?? `id ${profileId}`
 }
 
