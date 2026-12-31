@@ -15,7 +15,7 @@ vi.mock('../services/api', async (importOriginal) => ({
 }))
 
 const result = (overrides: Partial<SeriesLookupResult>): SeriesLookupResult => ({
-  tvdbId: 1, title: 'X', year: 2020, network: null, overview: null, genres: [], remotePoster: null, seriesId: null, ...overrides,
+  tvdbId: 1, title: 'X', year: 2020, status: 'continuing', isAnimation: false, network: null, overview: null, genres: [], remotePoster: null, seriesId: null, ...overrides,
 })
 const wire = result({ tvdbId: 79126, title: 'The Wire', year: 2002, network: 'HBO', overview: 'Baltimore.', remotePoster: 'https://artworks.thetvdb.com/wire.jpg', seriesId: 1 })
 const severance = result({ tvdbId: 371980, title: 'Severance', year: 2022, network: 'Apple TV', overview: 'Mark leads a team.', remotePoster: 'https://artworks.thetvdb.com/sev.jpg', genres: ['Drama'] })
@@ -82,13 +82,15 @@ describe('AddSeriesPage', () => {
     vi.mocked(api.lookupSeries).mockResolvedValue([severance, frieren])
     renderPage()
     const card = await screen.findByRole('button', { name: 'Adicionar Severance' })
-    expect(within(card).getByRole('img', { name: 'Pôster de Severance' })).toHaveAttribute('src', 'https://artworks.thetvdb.com/sev.jpg')
+    expect(within(card).getByRole('img', { name: 'Pôster de Severance' })).toHaveAttribute('src', 'https://artworks.thetvdb.com/sev_t.jpg')
     expect(card).toHaveTextContent('Severance')
     expect(card).toHaveTextContent('2022')
     expect(card).toHaveTextContent('Apple TV')
     expect(within(card).getByText('Mark leads a team.')).toHaveClass('line-clamp-3')
     expect(within(screen.getByRole('button', { name: 'Adicionar Frieren' })).getByLabelText('Sem pôster: Frieren')).toHaveTextContent('F')
 
+    fireEvent.error(within(card).getByRole('img'))
+    expect(within(card).getByRole('img')).toHaveAttribute('src', 'https://artworks.thetvdb.com/sev.jpg')
     fireEvent.error(within(card).getByRole('img'))
     expect(within(card).getByLabelText('Sem pôster: Severance')).toBeInTheDocument()
   })
@@ -158,5 +160,60 @@ describe('AddSeriesPage', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('série 371980 já está na biblioteca')
     expect(screen.getByRole('dialog', { name: 'Adicionar — Severance (2022)' })).toBeInTheDocument()
+  })
+
+  describe('filters', () => {
+    const upcoming = result({ tvdbId: 5, title: 'The One Piece', year: 2027, status: 'upcoming', isAnimation: true })
+    const ended = result({ tvdbId: 6, title: 'Old Piece', year: 1999, status: 'ended' })
+    const shownTitles = () => screen.queryAllByRole('button', { name: /^Adicionar / }).map((card) => card.getAttribute('aria-label'))
+    const chip = (name: string) => screen.getByRole('button', { name })
+
+    beforeEach(() => void vi.mocked(api.lookupSeries).mockResolvedValue([upcoming, ended, severance]))
+
+    it('narrow the results in the browser and live in the URL', async () => {
+      renderPage('/sonarr/adicionar?q=piece')
+      await screen.findByText('Old Piece')
+
+      fireEvent.click(chip('Ainda não lançou'))
+      expect(shownTitles()).toEqual(['Adicionar The One Piece'])
+      expect(chip('Ainda não lançou')).toHaveAttribute('aria-pressed', 'true')
+      expect(screen.getByTestId('location')).toHaveTextContent('/sonarr/adicionar?q=piece&status=upcoming')
+
+      fireEvent.click(chip('Todas'))
+      fireEvent.click(chip('Animação/anime'))
+      expect(shownTitles()).toEqual(['Adicionar The One Piece'])
+      expect(screen.getByTestId('location')).toHaveTextContent('/sonarr/adicionar?q=piece&animacao=1')
+
+      fireEvent.click(chip('Animação/anime'))
+      fireEvent.change(screen.getByLabelText('Ano de'), { target: { value: '2000' } })
+      fireEvent.change(screen.getByLabelText('Ano até'), { target: { value: '2025' } })
+      expect(shownTitles()).toEqual(['Adicionar Severance'])
+      expect(screen.getByTestId('location')).toHaveTextContent('/sonarr/adicionar?q=piece&de=2000&ate=2025')
+      expect(api.lookupSeries).toHaveBeenCalledTimes(1)
+    })
+
+    it('start from the URL, ignoring an unknown status', async () => {
+      const { unmount } = renderWithProviders(<AddSeriesPage prefsStorage={null} />, { route: '/sonarr/adicionar?q=piece&status=ended&ate=2000' })
+      await screen.findByText('Old Piece')
+      expect(shownTitles()).toEqual(['Adicionar Old Piece'])
+      expect(screen.getByLabelText('Ano até')).toHaveValue('2000')
+      unmount()
+
+      renderPage('/sonarr/adicionar?q=piece&status=x')
+      await screen.findByText('Old Piece')
+      expect(shownTitles()).toHaveLength(3)
+    })
+
+    it('stay when another term is searched', async () => {
+      renderPage('/sonarr/adicionar?q=piece&status=ended')
+      fireEvent.change(screen.getByLabelText('Buscar série'), { target: { value: 'wire' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Buscar' }))
+      expect(screen.getByTestId('location')).toHaveTextContent('/sonarr/adicionar?q=wire&status=ended')
+    })
+
+    it('say so when they hide every result', async () => {
+      renderPage('/sonarr/adicionar?q=piece&de=2030')
+      expect(await screen.findByText('Nenhuma série encontrada passa nos filtros')).toBeInTheDocument()
+    })
   })
 })

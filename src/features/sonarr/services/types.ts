@@ -102,7 +102,12 @@ export type ReleaseQuery = { episodeId: number } | { seriesId: number; seasonNum
 export interface SeriesLookupResult {
 	tvdbId: number;
 	title: string;
+	/** 0 when unknown */
 	year: number;
+	/** `continuing`, `ended` or `upcoming` */
+	status: string;
+	/** By genre, or listed as anime by the server. */
+	isAnimation: boolean;
 	network: string | null;
 	overview: string | null;
 	genres: string[];
