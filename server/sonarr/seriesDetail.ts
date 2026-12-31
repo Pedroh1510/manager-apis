@@ -1,3 +1,5 @@
+import { normalizeText } from '../normalizeText.js'
+
 /** The fields of a Sonarr API v3 `/series` item this server reads. */
 export interface RawSeries {
   id: number
@@ -157,11 +159,6 @@ export function buildSeriesDetail(series: RawSeries, episodes: RawEpisode[], fil
   }
 }
 
-/** Lowercase without diacritics, so "Kyojín" and "kyojin" are one name; same rule as the library search. */
-function normalizeTitle(text: string): string {
-  return text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
-}
-
 const WHOLE_SERIES = -1
 
 /** null stands for "whole series" while grouping, so one such entry wins over any season list. */
@@ -177,8 +174,8 @@ function mergeSeason(seasons: number[] | null, seasonNumber: number | undefined)
 function groupAlternateTitles(mainTitle: string, entries: { title: string; seasonNumber?: number }[]): AlternateTitle[] {
   const groups = new Map<string, { title: string; seasons: number[] | null }>()
   for (const entry of entries) {
-    const key = normalizeTitle(entry.title)
-    if (key === normalizeTitle(mainTitle)) continue
+    const key = normalizeText(entry.title)
+    if (key === normalizeText(mainTitle)) continue
     const group = groups.get(key) ?? { title: entry.title, seasons: [] }
     groups.set(key, { title: group.title, seasons: mergeSeason(group.seasons, entry.seasonNumber) })
   }

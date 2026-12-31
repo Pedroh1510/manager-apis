@@ -136,6 +136,8 @@ export interface MissingPage {
 	pageSize: number;
 	totalRecords: number;
 	records: MissingEpisode[];
+	/** Only with a name filter: every episode that matches, whatever the page. */
+	filteredEpisodeIds?: number[];
 }
 
 /** `GET /api/sonarr/import/queue` item: a download Sonarr holds for a manual import */

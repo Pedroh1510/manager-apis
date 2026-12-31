@@ -107,8 +107,9 @@ export async function addSeries(input: AddSeriesInput): Promise<number> {
 	return data.id;
 }
 
-export async function fetchMissing(page: number): Promise<MissingPage> {
-	const { data } = await serverHttp.get<MissingPage>('/sonarr/missing', { params: { page } });
+/** `name` keeps only the series whose title contains it; empty means every series. */
+export async function fetchMissing(page: number, name: string): Promise<MissingPage> {
+	const { data } = await serverHttp.get<MissingPage>('/sonarr/missing', { params: name ? { page, nome: name } : { page } });
 	return data;
 }
 

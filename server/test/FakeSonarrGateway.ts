@@ -130,8 +130,8 @@ export class FakeSonarrGateway implements SonarrGateway {
     return this.data.addedSeriesId ?? 1
   }
 
-  async listMissing(page: number): Promise<MissingPage> {
-    this.enter(`listMissing:${page}`)
+  async listMissing(page: number, seriesName = ''): Promise<MissingPage> {
+    this.enter(seriesName ? `listMissing:${page}:${seriesName}` : `listMissing:${page}`)
     return this.data.missing ?? { page, pageSize: 20, totalRecords: 0, records: [] }
   }
 

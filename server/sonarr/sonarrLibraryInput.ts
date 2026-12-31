@@ -16,6 +16,13 @@ export function parseMissingPage(raw: unknown): number {
   throw new InvalidInputError(`página inválida: "${String(raw)}"`)
 }
 
+/** Absent or blank means no filter. @example parseMissingName(' inazuma ') // 'inazuma' */
+export function parseMissingName(raw: unknown): string {
+  if (raw === undefined) return ''
+  if (typeof raw === 'string') return raw.trim()
+  throw new InvalidInputError(`nome inválido: esperado um só texto, recebido ${JSON.stringify(raw)}`)
+}
+
 const isOneOf = <T extends string>(options: readonly T[], value: unknown): value is T => options.includes(value as T)
 
 const ADD_SHAPE = `esperado { tvdbId, qualityProfileId: inteiros positivos, rootFolderPath: texto não vazio, seriesType: ${SERIES_TYPES.join('|')}, monitor: ${MONITOR_OPTIONS.join('|')}, searchForMissingEpisodes: boolean }`

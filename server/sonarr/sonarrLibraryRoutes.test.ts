@@ -127,6 +127,14 @@ describe('sonarr library routes', () => {
     expect(gateway.calls).toEqual(['listMissing:1'])
   })
 
+  it('missing passes the name filter, and a blank one is no filter', async () => {
+    const gateway = await withSonarr()
+    expect((await call('GET', '/api/sonarr/missing?page=2&nome=%20inazuma%20')).status).toBe(200)
+    expect((await call('GET', '/api/sonarr/missing?nome=%20%20')).status).toBe(200)
+    expect((await call('GET', '/api/sonarr/missing?nome=a&nome=b')).status).toBe(400)
+    expect(gateway.calls).toEqual(['listMissing:2:inazuma', 'listMissing:1'])
+  })
+
   it('bulk episode search answers 202 and rejects invalid bodies', async () => {
     const gateway = await withSonarr()
     expect((await call('POST', '/api/sonarr/episodes/search', { episodeIds: [60, 59] })).status).toBe(202)

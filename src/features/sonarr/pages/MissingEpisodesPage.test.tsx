@@ -55,14 +55,14 @@ describe('MissingEpisodesPage', () => {
     expect(screen.getByRole('button', { name: 'Anterior' })).toBeDisabled()
     fireEvent.click(screen.getByRole('button', { name: 'Próxima' }))
     expect(await screen.findByText('Página 2 de 3')).toBeInTheDocument()
-    expect(api.fetchMissing).toHaveBeenLastCalledWith(2)
+    expect(api.fetchMissing).toHaveBeenLastCalledWith(2, '')
     expect(screen.getByTestId('location')).toHaveTextContent('/sonarr/faltantes?page=2')
   })
 
   it('opens on the page from the url and disables next on the last', async () => {
     renderPage('/sonarr/faltantes?page=3')
     expect(await screen.findByText('Página 3 de 3')).toBeInTheDocument()
-    expect(api.fetchMissing).toHaveBeenCalledWith(3)
+    expect(api.fetchMissing).toHaveBeenCalledWith(3, '')
     expect(screen.getByRole('button', { name: 'Próxima' })).toBeDisabled()
   })
 
@@ -137,5 +137,67 @@ describe('MissingEpisodesPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Buscar The Wire S05E09' }))
     expect(await screen.findByText('falha linha')).toBeInTheDocument()
     expect(screen.getAllByRole('alert')).toHaveLength(3)
+  })
+
+  describe('name filter', () => {
+    const filteredPage = (page: number): MissingPage => ({ ...pageOf(page, [missing(60, 10), missing(59, 9)], 22), filteredEpisodeIds: Array.from({ length: 22 }, (_, index) => 60 - index) })
+    const nameField = () => screen.getByRole('searchbox', { name: 'Filtrar pelo nome da série' })
+
+    beforeEach(() => {
+      vi.mocked(api.fetchMissing).mockImplementation(async (page, name) => (name ? filteredPage(page) : pageOf(page)))
+    })
+
+    it('typing filters from page 1 and keeps the name in the url', async () => {
+      renderPage('/sonarr/faltantes?page=3')
+      await screen.findByText('Página 3 de 3')
+      fireEvent.change(nameField(), { target: { value: 'wire' } })
+      expect(screen.getByTestId('location')).toHaveTextContent('/sonarr/faltantes?nome=wire')
+      expect(await screen.findByText('Página 1 de 2')).toBeInTheDocument()
+      expect(api.fetchMissing).toHaveBeenLastCalledWith(1, 'wire')
+    })
+
+    it('asks the server once per pause, and hides the old results meanwhile', async () => {
+      renderPage()
+      await screen.findByText('Página 1 de 3')
+      for (const value of ['w', 'wi', 'wire']) fireEvent.change(nameField(), { target: { value } })
+      expect(screen.queryByRole('button', { name: 'Buscar todos' })).not.toBeInTheDocument()
+      expect(screen.getByRole('status', { name: 'Carregando' })).toBeInTheDocument()
+      await screen.findByText('Página 1 de 2')
+      expect(vi.mocked(api.fetchMissing).mock.calls).toEqual([[1, ''], [1, 'wire']])
+    })
+
+    it('opens filtered from the url and keeps the name when paging', async () => {
+      renderPage('/sonarr/faltantes?nome=wire')
+      expect(await screen.findByText('Página 1 de 2')).toBeInTheDocument()
+      expect(nameField()).toHaveValue('wire')
+      fireEvent.click(screen.getByRole('button', { name: 'Próxima' }))
+      expect(await screen.findByText('Página 2 de 2')).toBeInTheDocument()
+      expect(screen.getByTestId('location')).toHaveTextContent('/sonarr/faltantes?nome=wire&page=2')
+      expect(api.fetchMissing).toHaveBeenLastCalledWith(2, 'wire')
+    })
+
+    it('search all sends only the filtered episodes, after confirming', async () => {
+      renderPage('/sonarr/faltantes?nome=wire')
+      fireEvent.click(await screen.findByRole('button', { name: 'Buscar todos (22)' }))
+      expect(screen.getByRole('dialog')).toHaveTextContent('Buscar 22 episódios faltantes?')
+      expect(api.searchEpisodes).not.toHaveBeenCalled()
+      fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }))
+      await waitFor(() => expect(api.searchEpisodes).toHaveBeenCalledWith(filteredPage(1).filteredEpisodeIds))
+      expect(api.searchAllMissing).not.toHaveBeenCalled()
+      expect(await screen.findByText('Busca enviada')).toBeInTheDocument()
+    })
+
+    it('a blank name is no filter', async () => {
+      renderPage('/sonarr/faltantes?nome=%20%20')
+      expect(await screen.findByRole('button', { name: 'Buscar todos' })).toBeInTheDocument()
+      expect(api.fetchMissing).toHaveBeenCalledWith(1, '')
+    })
+
+    it('says when no series matches the name', async () => {
+      vi.mocked(api.fetchMissing).mockResolvedValue({ ...pageOf(1, [], 0), filteredEpisodeIds: [] })
+      renderPage('/sonarr/faltantes?nome=xyz')
+      expect(await screen.findByText('Nenhum episódio faltando em série com esse nome')).toBeInTheDocument()
+      expect(nameField()).toHaveValue('xyz')
+    })
   })
 })
