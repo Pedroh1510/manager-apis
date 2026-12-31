@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useToast } from '../../../components/ui/useToast';
 import { getApiErrorMessage } from '../../../lib/apiError';
 import { useServerConfig } from '../../server-config/hooks/useServerConfig';
-import { cancelTranslation, fetchSeriesTranslations, fetchTranslationQueue, fetchTranslatorStatus, retryTranslation } from '../services/api';
+import { cancelTranslation, fetchNothingToTranslate, fetchSeriesTranslations, fetchTranslationQueue, fetchTranslatorStatus, retryTranslation } from '../services/api';
 import type { SeriesTranslation, TranslationQueue } from '../services/types';
 
 const ACTIVE_POLL_MS = 10_000;
@@ -26,6 +26,11 @@ export function useTranslationQueue() {
 		queryFn: fetchTranslationQueue,
 		refetchInterval: ({ state }) => (hasPendingWork(state.data) ? ACTIVE_POLL_MS : IDLE_POLL_MS)
 	});
+}
+
+/** The server looks for new files every 30 min, so the slow poll is plenty. */
+export function useNothingToTranslate() {
+	return useQuery({ queryKey: [...TRANSLATIONS_QUERY_KEY, 'nothing-to-translate'], queryFn: fetchNothingToTranslate, refetchInterval: IDLE_POLL_MS });
 }
 
 /** The server itself asks Ollama at most once a minute. */

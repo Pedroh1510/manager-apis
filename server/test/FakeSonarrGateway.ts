@@ -45,6 +45,10 @@ const sourceKey = (source: ImportSource) => (source.kind === 'download' ? source
  */
 export class FakeSonarrGateway implements SonarrGateway {
   readonly calls: string[] = []
+  /** Thrown by listReleases while set, e.g. an indexer timeout. */
+  releasesError: Error | null = null
+  /** Runs during listReleases, for what changes while a slow search is on. */
+  onListReleases: () => Promise<void> = async () => {}
   private seriesProfiles: Record<number, { title: string; profileId: number }>
 
   constructor(private readonly data: FakeSonarrData = {}) {
@@ -116,6 +120,8 @@ export class FakeSonarrGateway implements SonarrGateway {
 
   async listReleases(query: ReleaseQuery): Promise<ReleaseSummary[]> {
     this.enter(`listReleases:${JSON.stringify(query)}`)
+    if (this.releasesError) throw this.releasesError
+    await this.onListReleases()
     return this.data.releases ?? []
   }
 

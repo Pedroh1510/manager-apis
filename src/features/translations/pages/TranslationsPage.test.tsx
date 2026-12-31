@@ -13,6 +13,13 @@ const QUEUED = { id: 8, title: 'Primal - S01E08 - Coven', seriesId: 1, createdAt
 const FAILED = { id: 5, title: 'Andor - S01E01 - Kassa', seriesId: null, failedAt: '2026-12-30T11:58:00Z', reason: 'connection refused' }
 const COMPLETED = { id: 4, title: 'Primal - S01E06 - Scent', seriesId: 1, completedAt: '2026-12-29T13:02:00Z' }
 
+const KEPT = {
+  id: 900, seriesId: 217, title: 'Chuhai Lips - S01E03', release: '[ToonsHub] Chuhai Lips - 03 (OV)', action: 'kept' as const,
+  reason: 'Nenhum outro lançamento aprovado', checkedAt: '2026-12-31T12:00:00Z',
+}
+const REPLACED = { ...KEPT, id: 901, title: 'Chuhai Lips - S01E06', action: 'replaced' as const }
+const HALF_DONE = { ...KEPT, id: 902, title: 'Chuhai Lips - S01E07', action: 'half_done' as const }
+
 const httpError = (status: number, error: string) => ({ isAxiosError: true, response: { status, data: { error } }, message: 'x' })
 const counter = (label: string) => within(screen.getByRole('region', { name: 'Resumo' })).getByText(label).nextElementSibling?.textContent
 const openTab = (name: RegExp) => fireEvent.click(screen.getByRole('tab', { name }))
@@ -23,6 +30,7 @@ beforeEach(() => {
     queued: [QUEUED], translating: [RUNNING], failed: [FAILED], completed: [COMPLETED], completedTotal: 30, completedLastWeek: 12,
   }))
   vi.mocked(api.fetchTranslatorStatus).mockResolvedValue(translatorStatus())
+  vi.mocked(api.fetchNothingToTranslate).mockResolvedValue([KEPT, REPLACED, HALF_DONE])
 })
 
 afterEach(() => vi.useRealTimers())
@@ -105,6 +113,32 @@ describe('TranslationsPage', () => {
     renderWithProviders(<TranslationsPage />, { route: '/sonarr/traducoes?aba=falhas' })
     expect(await screen.findByText('Nenhuma falha')).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: /Falhas/ })).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('lists the files without anything to translate and what was done', async () => {
+    renderWithProviders(<TranslationsPage />)
+    await screen.findByText(RUNNING.title)
+    expect(api.fetchNothingToTranslate).not.toHaveBeenCalled()
+    openTab(/Sem legenda para traduzir/)
+    expect(screen.getByTestId('location')).toHaveTextContent('?aba=sem-legenda')
+
+    const row = (title: string) => within(screen.getByRole('link', { name: title }).closest('li')!)
+    await screen.findByRole('link', { name: KEPT.title })
+    expect(screen.getByRole('link', { name: KEPT.title })).toHaveAttribute('href', '/sonarr/217')
+    for (const text of [KEPT.release, KEPT.reason, 'Mantido']) expect(row(KEPT.title).getByText(text)).toBeInTheDocument()
+    expect(row(REPLACED.title).getByText('Trocado')).toBeInTheDocument()
+    expect(row(HALF_DONE.title).getByText('Incompleto')).toBeInTheDocument()
+  })
+
+  it('explains an empty or failed list of files without subtitle', async () => {
+    vi.mocked(api.fetchNothingToTranslate).mockResolvedValue([])
+    const empty = renderWithProviders(<TranslationsPage />, { route: '/sonarr/traducoes?aba=sem-legenda' })
+    expect(await screen.findByText('Nenhum episódio sem legenda para traduzir')).toBeInTheDocument()
+    empty.unmount()
+
+    vi.mocked(api.fetchNothingToTranslate).mockRejectedValue(httpError(500, 'registro ilegível'))
+    renderWithProviders(<TranslationsPage />, { route: '/sonarr/traducoes?aba=sem-legenda' })
+    expect(await screen.findByText(/registro ilegível/)).toBeInTheDocument()
   })
 
   it('retries a failure and reads the queue again', async () => {

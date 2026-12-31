@@ -72,7 +72,7 @@ describe('FetchSonarrGateway actions', () => {
   it('lists releases with normalized fields', async () => {
     const gateway = await gatewayFor({
       releases: [
-        { guid: 'g1', indexerId: 3, title: 'Show.S01E03.1080p', indexer: 'Nyaa', quality: { quality: { name: 'WEBDL-1080p' } }, size: 1610612736, seeders: 12, leechers: 3, ageHours: 30.5, approved: true, rejections: [] },
+        { guid: 'g1', indexerId: 3, title: 'Show.S01E03.1080p', indexer: 'Nyaa', quality: { quality: { name: 'WEBDL-1080p' } }, size: 1610612736, seeders: 12, leechers: 3, ageHours: 30.5, approved: true, rejections: [], infoHash: 'ABC' },
         { guid: 'g2', indexerId: 4, title: 'Show.S01E03.480p', indexer: 'Usenet', quality: { quality: { name: 'SDTV' } }, size: 1, ageHours: 100, approved: false, rejections: ['Quality not wanted'] },
       ],
     })
@@ -80,8 +80,8 @@ describe('FetchSonarrGateway actions', () => {
 
     expect(sonarr!.requests.at(-1)?.url).toBe('/api/v3/release?episodeId=11')
     expect(releases).toEqual([
-      { guid: 'g1', indexerId: 3, title: 'Show.S01E03.1080p', indexer: 'Nyaa', quality: 'WEBDL-1080p', size: 1610612736, seeders: 12, leechers: 3, ageHours: 30.5, approved: true, rejections: [] },
-      { guid: 'g2', indexerId: 4, title: 'Show.S01E03.480p', indexer: 'Usenet', quality: 'SDTV', size: 1, seeders: null, leechers: null, ageHours: 100, approved: false, rejections: ['Quality not wanted'] },
+      { guid: 'g1', indexerId: 3, title: 'Show.S01E03.1080p', indexer: 'Nyaa', quality: 'WEBDL-1080p', size: 1610612736, seeders: 12, leechers: 3, ageHours: 30.5, approved: true, rejections: [], infoHash: 'ABC' },
+      { guid: 'g2', indexerId: 4, title: 'Show.S01E03.480p', indexer: 'Usenet', quality: 'SDTV', size: 1, seeders: null, leechers: null, ageHours: 100, approved: false, rejections: ['Quality not wanted'], infoHash: null },
     ])
     await gateway.listReleases({ seriesId: 1, seasonNumber: 2 })
     expect(sonarr!.requests.at(-1)?.url).toBe('/api/v3/release?seriesId=1&seasonNumber=2')

@@ -9,7 +9,11 @@ import { GraphqlAniListGateway } from './anime/anilistGateway.js'
 import { CachedSeasonGateway } from './anime/cachedSeasonGateway.js'
 import { FetchLingarrGateway } from './lingarr/lingarrGateway.js'
 import { createJsonLogger, type LineWriter } from './logger.js'
+import { FileHandledImports } from './nothingToTranslate/handledImports.js'
+import { FetchImportedFilesGateway } from './nothingToTranslate/importedFilesGateway.js'
+import { NothingToTranslateCheck, type NothingToTranslateDeps } from './nothingToTranslate/nothingToTranslateCheck.js'
 import { CtrlQbittorrentGateway } from './qbittorrent/qbittorrentGateway.js'
+import { repeatEvery } from './repeatEvery.js'
 import { FetchSonarrGateway } from './sonarr/sonarrGateway.js'
 import { FetchTdarrGateway } from './tdarr/tdarrGateway.js'
 import { OllamaTranslator } from './translations/translator.js'
@@ -24,6 +28,10 @@ export interface RunningServer {
 /** Uploads of a few GB over the internet outlast Node's 5 min default (decision U4). */
 export const REQUEST_TIMEOUT_MS = 2 * 60 * 60 * 1000
 
+export const CHECK_INTERVAL_MS = 30 * 60 * 1000
+/** Right after a server reboot Sonarr may still be starting. */
+export const FIRST_CHECK_DELAY_MS = 60 * 1000
+
 // dist-server/index.js and server/index.ts both sit one level below the Vite output.
 const STATIC_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist')
 
@@ -31,7 +39,7 @@ const STATIC_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist')
  * Validates env (throws on malformed values), wires the gateway and listens.
  * @example await startServer(process.env)
  */
-export async function startServer(env: ServerEnv, write?: LineWriter): Promise<RunningServer> {
+export async function startServer(env: ServerEnv, write?: LineWriter, { firstCheckDelayMs = FIRST_CHECK_DELAY_MS } = {}): Promise<RunningServer> {
   const config = parseServerConfig(env)
   const logger = createJsonLogger(write)
   const qbittorrent = config.qbittorrent ? new CtrlQbittorrentGateway(config.qbittorrent) : null
@@ -43,14 +51,27 @@ export async function startServer(env: ServerEnv, write?: LineWriter): Promise<R
   const animeIds = new DailyAnimeIdList(config.animeList, logger)
   const lingarr = config.lingarr ? new FetchLingarrGateway(config.lingarr) : null
   const translator = config.translator ? new OllamaTranslator(config.translator) : null
-  const app = createApp({ staticDir: STATIC_DIR, qbittorrent, sonarr, uploads, tdarr, animeSeasons, animeIds, lingarr, translator, logger })
+  const handledImports = new FileHandledImports(config.nothingToTranslate.dataDir)
+  const app = createApp({ staticDir: STATIC_DIR, qbittorrent, sonarr, uploads, tdarr, animeSeasons, animeIds, lingarr, translator, handledImports, logger })
   const server: Server = await new Promise((resolve) => {
     const listening = app.listen(config.port, () => resolve(listening))
   })
   server.requestTimeout = REQUEST_TIMEOUT_MS
   const integrations = { qbittorrent: qbittorrent !== null, sonarr: sonarr !== null, sonarrUpload: uploads !== null, tdarr: tdarr !== null, anilist: true, lingarr: lingarr !== null, translator: translator !== null }
   logger.info('server started', { port: config.port, integrations })
-  return { server, close: () => new Promise((resolve) => server.close(() => resolve())) }
+  const stopCheck = config.sonarr && sonarr && config.nothingToTranslate.isCheckOn
+    ? startNothingToTranslateCheck({ sonarr, files: new FetchImportedFilesGateway(config.sonarr), handled: handledImports, logger }, firstCheckDelayMs)
+    : () => {}
+  const close = () => {
+    stopCheck()
+    return new Promise<void>((resolve) => server.close(() => resolve()))
+  }
+  return { server, close }
+}
+
+function startNothingToTranslateCheck(deps: NothingToTranslateDeps, firstDelayMs: number): () => void {
+  const check = new NothingToTranslateCheck(deps)
+  return repeatEvery(() => check.run(), { firstDelayMs, intervalMs: CHECK_INTERVAL_MS })
 }
 
 /**

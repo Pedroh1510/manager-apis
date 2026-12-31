@@ -140,6 +140,23 @@ describe('startServer', () => {
     expect(body).toEqual({ situations: { 182255: { kind: 'seasonUnmonitored', seriesId: 7, seasonNumber: 2 } } })
   })
 
+  it('checks the imported files only in production and with Sonarr', async () => {
+    const bootWith = async (env: Record<string, string>) => {
+      const sonarr = await FakeSonarrApi.start()
+      const lines: string[] = []
+      const dataDir = mkdtempSync(join(tmpdir(), 'manager-apis-data-'))
+      const running = await startServer({ PORT: String(await freePort()), DATA_DIR: dataDir, SONARR_URL: sonarr.url, SONARR_API_KEY: 'k', ...env }, (line) => lines.push(line), { firstCheckDelayMs: 0 })
+      await new Promise((resolve) => setTimeout(resolve, 150))
+      await running.close()
+      await sonarr.close()
+      return { asked: sonarr.requests.length > 0, rounds: lines.filter((line) => line.includes('nothing to translate round')).length }
+    }
+    expect(await bootWith({ NODE_ENV: 'production' })).toEqual({ asked: true, rounds: 1 })
+    // A dev server may point at the real Sonarr, with a record of its own.
+    expect(await bootWith({ NODE_ENV: 'development' })).toEqual({ asked: false, rounds: 0 })
+    expect(await bootWith({ NODE_ENV: 'production', SONARR_URL: '' })).toEqual({ asked: false, rounds: 0 })
+  })
+
   it('loads a local .env only when the file exists, without overriding the environment', () => {
     const dir = mkdtempSync(join(tmpdir(), 'manager-apis-env-'))
     const file = join(dir, '.env')
