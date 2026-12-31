@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { FOCUS_RING } from '../../../components/ui/focusRing';
-import { BAND_LABEL, BAND_VARIANT, isConflict, scorePercent } from '../lib/coverSuggestions';
+import { BAND_LABEL, BAND_VARIANT, isConflict, matchScore, originLabel, scorePercent } from '../lib/coverSuggestions';
 import { catalogCoverUrl } from '../services/coverUrls';
 import type { CoverSuggestion, CoverSuggestionConflict } from '../services/types';
 import { CompareCoversDialog } from './CompareCoversDialog';
@@ -11,19 +11,21 @@ import { MangaCover } from './MangaCover';
 
 interface SuggestionCardProps {
 	suggestion: CoverSuggestion | CoverSuggestionConflict;
-	pluginName: string;
+	/** Display name of a connector id. */
+	pluginName: (idPlugin: string) => string;
 	isBusy: boolean;
 	onAccept?: () => void;
 	onDismiss: () => void;
 }
 
 /**
- * One catalog candidate: its cover, title, connector, score and band, with
- * accept (omitted for conflicts) and dismiss. The cover opens the comparison.
- * @example <SuggestionCard suggestion={s} pluginName='Nexus Toons' isBusy={false} onAccept={...} onDismiss={...} />
+ * One catalog candidate: its cover, title, connector, origin, score and
+ * band, with accept (omitted for conflicts) and dismiss. The cover opens the comparison.
+ * @example <SuggestionCard suggestion={s} pluginName={(id) => id} isBusy={false} onAccept={...} onDismiss={...} />
  */
 export function SuggestionCard({ suggestion, pluginName, isBusy, onAccept, onDismiss }: SuggestionCardProps) {
 	const [isComparing, setIsComparing] = useState(false);
+	const origin = originLabel(suggestion);
 	return (
 		<li data-testid='suggestion' className='flex items-center gap-3 rounded-md border border-border bg-surface p-2'>
 			<button
@@ -41,7 +43,15 @@ export function SuggestionCard({ suggestion, pluginName, isBusy, onAccept, onDis
 			</button>
 			<div className='min-w-0 flex-1'>
 				<p className='truncate text-sm font-medium text-text'>{suggestion.titlePlugin}</p>
-				<p className='text-xs text-text-muted'>{pluginName}</p>
+				<p className='flex flex-wrap gap-x-1.5 text-xs text-text-muted'>
+					<span>{pluginName(suggestion.idPlugin)}</span>
+					{origin && (
+						<>
+							<span aria-hidden='true'>·</span>
+							<span className='text-text'>{origin}</span>
+						</>
+					)}
+				</p>
 				{isConflict(suggestion) && (
 					<p className='mt-0.5 text-xs text-text-muted'>
 						Já ligado a{' '}
@@ -54,7 +64,7 @@ export function SuggestionCard({ suggestion, pluginName, isBusy, onAccept, onDis
 					</p>
 				)}
 			</div>
-			<span className='font-mono text-sm tabular-nums text-text'>{scorePercent(suggestion.score)}</span>
+			<span className='font-mono text-sm tabular-nums text-text'>{scorePercent(matchScore(suggestion))}</span>
 			<Badge variant={BAND_VARIANT[suggestion.band]}>{BAND_LABEL[suggestion.band]}</Badge>
 			<div className='flex gap-1.5'>
 				{onAccept && (

@@ -3,7 +3,15 @@ import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { FOCUS_RING } from '../../../components/ui/focusRing';
 import { useModalFocus } from '../../../components/ui/useModalFocus';
-import { BAND_LABEL, BAND_VARIANT, isConflict, scorePercent } from '../lib/coverSuggestions';
+import {
+	BAND_LABEL,
+	BAND_VARIANT,
+	coverReferenceOf,
+	isConflict,
+	matchScore,
+	scorePercent,
+	titlePairOf
+} from '../lib/coverSuggestions';
 import { catalogCoverUrl, mangaCoverUrl } from '../services/coverUrls';
 import type { CoverSuggestion, CoverSuggestionConflict } from '../services/types';
 import { MangaCover } from './MangaCover';
@@ -14,7 +22,8 @@ const COVER_HEIGHT = 420;
 
 interface CompareCoversDialogProps {
 	suggestion: CoverSuggestion | CoverSuggestionConflict;
-	pluginName: string;
+	/** Display name of a connector id. */
+	pluginName: (idPlugin: string) => string;
 	isBusy: boolean;
 	/** Omitted for possible duplicates, which can only be dismissed. */
 	onAccept?: () => void;
@@ -24,8 +33,9 @@ interface CompareCoversDialogProps {
 
 /**
  * Real-size covers of a suggestion side by side (stacked on phones), so the
- * user can decide by looking. Mount it to open; deciding also closes it.
- * @example {isOpen && <CompareCoversDialog suggestion={s} pluginName='Nexus Toons' isBusy={false} onDismiss={...} onClose={...} />}
+ * user can decide by looking: the registered cover that matched, the catalog
+ * item and, for possible duplicates, the manga it is linked to. Mount it to open; deciding also closes it.
+ * @example {isOpen && <CompareCoversDialog suggestion={s} pluginName={(id) => id} isBusy={false} onDismiss={...} onClose={...} />}
  */
 export function CompareCoversDialog({ suggestion, pluginName, isBusy, onAccept, onDismiss, onClose }: CompareCoversDialogProps) {
 	const titleId = useId();
@@ -53,7 +63,7 @@ export function CompareCoversDialog({ suggestion, pluginName, isBusy, onAccept, 
 					<h2 id={titleId} className='text-sm font-semibold text-text'>
 						Comparar capas
 					</h2>
-					<span className='font-mono text-sm tabular-nums text-text'>{scorePercent(suggestion.score)}</span>
+					<span className='font-mono text-sm tabular-nums text-text'>{scorePercent(matchScore(suggestion))}</span>
 					<Badge variant={BAND_VARIANT[suggestion.band]}>{BAND_LABEL[suggestion.band]}</Badge>
 					<button
 						type='button'
@@ -64,20 +74,23 @@ export function CompareCoversDialog({ suggestion, pluginName, isBusy, onAccept, 
 						✕
 					</button>
 				</header>
-				<div
-					className={`flex flex-col items-center gap-5 overflow-y-auto p-5 ${
-						hasThreeCovers ? 'lg:flex-row lg:items-start lg:gap-4' : 'md:flex-row md:items-start'
-					}`}
-				>
-					<ComparedCover src={mangaCoverUrl(suggestion.idManga)} title={suggestion.title} origin='Mangá cadastrado' />
-					<ComparedCover
-						src={catalogCoverUrl(suggestion.idPlugin, suggestion.idMangaPlugin)}
-						title={suggestion.titlePlugin}
-						origin={pluginName}
-					/>
-					{hasThreeCovers && (
-						<ComparedCover src={mangaCoverUrl(suggestion.conflictIdManga)} title={suggestion.conflictTitle} origin='Já ligado a' />
-					)}
+				<div className='overflow-y-auto p-5'>
+					<div
+						className={`flex flex-col items-center gap-5 ${
+							hasThreeCovers ? 'lg:flex-row lg:items-start lg:gap-4' : 'md:flex-row md:items-start'
+						}`}
+					>
+						<ReferenceCover suggestion={suggestion} pluginName={pluginName} />
+						<ComparedCover
+							src={catalogCoverUrl(suggestion.idPlugin, suggestion.idMangaPlugin)}
+							title={suggestion.titlePlugin}
+							origin={pluginName(suggestion.idPlugin)}
+						/>
+						{hasThreeCovers && (
+							<ComparedCover src={mangaCoverUrl(suggestion.conflictIdManga)} title={suggestion.conflictTitle} origin='Já ligado a' />
+						)}
+					</div>
+					<ComparedTitles suggestion={suggestion} />
 				</div>
 				<footer className='flex justify-end gap-2 border-t border-border px-5 py-3'>
 					<Button variant={onAccept ? 'ghost' : 'secondary'} disabled={isBusy} onClick={decide(onDismiss)}>
@@ -94,13 +107,68 @@ export function CompareCoversDialog({ suggestion, pluginName, isBusy, onAccept, 
 	);
 }
 
-function ComparedCover({ src, title, origin }: { src: string; title: string; origin: string }) {
+function ReferenceCover({ suggestion, pluginName }: Pick<CompareCoversDialogProps, 'suggestion' | 'pluginName'>) {
+	const reference = coverReferenceOf(suggestion);
+	if (reference.kind === 'link') {
+		return (
+			<ComparedCover
+				src={catalogCoverUrl(reference.idPlugin, reference.idMangaPlugin)}
+				title={suggestion.title}
+				origin={`Capa do ${pluginName(reference.idPlugin)}`}
+			/>
+		);
+	}
+	return (
+		<ComparedCover
+			src={mangaCoverUrl(suggestion.idManga)}
+			title={suggestion.title}
+			origin='Capa do mangá'
+			warning={reference.kind === 'unregistered' ? 'Referência não registrada' : undefined}
+		/>
+	);
+}
+
+/** The pair of titles behind the title similarity; nothing when not recorded. */
+function ComparedTitles({ suggestion }: { suggestion: CoverSuggestion }) {
+	const headingId = useId();
+	const pair = titlePairOf(suggestion);
+	if (!pair) return null;
+	return (
+		// w-0 + min-w-full: long titles wrap instead of widening the dialog.
+		<section aria-labelledby={headingId} className='mt-5 w-0 min-w-full border-t border-border pt-4'>
+			<div className='flex items-baseline gap-3'>
+				<h3 id={headingId} className='text-xs font-semibold text-text'>
+					Títulos comparados
+				</h3>
+				{suggestion.titleSimilarity != null && (
+					<span className='font-mono text-xs tabular-nums text-text'>{scorePercent(suggestion.titleSimilarity)}</span>
+				)}
+			</div>
+			<dl className='mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm'>
+				<dt className='text-text-muted'>Referência</dt>
+				<dd className='break-words text-text'>{pair.reference}</dd>
+				<dt className='text-text-muted'>Catálogo</dt>
+				<dd className='break-words text-text'>{pair.matched}</dd>
+			</dl>
+		</section>
+	);
+}
+
+interface ComparedCoverProps {
+	src: string;
+	title: string;
+	origin: string;
+	warning?: string;
+}
+
+function ComparedCover({ src, title, origin, warning }: ComparedCoverProps) {
 	return (
 		<figure className='max-w-full shrink-0' style={{ width: COVER_WIDTH }}>
 			<MangaCover src={src} title={title} width={COVER_WIDTH} height={COVER_HEIGHT} fit='scale-down' className='max-w-full' />
 			<figcaption className='mt-2'>
 				<p className='text-xs text-text-muted'>{origin}</p>
 				<p className='break-words text-sm font-medium text-text'>{title}</p>
+				{warning && <p className='mt-0.5 text-xs text-warning'>{warning}</p>}
 			</figcaption>
 		</figure>
 	);

@@ -144,6 +144,25 @@ describe('SuggestionsPage', () => {
     expect(section.queryByRole('button', { name: 'Aceitar' })).not.toBeInTheDocument()
   })
 
+  it('shows what made each suggestion appear', async () => {
+    vi.mocked(api.fetchCoverSuggestions).mockResolvedValue({
+      suggestions: [
+        suggestion(1, { origin: 'cover' }),
+        suggestion(2, { origin: 'title', score: null, titleSimilarity: 0.94 }),
+        suggestion(3, { origin: 'both' }),
+      ],
+      conflicts: [{ ...conflict, origin: 'cover' }],
+    })
+    renderPage()
+    await screen.findByText('Candidato 1')
+
+    expect(cardTitled('Candidato 1').getByText('Capa')).toBeInTheDocument()
+    expect(cardTitled('Candidato 2').getByText('Título')).toBeInTheDocument()
+    expect(cardTitled('Candidato 2').getByText('94%')).toBeInTheDocument()
+    expect(cardTitled('Candidato 3').getByText('Capa + título')).toBeInTheDocument()
+    expect(cardTitled('Duplicado').getByText('Capa')).toBeInTheDocument()
+  })
+
   it('retries after a failed load', async () => {
     vi.mocked(api.fetchCoverSuggestions)
       .mockRejectedValueOnce(new Error('Network Error'))
@@ -261,5 +280,57 @@ describe('SuggestionsPage cover comparison', () => {
     await userEvent.click(dialog.getByRole('button', { name: 'Recusar' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     await waitFor(() => expect(api.dismissCoverSuggestion).toHaveBeenCalledWith(30))
+  })
+
+  const LINK_REFERENCE = {
+    origin: 'cover',
+    coverReferenceType: 'link',
+    coverReferenceIdPlugin: 'mangeek',
+    coverReferenceIdMangaPlugin: 'solo/leveling',
+  } as const
+  const LINK_COVER = `${API}/mangas/mangeek/cover/${encodeURIComponent('solo/leveling')}`
+  const openWith = (overrides: Partial<CoverSuggestion>) =>
+    openComparison('Candidato 1', { suggestions: [suggestion(1, overrides)], conflicts: [] })
+
+  it('shows the connector cover that matched instead of the fixed one', async () => {
+    const dialog = await openWith(LINK_REFERENCE)
+
+    expect(srcs(dialog)).toEqual([LINK_COVER, `${API}/mangas/nexustoons/cover/item-1`])
+    expect(dialog.getByText('Capa do Mangeek')).toBeInTheDocument()
+    expect(dialog.queryByText('Referência não registrada')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['the manga cover matched', { origin: 'cover', coverReferenceType: 'manga' }],
+    ['only the title matched', { origin: 'title', score: null, coverReferenceType: null }],
+  ] as const)('shows the fixed cover without a warning when %s', async (_, overrides) => {
+    const dialog = await openWith(overrides)
+
+    expect(srcs(dialog)[0]).toBe(`${API}/mangas/adm/7/cover`)
+    expect(dialog.getByText('Capa do mangá')).toBeInTheDocument()
+    expect(dialog.queryByText('Referência não registrada')).not.toBeInTheDocument()
+  })
+
+  it('warns when an older suggestion has no reference', async () => {
+    const dialog = await openSuggestion()
+
+    expect(srcs(dialog)[0]).toBe(`${API}/mangas/adm/7/cover`)
+    expect(dialog.getByText('Referência não registrada')).toBeInTheDocument()
+    expect(dialog.queryByRole('region', { name: 'Títulos comparados' })).not.toBeInTheDocument()
+  })
+
+  it('shows the compared titles with their similarity', async () => {
+    const dialog = await openWith({ ...LINK_REFERENCE, referenceTitle: 'Ore dake Level Up', matchedTitle: 'Level Up Sozinho', titleSimilarity: 0.42 })
+
+    const titles = within(dialog.getByRole('region', { name: 'Títulos comparados' }))
+    for (const text of ['Ore dake Level Up', 'Level Up Sozinho', '42%']) {
+      expect(titles.getByText(text)).toBeInTheDocument()
+    }
+  })
+
+  it('puts the matched reference first in a possible duplicate', async () => {
+    const dialog = await openComparison('Duplicado', { suggestions: [], conflicts: [{ ...conflict, ...LINK_REFERENCE }] })
+
+    expect(srcs(dialog)).toEqual([LINK_COVER, `${API}/mangas/nexustoons/cover/item-30`, `${API}/mangas/adm/12/cover`])
   })
 })

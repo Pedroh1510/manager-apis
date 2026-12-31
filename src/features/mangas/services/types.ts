@@ -145,6 +145,8 @@ export interface MissingChapter {
 
 export type CoverSuggestionBand = 'strong' | 'possible';
 
+export type CoverSuggestionOrigin = 'cover' | 'title' | 'both';
+
 export interface CoverSuggestion {
 	idSuggestion: number;
 	idManga: number;
@@ -152,9 +154,19 @@ export interface CoverSuggestion {
 	idPlugin: string;
 	idMangaPlugin: string;
 	titlePlugin: string;
-	score: number;
+	/** Best cover similarity; null when only the title matched. */
+	score: number | null;
 	band: CoverSuggestionBand;
-	titleSimilarity: number;
+	origin?: CoverSuggestionOrigin;
+	titleSimilarity: number | null;
+	/** Which registered cover matched; absent or null in older suggestions and in title-only ones. */
+	coverReferenceType?: 'link' | 'manga' | null;
+	/** Connector link that owns the matched cover, only when the type is `link`. */
+	coverReferenceIdPlugin?: string | null;
+	coverReferenceIdMangaPlugin?: string | null;
+	/** Pair of titles behind `titleSimilarity`, as originally written. */
+	referenceTitle?: string | null;
+	matchedTitle?: string | null;
 }
 
 export interface CoverSuggestionConflict extends CoverSuggestion {
