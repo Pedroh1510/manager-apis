@@ -8,12 +8,12 @@ import { useServerConfig } from '../../server-config/hooks/useServerConfig';
 import { AlternateTitlesLine } from '../components/AlternateTitlesLine';
 import { DeleteDialog } from '../components/DeleteDialog';
 import type { SeriesRowActions } from '../components/EpisodesTable';
+import { LanguageModeSelect } from '../components/LanguageModeSelect';
 import { ReleasesDrawer } from '../components/ReleasesDrawer';
 import { SeasonSection } from '../components/SeasonSection';
 import { SeriesPoster } from '../components/SeriesPoster';
 import { SeriesStatusBadge } from '../components/SeriesStatusBadge';
 import { SonarrError } from '../components/SonarrError';
-import { TranslationSwitch } from '../components/TranslationSwitch';
 import { useDeleteFromDisk } from '../hooks/useDeleteFromDisk';
 import { useSeriesDetail } from '../hooks/useSeries';
 import { useSeriesActions, type ActionTarget } from '../hooks/useSeriesActions';
@@ -89,7 +89,7 @@ function SeriesHeader({ series, isDeleting, onDelete }: SeriesHeaderProps) {
 				</p>
 				<div className='flex flex-wrap items-center gap-x-4 gap-y-2'>
 					<UploadShortcut seriesId={series.id} />
-					<TranslationSwitch seriesId={series.id} />
+					<LanguageModeSelect seriesId={series.id} />
 					<Button size='sm' variant='ghost' disabled={isDeleting} onClick={onDelete}>
 						Apagar série
 					</Button>

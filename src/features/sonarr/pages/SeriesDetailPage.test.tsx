@@ -10,6 +10,7 @@ import * as configApi from '../../server-config/services/api'
 vi.mock('../services/api', async (importOriginal) => ({
   ...(await importOriginal<typeof api>()),
   fetchSeriesDetail: vi.fn(),
+  fetchLanguageMode: vi.fn().mockResolvedValue({ mode: 'subtitled', warning: null, canRetry: false }),
 }))
 vi.mock('../../server-config/services/api')
 

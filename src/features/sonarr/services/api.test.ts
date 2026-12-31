@@ -1,20 +1,22 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { serverHttp } from '../../../lib/http'
-import { deleteEpisodeFile, deleteSeasonFiles, deleteSeries, fetchSeriesTranslation, setSeriesTranslation } from './api'
+import { deleteEpisodeFile, deleteSeasonFiles, deleteSeries, fetchLanguageMode, setLanguageMode } from './api'
 
 afterEach(() => vi.restoreAllMocks())
 
-describe('series translation requests', () => {
-  it('reads the state from the lingarr route', async () => {
-    const get = vi.spyOn(serverHttp, 'get').mockResolvedValue({ data: { state: 'off' } })
-    expect(await fetchSeriesTranslation(7)).toEqual({ state: 'off' })
-    expect(get).toHaveBeenCalledWith('/lingarr/series/7')
+describe('language mode requests', () => {
+  const saved = { mode: 'dubbed', warning: null, canRetry: false }
+
+  it('reads the mode of a series', async () => {
+    const get = vi.spyOn(serverHttp, 'get').mockResolvedValue({ data: saved })
+    expect(await fetchLanguageMode(7)).toEqual(saved)
+    expect(get).toHaveBeenCalledWith('/language-mode/series/7')
   })
 
-  it('sends enabled and resolves to the saved state', async () => {
-    const put = vi.spyOn(serverHttp, 'put').mockResolvedValue({ data: { state: 'on' } })
-    expect(await setSeriesTranslation(7, true)).toEqual({ state: 'on' })
-    expect(put).toHaveBeenCalledWith('/lingarr/series/7', { enabled: true })
+  it('sends the mode and resolves to the saved state', async () => {
+    const put = vi.spyOn(serverHttp, 'put').mockResolvedValue({ data: saved })
+    expect(await setLanguageMode(7, 'dubbed')).toEqual(saved)
+    expect(put).toHaveBeenCalledWith('/language-mode/series/7', { mode: 'dubbed' })
   })
 })
 

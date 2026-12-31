@@ -3,8 +3,8 @@ import { join } from 'node:path'
 import type { AnimeSeasonGateway } from './anime/anilistGateway.js'
 import type { AnimeIdSource } from './anime/animeIdList.js'
 import { createAnimeSeasonRoutes } from './anime/animeSeasonRoutes.js'
+import { createLanguageModeRoutes } from './languageMode/languageModeRoutes.js'
 import type { LingarrGateway } from './lingarr/lingarrGateway.js'
-import { createLingarrRoutes } from './lingarr/lingarrRoutes.js'
 import type { JsonLogger } from './logger.js'
 import type { QbittorrentGateway } from './qbittorrent/qbittorrentGateway.js'
 import { createQbittorrentRoutes } from './qbittorrent/qbittorrentRoutes.js'
@@ -57,7 +57,7 @@ export function createApp(deps: AppDeps): Express {
   app.use('/api/sonarr', createSonarrRoutes(deps.sonarr, deps.logger, deps.uploads?.dir ?? null))
   app.use('/api/tdarr', createTdarrRoutes(deps.tdarr, deps.logger))
   app.use('/api/anime', createAnimeSeasonRoutes({ gateway: deps.animeSeasons, animeIds: deps.animeIds, sonarr: deps.sonarr, logger: deps.logger }))
-  app.use('/api/lingarr', createLingarrRoutes(deps.lingarr, deps.sonarr, deps.logger))
+  app.use('/api/language-mode', createLanguageModeRoutes(deps.sonarr, deps.lingarr, deps.logger))
   app.use('/api', (req, res) => {
     const path = req.originalUrl.split('?')[0]
     res.status(404).json({ error: `rota não encontrada: ${req.method} ${path}` })

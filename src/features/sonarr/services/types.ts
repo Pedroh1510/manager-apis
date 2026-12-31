@@ -38,8 +38,16 @@ export interface SeasonDetail {
 	episodes: EpisodeDetail[];
 }
 
-/** `GET /api/lingarr/series/:id`; `unavailable` when Lingarr has not synced the series yet. */
-export type SeriesTranslation = { state: 'on' | 'off' } | { state: 'unavailable'; message: string };
+export type LanguageMode = 'subtitled' | 'translated' | 'dubbed';
+
+/** `GET` and `PUT /api/language-mode/series/:id` */
+export interface SeriesLanguageMode {
+	/** null when the Sonarr profile of the series maps to no mode; `warning` says which one. */
+	mode: LanguageMode | null;
+	warning: string | null;
+	/** Saving the same mode again may clear the warning. */
+	canRetry: boolean;
+}
 
 /** One alternate name across its seasons; `seasonNumbers: []` means the whole series. */
 export interface AlternateTitle {
