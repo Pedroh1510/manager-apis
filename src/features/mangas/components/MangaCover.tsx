@@ -27,14 +27,20 @@ interface MangaCoverProps {
 	/** `scale-down` shows the whole image and never enlarges it. */
 	fit?: keyof typeof FIT_CLASS;
 	className?: string;
+	/** Called when the image fails, so the parent can show another one. */
+	onFail?: () => void;
 }
 
 /**
  * Lazy cover image that falls back to the title initials when it fails.
  * @example <MangaCover src={mangaCoverUrl(7)} title='Black Clover' width={32} height={45} />
  */
-export function MangaCover({ src, title, width = 48, height = 68, isDecorative = false, fit = 'cover', className = '' }: MangaCoverProps) {
+export function MangaCover({ src, title, width = 48, height = 68, isDecorative = false, fit = 'cover', className = '', onFail }: MangaCoverProps) {
 	const [hasFailed, setHasFailed] = useState(false);
+	const handleError = () => {
+		setHasFailed(true);
+		onFail?.();
+	};
 	const sizeCls = `shrink-0 rounded-sm border border-border bg-surface-raised ${className}`;
 	if (hasFailed) {
 		return (
@@ -56,7 +62,7 @@ export function MangaCover({ src, title, width = 48, height = 68, isDecorative =
 			width={width}
 			height={height}
 			loading='lazy'
-			onError={() => setHasFailed(true)}
+			onError={handleError}
 			style={{ width, height }}
 			className={`${sizeCls} ${FIT_CLASS[fit]}`}
 		/>

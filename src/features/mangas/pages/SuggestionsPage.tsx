@@ -18,6 +18,7 @@ export function SuggestionsPage() {
 	const actions = useCoverSuggestions();
 	const { data: plugins } = usePlugins();
 	const pluginName = (id: string) => plugins?.find((plugin) => plugin?.id === id)?.name || id;
+	const isConnectorOff = (id: string) => plugins?.find((plugin) => plugin?.id === id)?.enabled === false;
 
 	return (
 		<div className='mx-auto max-w-4xl'>
@@ -25,12 +26,18 @@ export function SuggestionsPage() {
 				<h1 className='text-xl font-semibold tracking-tight text-text'>Sugestões</h1>
 				<p className='mt-0.5 text-xs text-text-muted'>Conectores faltantes encontrados pela semelhança da capa</p>
 			</header>
-			<SuggestionsBody actions={actions} pluginName={pluginName} />
+			<SuggestionsBody actions={actions} pluginName={pluginName} isConnectorOff={isConnectorOff} />
 		</div>
 	);
 }
 
-function SuggestionsBody({ actions, pluginName }: { actions: Actions; pluginName: (id: string) => string }) {
+interface SuggestionsBodyProps {
+	actions: Actions;
+	pluginName: (id: string) => string;
+	isConnectorOff: (id: string) => boolean;
+}
+
+function SuggestionsBody({ actions, pluginName, isConnectorOff }: SuggestionsBodyProps) {
 	const { suggestions: query, accept, dismiss } = actions;
 	if (query.isLoading) return <TablePlaceholder />;
 	if (query.isError) {
@@ -54,6 +61,7 @@ function SuggestionsBody({ actions, pluginName }: { actions: Actions; pluginName
 							key={suggestion.idSuggestion}
 							suggestion={suggestion}
 							pluginName={pluginName}
+							isConnectorOff={isConnectorOff}
 							isBusy={isBusy}
 							onAccept={() => accept.mutate(suggestion)}
 							onDismiss={() => dismiss.mutate(suggestion)}
@@ -72,6 +80,7 @@ function SuggestionsBody({ actions, pluginName }: { actions: Actions; pluginName
 								key={conflict.idSuggestion}
 								suggestion={conflict}
 								pluginName={pluginName}
+								isConnectorOff={isConnectorOff}
 								isBusy={isBusy}
 								onDismiss={() => dismiss.mutate(conflict)}
 							/>
