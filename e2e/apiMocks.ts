@@ -1,20 +1,26 @@
-import type { Page } from '@playwright/test';
+import type { Page, Route } from '@playwright/test';
+import type { BlockedChapter, ConnectorSwitch, CoverSuggestionsResponse, MangaConnectorSummary, MangaListItem, Plugin } from '../src/features/mangas/services/types';
+import type { ServerConfig } from '../src/features/server-config/services/api';
 
 export const MANGAS_API = process.env.VITE_MANGAS_API_URL ?? 'http://localhost:3001';
 export const RSS_API = process.env.VITE_RSS_API_URL ?? 'http://localhost:3033';
 
-const connector = (idMangaConnector: number, idPlugin: string, isActive: boolean, titlePlugin: string) => ({
+const connector = (idMangaConnector: number, idPlugin: string, isActive: boolean, titlePlugin: string): MangaConnectorSummary => ({
 	idMangaConnector,
 	idPlugin,
 	titlePlugin,
-	isActive
+	isActive,
+	connectorEnabled: true,
+	connectorDisabledAt: null,
+	connectorDisabledReason: null
 });
 
-const manga = (idManga: number, title: string, connectors: ReturnType<typeof connector>[]) => ({
+const manga = (idManga: number, title: string, connectors: MangaConnectorSummary[]): MangaListItem => ({
 	idManga,
 	title,
 	createdAt: '2026-10-01T10:00:00.000Z',
 	updatedAt: '2026-10-01T10:00:00.000Z',
+	altTitles: [],
 	connectors
 });
 
@@ -37,6 +43,18 @@ export const CHAPTERS = [
 export const MISSING_CHAPTERS = [
 	{ id: 'b-4', title: 'Capítulo 4', volume: 4, idMangaConnector: 1 },
 	{ id: 'b-5', title: 'Capítulo 5', volume: 5, idMangaConnector: 1 }
+];
+
+export const BLOCKED_CHAPTERS: BlockedChapter[] = [
+	{
+		idBlockedChapter: 1,
+		idMangaConnector: 2,
+		idPlugin: 'tcb',
+		idChapterPlugin: 'tcb-2',
+		volume: '2.0000',
+		reason: 'Páginas trocadas',
+		createdAt: '2026-10-01T12:00:00.000Z'
+	}
 ];
 
 const counts = (active: number, waiting: number, delayed: number, failed: number) => ({
@@ -78,10 +96,31 @@ export const RSS_ITEMS = [
 	{ title: '[SubsPlease] Kagurabachi - 03 (1080p)', pubDate: '2026-10-04T22:15:00.000Z' }
 ];
 
-export const PLUGINS = [
-	{ id: 'mangeek', name: 'Mangeek' },
-	{ id: 'tcb', name: 'TCB Scans' }
+export const PLUGINS: Plugin[] = [
+	{ id: 'mangeek', name: 'Mangeek', url: 'https://mangeek.test', enabled: true },
+	{ id: 'tcb', name: 'TCB Scans', url: 'https://tcb.test', enabled: true }
 ];
+
+export const CONNECTOR_SWITCHES: ConnectorSwitch[] = [
+	{ id: 'mangeek', url: 'https://mangeek.test', enabled: true, disabledAt: null, disabledReason: null, activeLinks: 2 },
+	{ id: 'tcb', url: 'https://tcb.test', enabled: true, disabledAt: null, disabledReason: null, activeLinks: 3 },
+	{ id: 'wicomix', url: 'https://wicomix.test', enabled: false, disabledAt: '2026-09-28T14:00:00.000Z', disabledReason: 'paywall', activeLinks: 0 }
+];
+
+const NO_COVER_SUGGESTIONS: CoverSuggestionsResponse = { suggestions: [], conflicts: [] };
+
+const NO_INTEGRATIONS: ServerConfig = { qbittorrent: false, sonarr: false, sonarrUpload: false, tdarr: false, anilist: false, lingarr: false };
+
+/**
+ * A route nobody mocked fails by name. Answering 200 with `{}` made screens that
+ * expect a list crash with "items.map is not a function", hiding the missing mock.
+ */
+function rejectUnmocked(route: Route): Promise<void> {
+	const { pathname } = new URL(route.request().url());
+	const error = `rota sem mock em e2e/apiMocks.ts: ${route.request().method()} ${pathname}`;
+	console.error(`[e2e] ${error}`);
+	return route.fulfill({ status: 501, json: { error } });
+}
 
 /**
  * Answers every API call the screens make with fixed data.
@@ -98,7 +137,12 @@ export async function mockApis(page: Page) {
 		if (pathname === '/mangas/plugins') return route.fulfill({ json: PLUGINS });
 		if (/^\/mangas\/adm\/\d+\/chapters\/missing$/.test(pathname)) return route.fulfill({ json: MISSING_CHAPTERS });
 		if (/^\/mangas\/adm\/\d+\/chapters$/.test(pathname)) return route.fulfill({ json: CHAPTERS });
-		return route.fulfill({ json: {} });
+		if (/^\/mangas\/adm\/\d+\/blocked-chapters$/.test(pathname)) return route.fulfill({ json: BLOCKED_CHAPTERS });
+		if (pathname === '/mangas/adm/connector-switches') return route.fulfill({ json: CONNECTOR_SWITCHES });
+		if (pathname === '/mangas/adm/suggestions') return route.fulfill({ json: NO_COVER_SUGGESTIONS });
+		// No cover stored: the screens fall back to the initials.
+		if (/^\/mangas\/adm\/\d+\/cover$/.test(pathname)) return route.fulfill({ status: 404, body: '' });
+		return rejectUnmocked(route);
 	});
 	await page.route(`${RSS_API}/**`, (route) => {
 		const { pathname } = new URL(route.request().url());
@@ -108,10 +152,16 @@ export async function mockApis(page: Page) {
 			});
 		if (pathname === '/queues-summary') return route.fulfill({ json: RSS_QUEUES });
 		if (pathname === '/adm/torrents') return route.fulfill({ json: TORRENTS });
+		if (pathname === '/adm/torrents/concluded') return route.fulfill({ json: TORRENTS.filter(({ progress }) => progress === 1) });
 		if (pathname === '/rss/json') return route.fulfill({ json: RSS_ITEMS });
 		if (pathname === '/rss' && route.request().method() === 'POST')
 			return route.fulfill({ status: 409, json: { statusCode: 409, message: 'Torrent with title already exists', error: 'Conflict' } });
 		if (pathname.startsWith('/queues')) return route.fulfill({ contentType: 'text/html', body: BULL_BOARD_PLACEHOLDER });
-		return route.fulfill({ json: [] });
+		return rejectUnmocked(route);
+	});
+	await page.route((url) => url.pathname.startsWith('/api/'), (route) => {
+		const { pathname } = new URL(route.request().url());
+		if (pathname === '/api/config') return route.fulfill({ json: NO_INTEGRATIONS });
+		return rejectUnmocked(route);
 	});
 }
