@@ -108,11 +108,15 @@ describe('parseServerConfig', () => {
     expect(() => parseServerConfig({ DATA_DIR: 'data' })).toThrow('DATA_DIR inválida: "data", esperado caminho absoluto')
   })
 
-  it('the check of imported files needs production and sonarr, and shares DATA_DIR', () => {
+  it('the check of imported files needs SCHEDULED_ROUNDS=on and sonarr, and shares DATA_DIR', () => {
     const sonarr = { SONARR_URL: 'http://sonarr:8989', SONARR_API_KEY: 'k' }
     const read = (env: Record<string, string>) => parseServerConfig(env).nothingToTranslate
-    expect(read({ ...sonarr, NODE_ENV: 'production', DATA_DIR: '/app/data' })).toEqual({ dataDir: '/app/data', isCheckOn: true })
-    expect([read(sonarr).isCheckOn, read({ NODE_ENV: 'production' }).isCheckOn]).toEqual([false, false])
+    expect(read({ ...sonarr, SCHEDULED_ROUNDS: 'on', DATA_DIR: '/app/data' })).toEqual({ dataDir: '/app/data', isCheckOn: true })
+    expect([read(sonarr).isCheckOn, read({ SCHEDULED_ROUNDS: 'on' }).isCheckOn]).toEqual([false, false])
+    // Coolify starts the production container with NODE_ENV=development, so NODE_ENV says nothing here.
+    expect(read({ ...sonarr, SCHEDULED_ROUNDS: 'on', NODE_ENV: 'development' }).isCheckOn).toBe(true)
+    expect(read({ ...sonarr, NODE_ENV: 'production' }).isCheckOn).toBe(false)
+    expect(() => read({ ...sonarr, SCHEDULED_ROUNDS: 'true' })).toThrow('SCHEDULED_ROUNDS inválida: "true", esperado on ou ausente')
   })
 
   it('translator is off without TRADUTOR_URL', () => {

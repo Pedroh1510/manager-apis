@@ -53,7 +53,10 @@ export interface ServerConfig {
 export interface NothingToTranslateConfig {
   /** Where the record of handled files stays between restarts. */
   dataDir: string
-  /** Only in production: a dev server may point at the real Sonarr, and its own record would repeat what was already done. */
+  /**
+   * Only with SCHEDULED_ROUNDS=on, which the image sets: a dev server may point at the real Sonarr, and its own record
+   * would repeat what was already done. NODE_ENV does not tell them apart: Coolify runs production with `development`.
+   */
   isCheckOn: boolean
 }
 
@@ -90,8 +93,14 @@ const MAX_PORT = 65535
  */
 export function parseServerConfig(env: ServerEnv): ServerConfig {
   const sonarr = parseSonarr(env)
-  const nothingToTranslate = { dataDir: parseDataDir(env), isCheckOn: sonarr !== null && env.NODE_ENV === 'production' }
+  const nothingToTranslate = { dataDir: parseDataDir(env), isCheckOn: parseScheduledRounds(env.SCHEDULED_ROUNDS) && sonarr !== null }
   return { port: parsePort(env.PORT), qbittorrent: parseQbittorrent(env), sonarr, sonarrUpload: parseSonarrUpload(env, sonarr), tdarr: parseTdarr(env), anilist: parseAniList(env), animeList: parseAnimeList(env), lingarr: parseLingarr(env), translator: parseTranslator(env), nothingToTranslate }
+}
+
+function parseScheduledRounds(raw: string | undefined): boolean {
+  if (!raw) return false
+  if (raw === 'on') return true
+  throw new Error(`SCHEDULED_ROUNDS inválida: "${raw}", esperado on ou ausente`)
 }
 
 function parsePort(raw: string | undefined): number {
