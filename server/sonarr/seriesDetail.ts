@@ -104,7 +104,7 @@ export interface SeriesDetail extends Omit<SeriesSummary, 'alternateTitles' | 'a
   seasons: SeasonDetail[]
 }
 
-const SPECIALS_SEASON = 0
+export const SPECIALS_SEASON = 0
 
 /**
  * What the screen shows for an episode; the PR 3 "missing" list reuses this rule.

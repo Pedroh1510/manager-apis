@@ -22,6 +22,7 @@ import {
   MISSING_PAGE_SIZE, MISSING_SCAN_PAGE_SIZE, toFilteredMissingPage, toMissingPage, type MissingPage, type RawMissingEpisode, type RawMissingPage,
 } from './missingEpisodes.js'
 import { orderReleases, toReleaseSummary, type RawRelease, type ReleaseQuery, type ReleaseSummary } from './releases.js'
+import { isWholeSeasonMissing, seasonsFullyAsked, type SeasonSearch } from './seasonSearches.js'
 import {
   buildSeriesDetail,
   toLibrarySeries,
@@ -95,7 +96,9 @@ export interface SonarrGateway {
   addSeries(input: AddSeriesInput): Promise<number>
   /** `seriesName` keeps only the series whose title contains it; absent or empty means every series. */
   listMissing(page: number, seriesName?: string): Promise<MissingPage>
+  /** A season that is missing as a whole is searched as a season, since Sonarr only accepts season packs there. */
   searchEpisodes(episodeIds: number[]): Promise<void>
+  /** Sonarr itself searches by season here whenever a season misses more than one episode. */
   searchAllMissing(): Promise<void>
   listStuckDownloads(): Promise<StuckDownload[]>
   listImportFiles(source: ImportSource): Promise<ImportCandidate[]>
@@ -322,7 +325,7 @@ export class FetchSonarrGateway implements SonarrGateway {
   }
 
   async searchEpisode(episodeId: number): Promise<void> {
-    await this.searchEpisodes([episodeId])
+    await this.sendEpisodeSearch([episodeId])
   }
 
   async searchSeason(seriesId: number, seasonNumber: number): Promise<void> {
@@ -393,6 +396,25 @@ export class FetchSonarrGateway implements SonarrGateway {
   }
 
   async searchEpisodes(episodeIds: number[]): Promise<void> {
+    const seasons = await this.findMissingSeasons(episodeIds)
+    const coveredIds = new Set(seasons.flatMap((season) => season.episodeIds))
+    const otherIds = episodeIds.filter((id) => !coveredIds.has(id))
+    for (const { seriesId, seasonNumber } of seasons) await this.searchSeason(seriesId, seasonNumber)
+    if (otherIds.length) await this.sendEpisodeSearch(otherIds)
+  }
+
+  /** One series at a time: a broad name filter can cover many, and Sonarr answers each in full. */
+  private async findMissingSeasons(episodeIds: number[]): Promise<SeasonSearch[]> {
+    const candidates = seasonsFullyAsked(episodeIds, await this.readAllMissing())
+    const found: SeasonSearch[] = []
+    for (const seriesId of new Set(candidates.map((season) => season.seriesId))) {
+      const episodes = await this.client.getJson<RawEpisode[]>(`/episode?seriesId=${seriesId}`)
+      found.push(...candidates.filter((season) => season.seriesId === seriesId && isWholeSeasonMissing(episodes, season.seasonNumber, this.now())))
+    }
+    return found
+  }
+
+  private async sendEpisodeSearch(episodeIds: number[]): Promise<void> {
     await this.client.request('/command', { method: 'POST', body: { name: 'EpisodeSearch', episodeIds } })
   }
 
