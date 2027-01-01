@@ -42,6 +42,7 @@ The 30-min rounds only run with `SCHEDULED_ROUNDS=on`, which the Docker image se
 | `npm run build` | Production build |
 | `npm run test` | Run tests (watch) |
 | `npm run test -- --run` | Run tests once |
+| `npm run test:visual` | Run the E2E tests: on the dev server locally, on the production bundle (`vite build` + `vite preview`) in CI |
 | `npx tsc --noEmit` | Type check |
 
 ## Features
