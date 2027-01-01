@@ -12,7 +12,7 @@ npm run lint         # ESLint
 npm run test         # Vitest (watch mode)
 npm run test:run     # Vitest (single run)
 npm run coverage     # Coverage report
-npm run test:visual  # Playwright, all e2e/*.spec.ts, APIs mocked (reuses :5173 or starts Vite; the CI job "E2E") -> test-results/visual
+npm run test:visual  # Playwright, all e2e/*.spec.ts, APIs mocked (locally on the dev server, reusing :5173 or starting Vite; in CI, job "E2E", on the production bundle) -> test-results/visual
 npx tsc --noEmit     # Type-check only
 ```
 
@@ -60,7 +60,7 @@ React 19 SPA with two backend APIs: **anime-rss** and **mangas**, served by its 
 
 **Styling:** Tailwind CSS v3 with PostCSS.
 
-**Testing:** Vitest + jsdom + Testing Library. `src/test/setup.ts` imports `@testing-library/jest-dom`. Tests mock axios instances or query hooks directly.
+**Testing:** Vitest + Testing Library, in two projects (`vite.config.ts`): `dom` (jsdom, `src/**/*.test.tsx`; `src/test/setup.ts` imports `@testing-library/jest-dom`) and `node` (every other `.test.ts`, without a DOM; one that needs it goes in `DOM_TS_TESTS`). Tests mock axios instances or query hooks directly.
 
 ## Rules
 
