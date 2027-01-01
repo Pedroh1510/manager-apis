@@ -201,6 +201,17 @@ export async function dismissCoverSuggestion(idSuggestion: number): Promise<void
 	await mangasHttp.post(`/mangas/adm/suggestions/${idSuggestion}/dismiss`);
 }
 
+/** Dismissed suggestions, in no useful order. @example await fetchDismissedCoverSuggestions() */
+export async function fetchDismissedCoverSuggestions(): Promise<CoverSuggestionsResponse> {
+	const { data } = await mangasHttp.get<CoverSuggestionsResponse>('/mangas/adm/suggestions', { params: { status: 'dismissed' } });
+	return data;
+}
+
+/** Makes a dismissed suggestion pending again; 409 when it is not dismissed. @example await restoreCoverSuggestion(3) */
+export async function restoreCoverSuggestion(idSuggestion: number): Promise<void> {
+	await mangasHttp.post(`/mangas/adm/suggestions/${idSuggestion}/restore`);
+}
+
 /** Every connector with its global on/off state. @example await fetchConnectorSwitches() */
 export async function fetchConnectorSwitches(): Promise<ConnectorSwitch[]> {
 	const { data } = await mangasHttp.get<ConnectorSwitch[]>('/mangas/adm/connector-switches');

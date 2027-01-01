@@ -30,7 +30,10 @@ interface CompareCoversDialogProps {
 	isBusy: boolean;
 	/** Omitted for possible duplicates, which can only be dismissed. */
 	onAccept?: () => void;
-	onDismiss: () => void;
+	/** Omitted for dismissed suggestions, which can only be restored. */
+	onDismiss?: () => void;
+	/** Given only for dismissed suggestions. */
+	onRestore?: () => void;
 	onClose: () => void;
 }
 
@@ -47,6 +50,7 @@ export function CompareCoversDialog({
 	isBusy,
 	onAccept,
 	onDismiss,
+	onRestore,
 	onClose
 }: CompareCoversDialogProps) {
 	const titleId = useId();
@@ -104,9 +108,16 @@ export function CompareCoversDialog({
 					<ComparedTitles suggestion={suggestion} />
 				</div>
 				<footer className='flex justify-end gap-2 border-t border-border px-5 py-3'>
-					<Button variant={onAccept ? 'ghost' : 'secondary'} disabled={isBusy} onClick={decide(onDismiss)}>
-						Recusar
-					</Button>
+					{onDismiss && (
+						<Button variant={onAccept ? 'ghost' : 'secondary'} disabled={isBusy} onClick={decide(onDismiss)}>
+							Recusar
+						</Button>
+					)}
+					{onRestore && (
+						<Button variant='secondary' disabled={isBusy} onClick={decide(onRestore)}>
+							Desfazer
+						</Button>
+					)}
 					{onAccept && (
 						<Button variant='primary' disabled={isBusy} onClick={decide(onAccept)}>
 							Aceitar

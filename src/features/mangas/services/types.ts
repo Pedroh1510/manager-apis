@@ -167,6 +167,8 @@ export interface CoverSuggestion {
 	/** Pair of titles behind `titleSimilarity`, as originally written. */
 	referenceTitle?: string | null;
 	matchedTitle?: string | null;
+	/** When it was accepted or dismissed (ISO 8601 UTC); null while pending. */
+	decidedAt?: string | null;
 }
 
 export interface CoverSuggestionConflict extends CoverSuggestion {
