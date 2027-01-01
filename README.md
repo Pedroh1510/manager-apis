@@ -48,3 +48,7 @@ The 30-min rounds only run with `SCHEDULED_ROUNDS=on`, which the Docker image se
 
 - **Anime RSS** — status overview, RSS query, torrent admin
 - **Mangas** — list/add/delete mangas, plugin admin, status overview
+
+## Análise estática (SAST)
+
+`npm run sast` roda a mesma análise do CI, com as regras do [sast-rules](https://github.com/Pedroh1510/sast-rules). Só achado novo reprova; os antigos ficam em `.sast-baseline.json`, que só pode diminuir (`npm run sast -- --update-baseline` depois de corrigir). Falso positivo: `// nosemgrep: <regra> — <motivo>`.

@@ -1,0 +1,115 @@
+{
+  "rulesHash": "cdd3dc27ae34c050a2082eb5021eac85fb8f974ba5385f667114c9c2f5c736a5",
+  "findings": [
+    {
+      "rule": "own-await-in-loop",
+      "path": "server/anime/anilistGateway.ts",
+      "fingerprint": "b1ac2dde7db80b9af5ceb737-0"
+    },
+    {
+      "rule": "own-fs-sync",
+      "path": "server/config.ts",
+      "fingerprint": "ba3a970ddeeff227413fa104-0"
+    },
+    {
+      "rule": "own-fs-sync",
+      "path": "server/config.ts",
+      "fingerprint": "f85830ade9b0706b3a19331f-0"
+    },
+    {
+      "rule": "own-await-in-loop",
+      "path": "server/extractedSubtitles/extractedSubtitleRound.ts",
+      "fingerprint": "b2264aa2adb0847f1adce8c2-0"
+    },
+    {
+      "rule": "own-fs-sync",
+      "path": "server/index.ts",
+      "fingerprint": "c90eb0346c3ad2c7b425f6ab-0"
+    },
+    {
+      "rule": "own-await-in-loop",
+      "path": "server/languageMode/addSeriesWithMode.ts",
+      "fingerprint": "c0cc48c9d5016af1e06d702a-0"
+    },
+    {
+      "rule": "own-await-in-loop",
+      "path": "server/languageMode/addSeriesWithMode.ts",
+      "fingerprint": "0ae1c48acdf4fdc5a5d0470a-0"
+    },
+    {
+      "rule": "own-await-in-loop",
+      "path": "server/languageMode/pendingMarkRound.ts",
+      "fingerprint": "92bf6deb4fbad620b72eaf25-0"
+    },
+    {
+      "rule": "own-await-in-loop",
+      "path": "server/languageMode/pendingMarkRound.ts",
+      "fingerprint": "9e9d8caad3c4e759fa5d5399-0"
+    },
+    {
+      "rule": "own-await-in-loop",
+      "path": "server/lingarr/lingarrGateway.ts",
+      "fingerprint": "45f75c56e62e1c68c0a2897f-0"
+    },
+    {
+      "rule": "own-await-in-loop",
+      "path": "server/nothingToTranslate/nothingToTranslateCheck.ts",
+      "fingerprint": "fde3d071e312d555a3544e2a-0"
+    },
+    {
+      "rule": "own-await-in-loop",
+      "path": "server/nothingToTranslate/nothingToTranslateCheck.ts",
+      "fingerprint": "fde3d071e312d555a3544e2a-1"
+    },
+    {
+      "rule": "own-await-in-loop",
+      "path": "server/nothingToTranslate/nothingToTranslateCheck.ts",
+      "fingerprint": "01ab6b2b884e0fe4f1c638fc-0"
+    },
+    {
+      "rule": "own-await-in-loop",
+      "path": "server/nothingToTranslate/nothingToTranslateCheck.ts",
+      "fingerprint": "01ab6b2b884e0fe4f1c638fc-1"
+    },
+    {
+      "rule": "own-error-without-value",
+      "path": "server/sonarr/sonarrClient.ts",
+      "fingerprint": "841f018d376bda6ca435bbeb-0"
+    },
+    {
+      "rule": "detect-non-literal-regexp",
+      "path": "server/sonarr/sonarrGateway.test.ts",
+      "fingerprint": "151bd1e8318e0de970087319-0"
+    },
+    {
+      "rule": "own-await-in-loop",
+      "path": "server/sonarr/sonarrGateway.ts",
+      "fingerprint": "36bb75abf7cf6a0494549258-0"
+    },
+    {
+      "rule": "unsafe-dynamic-method",
+      "path": "src/components/ui/Toast.test.tsx",
+      "fingerprint": "157b398d92205415b4c0848c-0"
+    },
+    {
+      "rule": "unsafe-dynamic-method",
+      "path": "src/features/mangas/components/ChapterSourcesDrawer.tsx",
+      "fingerprint": "0ae74f20671fb61f64b0e7fe-0"
+    },
+    {
+      "rule": "own-await-in-loop",
+      "path": "src/features/sonarr/hooks/useUploadQueue.ts",
+      "fingerprint": "2ce3d9865d0abd250de97146-0"
+    },
+    {
+      "rule": "unsafe-dynamic-method",
+      "path": "src/features/torrents/lib/arrangeTorrents.ts",
+      "fingerprint": "8dfb8ad3256be19b8b97cd71-0"
+    },
+    {
+      "rule": "own-http-without-timeout",
+      "path": "src/lib/http.ts",
+      "fingerprint": "d37b37ac279c21b774779771-0"
+    }
+  ]
+}
