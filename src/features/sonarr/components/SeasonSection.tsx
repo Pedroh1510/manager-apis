@@ -2,24 +2,27 @@ import { FOCUS_RING } from '../../../components/ui/focusRing';
 import { Toggle } from '../../../components/ui/Toggle';
 import { targetKey, type ActionTarget } from '../hooks/useSeriesActions';
 import { seasonLabel } from '../lib/formatSeries';
-import type { EpisodeDownload, SeasonDetail } from '../services/types';
+import type { EpisodeDownload, EpisodeSubtitles, SeasonDetail } from '../services/types';
 import { DeleteAction, SearchActions } from './ActionIcons';
 import { EpisodesTable, type SeriesRowActions } from './EpisodesTable';
 
 interface SeasonSectionProps {
+	seriesId: number;
 	season: SeasonDetail;
 	isOpen: boolean;
 	onToggle: () => void;
 	/** Downloads of the whole series, by episode id. */
 	downloads: ReadonlyMap<number, EpisodeDownload>;
+	/** Subtitles of the whole series, by episode id. */
+	subtitles: ReadonlyMap<number, EpisodeSubtitles>;
 	actions: SeriesRowActions;
 }
 
 /**
  * Collapsible season: header with counts, monitor switch, search and delete actions; episodes when open.
- * @example <SeasonSection season={season} isOpen onToggle={toggle} downloads={downloads} actions={actions} />
+ * @example <SeasonSection seriesId={1} season={season} isOpen onToggle={toggle} downloads={downloads} subtitles={subtitles} actions={actions} />
  */
-export function SeasonSection({ season, isOpen, onToggle, downloads, actions }: SeasonSectionProps) {
+export function SeasonSection({ seriesId, season, isOpen, onToggle, downloads, subtitles, actions }: SeasonSectionProps) {
 	const title = seasonLabel(season.seasonNumber);
 	const target: ActionTarget = { kind: 'season', seasonNumber: season.seasonNumber };
 	const hasFiles = season.episodes.some((episode) => episode.file);
@@ -62,7 +65,7 @@ export function SeasonSection({ season, isOpen, onToggle, downloads, actions }: 
 					)}
 				</span>
 			</div>
-			{isOpen && <EpisodesTable season={season} downloads={downloads} actions={actions} />}
+			{isOpen && <EpisodesTable seriesId={seriesId} season={season} downloads={downloads} subtitles={subtitles} actions={actions} />}
 		</section>
 	);
 }

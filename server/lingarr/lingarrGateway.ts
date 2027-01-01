@@ -1,3 +1,4 @@
+import { extname } from 'node:path'
 import type { LingarrConfig } from '../config.js'
 import { describeFetchFailure } from '../describeFetchFailure.js'
 import {
@@ -34,6 +35,15 @@ export interface LingarrGateway {
   /** Lingarr queues a copy; the failed request stays in the history. */
   retryTranslation(id: number): Promise<void>
   cancelTranslation(id: number): Promise<void>
+  /** Sonarr episode id -> Lingarr episode id, for one series. */
+  listSeriesEpisodes(series: SeriesRef): Promise<Map<number, number>>
+  /** Queues the translation of an English subtitle file; `episodeId` is Lingarr's. */
+  translateFile(episodeId: number, subtitlePath: string): Promise<void>
+  /**
+   * Makes Lingarr extract the embedded subtitles of one episode and translate the English one; `sonarrEpisodeId` is Sonarr's.
+   * It only queues the job: the translation request shows up after the extraction, and never when there is no text track.
+   */
+  extractAndTranslate(series: SeriesRef, sonarrEpisodeId: number): Promise<void>
 }
 
 /** Any Lingarr failure, with a message safe to return to the browser (502). */
@@ -54,6 +64,12 @@ const SHOWS_PATH = '/api/media/shows'
 const SYNC_SHOWS_PATH = '/api/schedule/job/index/shows'
 const INCLUDE_PATH = '/api/media/include'
 const TRANSLATIONS_PATH = '/api/translationrequest'
+const TRANSLATE_FILE_PATH = '/api/translate/file'
+/** The only call of Lingarr 1.5.0 that extracts the subtitles of a single episode; it ignores the include flag. */
+const SONARR_WEBHOOK_PATH = '/api/webhook/sonarr'
+const SOURCE_LANGUAGE = 'en'
+/** Same code as Lingarr's TARGET_LANGUAGES: it names the file, and Jellyfin only matches `.pt.`. */
+const TARGET_LANGUAGE = 'pt'
 const HTTP_NOT_FOUND = 404
 
 const pathOf = (pathAndQuery: string) => pathAndQuery.split('?')[0]
@@ -63,7 +79,7 @@ interface RawLingarrShow {
   id: number
   sonarrId: number
   includeInTranslation: boolean
-  seasons?: { episodes?: { id: number }[] }[]
+  seasons?: { episodes?: { id: number; sonarrId: number }[] }[]
 }
 
 interface RawPage<T> {
@@ -131,6 +147,26 @@ export class FetchLingarrGateway implements LingarrGateway {
 
   async cancelTranslation(id: number): Promise<void> {
     await this.actOnTranslation(id, 'cancel', 'cancelada', ['queued', 'translating'])
+  }
+
+  async listSeriesEpisodes(series: SeriesRef): Promise<Map<number, number>> {
+    const { seasons = [] } = await this.findShow(series)
+    return new Map(seasons.flatMap(({ episodes = [] }) => episodes).map(({ id, sonarrId }) => [sonarrId, id]))
+  }
+
+  async translateFile(episodeId: number, subtitlePath: string): Promise<void> {
+    await this.request(TRANSLATE_FILE_PATH, {
+      mediaId: episodeId,
+      mediaType: 'Episode',
+      subtitlePath,
+      subtitleFormat: extname(subtitlePath),
+      sourceLanguage: SOURCE_LANGUAGE,
+      targetLanguage: TARGET_LANGUAGE,
+    })
+  }
+
+  async extractAndTranslate({ sonarrId, title }: SeriesRef, sonarrEpisodeId: number): Promise<void> {
+    await this.request(SONARR_WEBHOOK_PATH, { eventType: 'Download', series: { id: sonarrId, title }, episodes: [{ id: sonarrEpisodeId }] })
   }
 
   /** Lingarr would cancel even a finished translation, so the current state is checked first. */

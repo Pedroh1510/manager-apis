@@ -6,7 +6,7 @@ export interface FakeLingarrShow {
   sonarrId: number
   title: string
   includeInTranslation: boolean
-  seasons?: { episodes: { id: number }[] }[]
+  seasons?: { episodes: { id: number; sonarrId?: number }[] }[]
 }
 
 /** Lingarr omits null fields, so everything a request may lack is optional. */
@@ -108,6 +108,8 @@ export class FakeLingarrApi {
     if (call === 'GET /api/translationrequest/requests') return this.requestPage(query)
     const [, detailId] = /^GET \/api\/translationrequest\/(\d+)$/.exec(call) ?? []
     if (detailId) return this.translationRequests.find(({ id }) => id === Number(detailId))
+    if (call === 'POST /api/translate/file') return { jobId: 1 }
+    if (call === 'POST /api/webhook/sonarr') return { message: 'Webhook received and queued for processing' }
     if (call === 'POST /api/translationrequest/cancel') return this.cancel(body)
     if (call === 'POST /api/translationrequest/retry') return this.retry(body)
     return undefined

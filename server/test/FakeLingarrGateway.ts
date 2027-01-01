@@ -6,7 +6,7 @@ import { LingarrGatewayError, LingarrShowNotFoundError, type LingarrGateway, typ
  * @example new FakeLingarrGateway({ translated: { 1: false } })
  */
 export class FakeLingarrGateway implements LingarrGateway {
-  /** `retry:3`, `cancel:4` */
+  /** `retry:3`, `cancel:4`, `file:<lingarr episode>:<path>`, `extract:<series>:<sonarr episode>` */
   readonly actions: string[] = []
   readonly writes: { series: SeriesRef; isTranslated: boolean }[] = []
 
@@ -19,7 +19,7 @@ export class FakeLingarrGateway implements LingarrGateway {
 
   private translated: Record<number, boolean>
 
-  constructor(private readonly data: { translated?: Record<number, boolean>; failWith?: string; translations?: TranslationRequest[]; episodeSeries?: Record<number, number>; actionError?: Error; translatedLines?: Record<number, number>; linesError?: Error } = {}) {
+  constructor(private readonly data: { translated?: Record<number, boolean>; failWith?: string; translations?: TranslationRequest[]; episodeSeries?: Record<number, number>; actionError?: Error; translatedLines?: Record<number, number>; linesError?: Error; seriesEpisodes?: Record<number, Record<number, number>> } = {}) {
     this.translated = data.translated ?? {}
   }
 
@@ -68,6 +68,21 @@ export class FakeLingarrGateway implements LingarrGateway {
 
   async cancelTranslation(id: number): Promise<void> {
     this.act(`cancel:${id}`)
+  }
+
+  async listSeriesEpisodes(series: SeriesRef): Promise<Map<number, number>> {
+    if (this.data.failWith) throw new LingarrGatewayError(this.data.failWith)
+    const episodes = this.data.seriesEpisodes?.[series.sonarrId]
+    if (!episodes) throw new LingarrShowNotFoundError(series.title)
+    return new Map(Object.entries(episodes).map(([sonarrId, id]) => [Number(sonarrId), id]))
+  }
+
+  async translateFile(episodeId: number, subtitlePath: string): Promise<void> {
+    this.act(`file:${episodeId}:${subtitlePath}`)
+  }
+
+  async extractAndTranslate(series: SeriesRef, sonarrEpisodeId: number): Promise<void> {
+    this.act(`extract:${series.sonarrId}:${sonarrEpisodeId}`)
   }
 
   private act(action: string): void {

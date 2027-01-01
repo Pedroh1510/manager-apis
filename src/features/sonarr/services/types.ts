@@ -62,6 +62,35 @@ export interface SeriesLanguageMode {
 	canRetry: boolean;
 }
 
+export type EnglishSubtitleState = 'embedded' | 'external' | 'none';
+export type PortugueseSubtitleState = EnglishSubtitleState | 'translating' | 'queued' | 'failed';
+
+/** "Legendas do episódio" of an episode that has a file */
+export interface EpisodeSubtitles {
+	episodeId: number;
+	pt: PortugueseSubtitleState;
+	en: EnglishSubtitleState;
+	/** ISO 639 codes, without repeats; `und` when a subtitle does not say its language. */
+	others: string[];
+	canTranslate: boolean;
+}
+
+export interface SubtitleSummary {
+	withPortuguese: number;
+	/** Episodes that have a file. */
+	total: number;
+	/** null outside the "Legenda EN + tradução" mode. */
+	nothingToTranslate: number | null;
+}
+
+/** `GET /api/episode-subtitles/series/:id` */
+export interface SeriesSubtitles {
+	episodes: EpisodeSubtitles[];
+	summary: SubtitleSummary;
+	/** What the server could not read. */
+	warnings: string[];
+}
+
 /** One alternate name across its seasons; `seasonNumbers: []` means the whole series. */
 export interface AlternateTitle {
 	title: string;

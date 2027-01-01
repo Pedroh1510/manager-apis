@@ -11,6 +11,8 @@ export interface SeriesFile {
   subtitles: string[] | null
   /** e.g. `S01E03` */
   episode: string
+  /** Sonarr ids; more than one for a double episode. */
+  episodeIds: number[]
 }
 
 export interface SeriesFiles {
@@ -49,5 +51,5 @@ export class FetchSeriesFilesGateway implements SeriesFilesGateway {
 function toSeriesFile(file: RawEpisodeFile, allEpisodes: RawEpisode[]): SeriesFile[] {
   const episodes = allEpisodes.filter(({ episodeFileId }) => episodeFileId === file.id)
   if (!file.path || episodes.length === 0) return []
-  return [{ path: file.path, size: file.size, subtitles: embeddedLanguagesOf(file), episode: episodeCodeOf(episodes) }]
+  return [{ path: file.path, size: file.size, subtitles: embeddedLanguagesOf(file), episode: episodeCodeOf(episodes), episodeIds: episodes.map(({ id }) => id) }]
 }

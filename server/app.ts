@@ -3,6 +3,9 @@ import { join } from 'node:path'
 import type { AnimeSeasonGateway } from './anime/anilistGateway.js'
 import type { AnimeIdSource } from './anime/animeIdList.js'
 import { createAnimeSeasonRoutes } from './anime/animeSeasonRoutes.js'
+import { createEpisodeSubtitleRoutes } from './episodeSubtitles/episodeSubtitleRoutes.js'
+import type { SeriesFilesGateway } from './extractedSubtitles/seriesFilesGateway.js'
+import type { SeriesFolder } from './extractedSubtitles/subtitleFiles.js'
 import { createLanguageModeRoutes } from './languageMode/languageModeRoutes.js'
 import type { PendingMarks } from './languageMode/pendingMarks.js'
 import type { LingarrGateway } from './lingarr/lingarrGateway.js'
@@ -26,6 +29,10 @@ export interface AppDeps {
   qbittorrent: QbittorrentGateway | null
   /** null when SONARR_URL is absent. */
   sonarr: SonarrGateway | null
+  /** null when SONARR_URL is absent. */
+  seriesFiles: SeriesFilesGateway | null
+  /** null when SONARR_SERIES_DIR is absent. */
+  seriesFolder: SeriesFolder | null
   /** null when SONARR_UPLOAD_DIR is absent. */
   uploads: UploadStore | null
   /** null when TDARR_URL is absent. */
@@ -48,7 +55,7 @@ export interface AppDeps {
 
 /**
  * The SPA and its `/api` on one origin; used by `server/index.ts` and by the tests alike.
- * @example createApp({ staticDir: 'dist', qbittorrent: null, sonarr: null, uploads: null, tdarr: null, animeSeasons, animeIds, lingarr: null, translator: null, handledImports, pendingMarks: null, logger }).listen(3002)
+ * @example createApp({ staticDir: 'dist', qbittorrent: null, sonarr: null, seriesFiles: null, seriesFolder: null, uploads: null, tdarr: null, animeSeasons, animeIds, lingarr: null, translator: null, handledImports, pendingMarks: null, logger }).listen(3002)
  */
 export function createApp(deps: AppDeps): Express {
   const app = express()
@@ -70,6 +77,7 @@ export function createApp(deps: AppDeps): Express {
   app.use('/api/tdarr', createTdarrRoutes(deps.tdarr, deps.logger))
   app.use('/api/anime', createAnimeSeasonRoutes({ gateway: deps.animeSeasons, animeIds: deps.animeIds, sonarr: deps.sonarr, logger: deps.logger }))
   app.use('/api/language-mode', createLanguageModeRoutes(deps))
+  app.use('/api/episode-subtitles', createEpisodeSubtitleRoutes({ sonarr: deps.sonarr, library: deps.seriesFiles, folder: deps.seriesFolder, lingarr: deps.lingarr, logger: deps.logger }))
   app.use('/api/translations', createTranslationRoutes({ lingarr: deps.lingarr, sonarr: deps.sonarr, translator: deps.translator, handledImports: deps.handledImports, logger: deps.logger }))
   app.use('/api', (req, res) => {
     const path = req.originalUrl.split('?')[0]

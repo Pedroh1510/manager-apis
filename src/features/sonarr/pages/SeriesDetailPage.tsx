@@ -16,10 +16,12 @@ import { SeasonSection } from '../components/SeasonSection';
 import { SeriesPoster } from '../components/SeriesPoster';
 import { SeriesStatusBadge } from '../components/SeriesStatusBadge';
 import { SonarrError } from '../components/SonarrError';
+import { SubtitleSummaryLine } from '../components/SubtitleSummaryLine';
 import { useDeleteFromDisk } from '../hooks/useDeleteFromDisk';
 import { useGoBack } from '../hooks/useGoBack';
 import { useSeriesDetail } from '../hooks/useSeries';
 import { useSeriesDownloads } from '../hooks/useSeriesDownloads';
+import { useSeriesSubtitles } from '../hooks/useSeriesSubtitles';
 import { useSeriesActions, type ActionTarget } from '../hooks/useSeriesActions';
 import { describeDeletion, type DeleteTarget } from '../lib/deletion';
 import { formatBytes } from '../lib/formatSeries';
@@ -90,6 +92,7 @@ function SeriesHeader({ series, isDeleting, onDelete }: SeriesHeaderProps) {
 					<span>{formatBytes(series.sizeOnDisk)}</span>
 					<span>{`${series.episodeFileCount}/${series.episodeCount} episódios`}</span>
 				</p>
+				<SubtitleSummaryLine series={series} />
 				<div className='flex flex-wrap items-center gap-x-4 gap-y-2'>
 					<UploadShortcut seriesId={series.id} />
 					<LanguageModeSelect seriesId={series.id} />
@@ -105,6 +108,8 @@ function SeriesHeader({ series, isDeleting, onDelete }: SeriesHeaderProps) {
 /** Only the first (newest) season starts open; each header toggles its own season. */
 function SeasonList({ series, actions }: { series: SeriesDetail; actions: SeriesRowActions }) {
 	const downloads = useSeriesDownloads(series.id);
+	const { data: subtitles } = useSeriesSubtitles(series);
+	const subtitlesByEpisode = new Map(subtitles?.episodes.map((item) => [item.episodeId, item]));
 	const [openSeasons, setOpenSeasons] = useState(() => new Set(series.seasons.slice(0, 1).map((s) => s.seasonNumber)));
 	const toggle = (seasonNumber: number) =>
 		setOpenSeasons((current) => {
@@ -118,10 +123,12 @@ function SeasonList({ series, actions }: { series: SeriesDetail; actions: Series
 			{series.seasons.map((season) => (
 				<SeasonSection
 					key={season.seasonNumber}
+					seriesId={series.id}
 					season={season}
 					isOpen={openSeasons.has(season.seasonNumber)}
 					onToggle={() => toggle(season.seasonNumber)}
 					downloads={downloads}
+					subtitles={subtitlesByEpisode}
 					actions={actions}
 				/>
 			))}

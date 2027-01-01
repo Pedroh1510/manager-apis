@@ -56,6 +56,8 @@ React 19 SPA with two backend APIs: **anime-rss** and **mangas**, served by its 
 
 **Extracted subtitles (`server/extractedSubtitles/`):** the same round, with `SONARR_SERIES_DIR` set, erases for good the `.srt` files beside the videos of English-mode series when the same language is embedded, never `en` or `pt`. In doubt (unknown language, unread file, link, changed video size) the file stays.
 
+**Episode subtitles (`server/episodeSubtitles/`):** the series page shows the pt and en state of each episode with a file, from Sonarr's track list, the series folder (`SONARR_SERIES_DIR`, read when the page opens, no cache, no polling) and the Lingarr requests. "Traduzir" sends the English file to `/api/translate/file`; with English only embedded it calls Lingarr's `/api/webhook/sonarr` for that one episode, the only call of 1.5.0 that extracts it. Which files count is decided in `subtitleFile.ts` only.
+
 **Shared UI components:** `src/components/ui/` — `StatusBadge`, `LoadingSpinner`, `ErrorMessage`, `ConfirmDialog`.
 
 **Styling:** Tailwind CSS v3 with PostCSS.

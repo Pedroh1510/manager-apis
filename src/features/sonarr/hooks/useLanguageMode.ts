@@ -4,6 +4,7 @@ import { useToast } from '../../../components/ui/useToast';
 import { getApiErrorMessage } from '../../../lib/apiError';
 import { TRANSLATIONS_QUERY_KEY } from '../../translations/hooks/useTranslations';
 import { LANGUAGE_MODE_LABELS } from '../lib/languageMode';
+import { seriesSubtitlesKey } from '../lib/queryKeys';
 import { fetchLanguageMode, setLanguageMode } from '../services/api';
 import type { LanguageMode } from '../services/types';
 
@@ -23,12 +24,15 @@ export function useLanguageMode(seriesId: number) {
 		onSuccess: (saved, mode) => {
 			queryClient.setQueryData(queryKey, saved);
 			toast.success(`Modo de idioma: ${LANGUAGE_MODE_LABELS[mode]}`);
+			// Only the translated mode offers to translate an episode.
+			void queryClient.invalidateQueries({ queryKey: seriesSubtitlesKey(seriesId) });
 			// Only the translated mode has a badge.
 			return queryClient.invalidateQueries({ queryKey: TRANSLATIONS_QUERY_KEY });
 		},
 		onError: (failure) => {
 			toast.error(getApiErrorMessage(failure));
 			// Sonarr may have changed before Lingarr failed, so only the server knows the real mode.
+			void queryClient.invalidateQueries({ queryKey: seriesSubtitlesKey(seriesId) });
 			return queryClient.invalidateQueries({ queryKey });
 		}
 	});

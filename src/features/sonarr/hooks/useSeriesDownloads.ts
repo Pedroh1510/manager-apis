@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { seriesSubtitlesKey } from '../lib/queryKeys';
 import { fetchSeriesQueue } from '../services/api';
 import type { EpisodeDownload } from '../services/types';
 
@@ -24,7 +25,9 @@ export function useSeriesDownloads(seriesId: number): ReadonlyMap<number, Episod
 		const { seriesId: previousId, downloads } = previous.current;
 		previous.current = { seriesId, downloads: data };
 		const hasLeft = downloads.some(({ episodeId }) => !data.some((download) => download.episodeId === episodeId));
-		if (previousId === seriesId && hasLeft) void queryClient.invalidateQueries({ queryKey: ['sonarr', 'series', seriesId], exact: true });
+		if (previousId !== seriesId || !hasLeft) return;
+		void queryClient.invalidateQueries({ queryKey: ['sonarr', 'series', seriesId], exact: true });
+		void queryClient.invalidateQueries({ queryKey: seriesSubtitlesKey(seriesId) });
 	}, [data, queryClient, seriesId]);
 
 	return new Map(data.map((download) => [download.episodeId, download]));

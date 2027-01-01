@@ -94,11 +94,11 @@ describe('delete from disk', () => {
     expect(api.deleteEpisodeFile).not.toHaveBeenCalled()
   })
 
-  it('refreshes the series, library, missing list and calendar', async () => {
+  it('refreshes the series, library, missing list, calendar and subtitles', async () => {
     const { invalidatedKeys } = await renderPage()
     fireEvent.click(button('Apagar S02E01'))
     confirm()
-    await waitFor(() => expect(invalidatedKeys()).toEqual([['sonarr', 'series'], ['sonarr', 'missing'], ['sonarr', 'calendar']]))
+    await waitFor(() => expect(invalidatedKeys()).toEqual([['sonarr', 'series'], ['sonarr', 'missing'], ['sonarr', 'calendar'], ['episode-subtitles', 1]]))
     await waitFor(() => expect(api.fetchSeriesDetail).toHaveBeenCalledTimes(2))
   })
 

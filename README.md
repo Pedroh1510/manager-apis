@@ -26,11 +26,11 @@ VITE_MANGAS_API_URL=http://localhost:3001
 
 ### Server environment
 
-The Express server (`server/`) reads its own variables at runtime, never `VITE_*`. `.env.example` lists all of them. The one for cleaning the subtitles Lingarr extracts:
+The Express server (`server/`) reads its own variables at runtime, never `VITE_*`. `.env.example` lists all of them. The one for the subtitles on disk:
 
 | Variable | Description |
 |----------|-------------|
-| `SONARR_SERIES_DIR` | Series folder, mounted with write access at the same path as in Sonarr's container (e.g. `/tv`). Every 30 min, for series in the English + translation mode, the `.srt` files that repeat an embedded track are deleted for good, except English and Portuguese. Absent: nothing is deleted |
+| `SONARR_SERIES_DIR` | Series folder, mounted with write access at the same path as in Sonarr's container (e.g. `/tv`). Every 30 min, for series in the English + translation mode, the `.srt` files that repeat an embedded track are deleted for good, except English and Portuguese. The series page also reads it to show the subtitle state of each episode (`.srt`, `.ass` and `.ssa`; forced ones do not count). Absent: nothing is deleted, and the page shows only the embedded subtitles |
 
 The 30-min rounds only run with `SCHEDULED_ROUNDS=on`, which the Docker image sets.
 

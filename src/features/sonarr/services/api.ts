@@ -17,6 +17,7 @@ import type {
 	SeriesDetail,
 	SeriesLanguageMode,
 	SeriesLookupResult,
+	SeriesSubtitles,
 	SeriesSummary,
 	SonarrStatus,
 	StuckDownload,
@@ -57,6 +58,16 @@ export async function fetchLanguageMode(seriesId: number): Promise<SeriesLanguag
 export async function setLanguageMode(seriesId: number, mode: LanguageMode): Promise<SeriesLanguageMode> {
 	const { data } = await serverHttp.put<SeriesLanguageMode>(`/language-mode/series/${seriesId}`, { mode });
 	return data;
+}
+
+export async function fetchSeriesSubtitles(seriesId: number): Promise<SeriesSubtitles> {
+	const { data } = await serverHttp.get<SeriesSubtitles>(`/episode-subtitles/series/${seriesId}`);
+	return data;
+}
+
+/** Lingarr only queues it, so the subtitle arrives later. */
+export async function translateEpisode(seriesId: number, episodeId: number): Promise<void> {
+	await serverHttp.post(`/episode-subtitles/series/${seriesId}/episodes/${episodeId}/translate`);
 }
 
 export async function setEpisodesMonitored(episodeIds: number[], monitored: boolean): Promise<void> {

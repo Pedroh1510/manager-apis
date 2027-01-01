@@ -9,6 +9,8 @@ import type { AnimeIdSource } from '../anime/animeIdList.js'
 import { createJsonLogger } from '../logger.js'
 import type { PendingMarks } from '../languageMode/pendingMarks.js'
 import type { LingarrGateway } from '../lingarr/lingarrGateway.js'
+import type { SeriesFilesGateway } from '../extractedSubtitles/seriesFilesGateway.js'
+import type { SeriesFolder } from '../extractedSubtitles/subtitleFiles.js'
 import type { HandledImports } from '../nothingToTranslate/handledImports.js'
 import type { QbittorrentGateway } from '../qbittorrent/qbittorrentGateway.js'
 import type { SonarrGateway } from '../sonarr/sonarrGateway.js'
@@ -42,12 +44,12 @@ function createTestDist(): string {
  * @example const app = await startTestApp({ qbittorrent: new FakeQbittorrentGateway() }); await fetch(`${app.url}/api/health`)
  */
 export async function startTestApp(
-  gateways: { qbittorrent?: QbittorrentGateway | null; sonarr?: SonarrGateway | null; uploads?: UploadStore | null; tdarr?: TdarrGateway | null; animeSeasons?: AnimeSeasonGateway; animeIds?: AnimeIdSource; lingarr?: LingarrGateway | null; translator?: Translator | null; handledImports?: HandledImports; pendingMarks?: PendingMarks | null; markRetryDelaysMs?: readonly number[] } = {},
+  gateways: { qbittorrent?: QbittorrentGateway | null; sonarr?: SonarrGateway | null; uploads?: UploadStore | null; tdarr?: TdarrGateway | null; animeSeasons?: AnimeSeasonGateway; animeIds?: AnimeIdSource; lingarr?: LingarrGateway | null; translator?: Translator | null; handledImports?: HandledImports; pendingMarks?: PendingMarks | null; markRetryDelaysMs?: readonly number[]; seriesFiles?: SeriesFilesGateway | null; seriesFolder?: SeriesFolder | null } = {},
 ): Promise<TestApp> {
   const logLines: string[] = []
   const logger = createJsonLogger((line) => logLines.push(line))
-  const { qbittorrent = null, sonarr = null, uploads = null, tdarr = null, animeSeasons = new FakeAnimeSeasonGateway(), animeIds = new FakeAnimeIdSource(), lingarr = null, translator = null, handledImports = new InMemoryHandledImports(), pendingMarks = null, markRetryDelaysMs = [] } = gateways
-  const app = createApp({ staticDir: createTestDist(), qbittorrent, sonarr, uploads, tdarr, animeSeasons, animeIds, lingarr, translator, handledImports, pendingMarks, markRetryDelaysMs, logger })
+  const { qbittorrent = null, sonarr = null, uploads = null, tdarr = null, animeSeasons = new FakeAnimeSeasonGateway(), animeIds = new FakeAnimeIdSource(), lingarr = null, translator = null, handledImports = new InMemoryHandledImports(), pendingMarks = null, markRetryDelaysMs = [], seriesFiles = null, seriesFolder = null } = gateways
+  const app = createApp({ staticDir: createTestDist(), qbittorrent, sonarr, uploads, tdarr, animeSeasons, animeIds, lingarr, translator, handledImports, pendingMarks, markRetryDelaysMs, seriesFiles, seriesFolder, logger })
   const server: Server = await new Promise((resolve) => {
     const listening = app.listen(0, '127.0.0.1', () => resolve(listening))
   })

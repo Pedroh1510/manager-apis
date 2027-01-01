@@ -22,7 +22,7 @@ const SUBTITLE_EXTENSION = '.srt'
 const languageNames = new Intl.DisplayNames(['en'], { type: 'language', fallback: 'none' })
 
 /** Folds 2 and 3 letter codes into one (`chi`, `zho` and `zh-Hans` are `zh`); null when not surely a language. */
-function toLanguage(code: string): string | null {
+export function toLanguage(code: string): string | null {
   const tag = code.replaceAll('_', '-')
   if (!LANGUAGE_TAG.test(tag) || AMBIGUOUS_CODES.includes(tag.toLowerCase())) return null
   const { language } = new Intl.Locale(tag)

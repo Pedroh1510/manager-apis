@@ -21,6 +21,15 @@ export interface SubtitleFiles {
   remove(path: string): Promise<void>
 }
 
+/** What the subtitles of a series page need from the disk; the fake in server/test implements it too. */
+export interface SeriesFolder {
+  /**
+   * Full paths of the regular files of a series, in every season folder.
+   * @throws when the folder is missing, outside the series folder or behind a link
+   */
+  listSeriesFiles(seriesPath: string): Promise<string[]>
+}
+
 function isInside(path: string, folder: string): boolean {
   const fromFolder = relative(folder, path)
   return fromFolder !== '' && fromFolder !== '..' && !fromFolder.startsWith(`..${sep}`) && !isAbsolute(fromFolder)
@@ -30,7 +39,7 @@ function isInside(path: string, folder: string): boolean {
  * The series folder on disk, mounted at the same path as in Sonarr.
  * @example await new FsSubtitleFiles('/tv').listBeside({ path: '/tv/Primal/S01E01.mkv', size: 5 }, '/tv/Primal')
  */
-export class FsSubtitleFiles implements SubtitleFiles {
+export class FsSubtitleFiles implements SubtitleFiles, SeriesFolder {
   constructor(private readonly root: string) {}
 
   async assertReady(): Promise<void> {
@@ -45,7 +54,7 @@ export class FsSubtitleFiles implements SubtitleFiles {
 
   async listBeside(video: VideoOnDisk, seriesPath: string): Promise<string[]> {
     const path = resolve(video.path)
-    if (!isInside(seriesPath, this.root)) throw new Error(`pasta da série fora de ${this.root}: ${seriesPath}`)
+    this.assertInsideRoot(seriesPath)
     if (!isInside(path, seriesPath)) throw new Error(`vídeo fora da pasta da série: ${path}`)
     const folder = dirname(path)
     await this.assertNoLinks(folder)
@@ -56,8 +65,19 @@ export class FsSubtitleFiles implements SubtitleFiles {
     return entries.filter((entry) => entry.isFile()).map(({ name }) => name)
   }
 
+  async listSeriesFiles(seriesPath: string): Promise<string[]> {
+    this.assertInsideRoot(seriesPath)
+    await this.assertNoLinks(seriesPath)
+    const entries = await readdir(seriesPath, { withFileTypes: true, recursive: true })
+    return entries.filter((entry) => entry.isFile()).map(({ parentPath, name }) => join(parentPath, name))
+  }
+
   async remove(path: string): Promise<void> {
     await unlink(path)
+  }
+
+  private assertInsideRoot(seriesPath: string): void {
+    if (!isInside(seriesPath, this.root)) throw new Error(`pasta da série fora de ${this.root}: ${seriesPath}`)
   }
 
   /** The root itself may be a link; nothing below it may. */
