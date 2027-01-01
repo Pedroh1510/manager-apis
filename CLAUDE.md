@@ -60,7 +60,7 @@ React 19 SPA with two backend APIs: **anime-rss** and **mangas**, served by its 
 
 **Styling:** Tailwind CSS v3 with PostCSS.
 
-**Testing:** Vitest + jsdom + Testing Library. `src/test/setup.ts` imports `@testing-library/jest-dom`. Tests mock axios instances or query hooks directly.
+**Testing:** Vitest + Testing Library, in two projects (`vite.config.ts`): `dom` (jsdom, `src/**/*.test.tsx`; `src/test/setup.ts` imports `@testing-library/jest-dom`) and `node` (every other `.test.ts`, without a DOM; one that needs it goes in `DOM_TS_TESTS`). Tests mock axios instances or query hooks directly.
 
 ## Rules
 

@@ -2,27 +2,14 @@
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
-import type { AddressInfo } from 'node:net'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
-import express from 'express'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { FakeSonarrApi } from '../test/FakeSonarrApi.js'
+import { closedPort, listen } from '../test/ports.js'
 import { resolveTelemetryConfig } from './config.js'
-import { startTelemetry } from './sdk.js'
 
 const root = join(import.meta.dirname, '..', '..')
-
-function listen(server: Server): Promise<number> {
-  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve((server.address() as AddressInfo).port)))
-}
-
-async function closedPort(): Promise<number> {
-  const server = createServer()
-  const port = await listen(server)
-  await new Promise((resolve) => server.close(resolve))
-  return port
-}
 
 describe('telemetry config', () => {
   it('resolves service name and endpoint defaults and env overrides', () => {
@@ -38,35 +25,6 @@ describe('telemetry config', () => {
     const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
     expect(pkg.scripts.start).toBe(START.join(' '))
   })
-})
-
-describe('collector unreachable', () => {
-  it('app keeps serving while collector is unreachable', async () => {
-    const failures: unknown[] = []
-    const onFailure = (error: unknown) => failures.push(error)
-    process.on('unhandledRejection', onFailure)
-    process.on('uncaughtException', onFailure)
-
-    const sdk = startTelemetry(
-      { serviceName: 'manager-apis', endpoint: `http://127.0.0.1:${await closedPort()}` },
-      { exportIntervalMillis: 500 },
-    )
-    const app = express()
-    app.get('/ping', (_req, res) => void res.status(200).send('pong'))
-    const server = app.listen(0, '127.0.0.1')
-    await new Promise((resolve) => server.once('listening', resolve))
-    const response = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/ping`)
-
-    await sleep(10_000)
-    server.close()
-    await sdk.shutdown().catch(() => {})
-    process.off('unhandledRejection', onFailure)
-    process.off('uncaughtException', onFailure)
-
-    expect(response.status).toBe(200)
-    expect(await response.text()).toBe('pong')
-    expect(failures).toEqual([])
-  }, 30_000)
 })
 
 // The app runs for real (built dist-server, node --import) against a fake

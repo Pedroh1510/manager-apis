@@ -13,6 +13,8 @@ export default defineConfig({
 	outputDir: './test-results/playwright',
 	fullyParallel: true,
 	forbidOnly: isCI,
+	// Playwright uses half of the cores by default; the CI runner does nothing else meanwhile.
+	workers: isCI ? '100%' : undefined,
 	reporter: isCI ? [['list'], ['html', { open: 'never' }]] : 'list',
 	use: {
 		baseURL: process.env.VISUAL_BASE_URL ?? LOCAL_URL,

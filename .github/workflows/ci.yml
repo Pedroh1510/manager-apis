@@ -24,12 +24,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: ./.github/actions/setup
+        id: setup
+      # Only main writes the cache, and only this job; pull requests just read it.
+      - name: Save node_modules
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.setup.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          node-version: 26
-          cache: npm
-      - run: npm ci
-      - run: npm run rebuild:approved
+          path: node_modules
+          key: ${{ steps.setup.outputs.cache-key }}
       - run: npm run lint
 
   typecheck:
@@ -39,12 +42,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 26
-          cache: npm
-      - run: npm ci
-      - run: npm run rebuild:approved
+      - uses: ./.github/actions/setup
       - run: npm run typecheck
 
   tests:
@@ -54,13 +52,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 26
-          cache: npm
-      - run: npm ci
-      - run: npm run rebuild:approved
-      - run: npm run coverage
+      - uses: ./.github/actions/setup
+      # One worker more than the runner has cores: one of them only waits, on the telemetry tests.
+      - run: npm run coverage -- --maxWorkers=5
 
   e2e:
     name: E2E
@@ -70,13 +64,27 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: ./.github/actions/setup
+      - name: Read the locked Playwright version
+        id: playwright
+        run: echo "version=$(node -p 'require("./package-lock.json").packages["node_modules/playwright-core"].version')" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: browser
         with:
-          node-version: 26
-          cache: npm
-      - run: npm ci
-      - run: npm run rebuild:approved
-      - run: npx playwright install --with-deps chromium
+          path: ~/.cache/ms-playwright
+          key: playwright-headless-shell-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.version }}
+      # No --with-deps: the runner image already has every library Chromium needs, and apt only added fonts
+      # for scripts the app does not show. The tests run headless, so the headless shell is enough.
+      - name: Install the browser
+        if: steps.browser.outputs.cache-hit != 'true'
+        run: npx playwright install --only-shell chromium
+      # Same rule as node_modules: only main writes, and only this job.
+      - name: Save the browser
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.browser.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ steps.browser.outputs.cache-primary-key }}
       - run: npm run test:visual
       - name: Upload the Playwright report
         if: failure()
@@ -93,12 +101,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 26
-          cache: npm
-      - run: npm ci
-      - run: npm run rebuild:approved
+      - uses: ./.github/actions/setup
       - run: npm run build
 
   audit:
@@ -111,10 +114,12 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
-          cache: npm
-      - run: npm ci
-      - run: npm run rebuild:approved
-      - run: npm run audit:ci
+          package-manager-cache: false
+      # npm audit only reads the lock, so nothing is installed but audit-ci itself, at the locked version.
+      - name: Audit the lock
+        run: |
+          version=$(node -p 'require("./package-lock.json").packages["node_modules/audit-ci"].version')
+          npx --yes --ignore-scripts "audit-ci@$version" --config audit-ci.jsonc
 
   gitleaks:
     name: Gitleaks
