@@ -131,7 +131,7 @@ export async function mockApis(page: Page) {
 		const { pathname } = new URL(route.request().url());
 		if (pathname === '/mangas/adm') return route.fulfill({ json: MANGAS });
 		if (pathname === '/status') return route.fulfill({ json: { version: '16.4', maxConnections: 100, openedConnections: 7 } });
-		if (pathname === '/migrations') return route.fulfill({ json: PENDING_MIGRATIONS });
+		if (pathname === '/migrations' && route.request().method() === 'GET') return route.fulfill({ json: PENDING_MIGRATIONS });
 		if (pathname === '/queues-summary') return route.fulfill({ json: MANGAS_QUEUES });
 		if (pathname.startsWith('/queues')) return route.fulfill({ contentType: 'text/html', body: BULL_BOARD_PLACEHOLDER });
 		if (pathname === '/mangas/plugins') return route.fulfill({ json: PLUGINS });

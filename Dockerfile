@@ -17,7 +17,7 @@ COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/dist-server ./dist-server
 # Copy of the anime id list and the records of the scheduled check; mount a volume here to keep it across deploys.
 ENV DATA_DIR=/app/data
-# Turns on the 30-min rounds, which change Sonarr and Lingarr. Not NODE_ENV: Coolify overrides it.
+# Turns on the 30-min rounds, which change Sonarr and Lingarr. Not NODE_ENV: it does not say which instance may do that.
 ENV SCHEDULED_ROUNDS=on
 RUN mkdir -p /app/data && chown node:node /app/data
 EXPOSE 3002

@@ -113,7 +113,7 @@ describe('parseServerConfig', () => {
     const read = (env: Record<string, string>) => parseServerConfig(env).nothingToTranslate
     expect(read({ ...sonarr, SCHEDULED_ROUNDS: 'on', DATA_DIR: '/app/data' })).toEqual({ dataDir: '/app/data', isCheckOn: true })
     expect([read(sonarr).isCheckOn, read({ SCHEDULED_ROUNDS: 'on' }).isCheckOn]).toEqual([false, false])
-    // Coolify starts the production container with NODE_ENV=development, so NODE_ENV says nothing here.
+    // NODE_ENV does not say whether this instance may change Sonarr and Lingarr, so it decides nothing here.
     expect(read({ ...sonarr, SCHEDULED_ROUNDS: 'on', NODE_ENV: 'development' }).isCheckOn).toBe(true)
     expect(read({ ...sonarr, NODE_ENV: 'production' }).isCheckOn).toBe(false)
     expect(() => read({ ...sonarr, SCHEDULED_ROUNDS: 'true' })).toThrow('SCHEDULED_ROUNDS inválida: "true", esperado on ou ausente')
