@@ -22,3 +22,5 @@
 - **Sugestão de link**: item de um Catálogo proposto como Link de conector de um mangá cadastrado, porque as capas se parecem; o usuário aceita ou recusa.
 - **Origem da sugestão**: o que fez a Sugestão de link aparecer: Capa, Título ou Capa + título.
 - **Possível duplicata**: Sugestão de link cujo item do Catálogo já está ligado a outro mangá cadastrado; indica que os dois mangás podem ser a mesma obra.
+- **Pendência**: algo que pede ação sua em outra tela: Sem legenda para traduzir, Falha de tradução, Torrent parado, Erro de transcode ou Capítulo bloqueado recente.
+- **Pendência ignorada**: Pendência que você tirou da lista e do contador; volta se mudar.

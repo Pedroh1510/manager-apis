@@ -82,8 +82,9 @@ export class FakeTdarrApi {
   }
 
   private statusTable(body: unknown): unknown {
-    const table = (body as { data?: { opts?: { table?: string } } })?.data?.opts?.table ?? ''
-    return this.options.tables?.[table] ?? { array: [], totalCount: 0 }
+    const { opts, pageSize } = (body as { data: { opts: { table: string }; pageSize: number } }).data
+    const { array, totalCount } = this.options.tables?.[opts.table] ?? { array: [], totalCount: 0 }
+    return { array: array.slice(0, pageSize), totalCount }
   }
 }
 

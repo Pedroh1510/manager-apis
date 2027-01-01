@@ -37,6 +37,12 @@ describe('parseServerConfig', () => {
     expect(() => parseServerConfig({ ...qbitEnv, QBITTORRENT_PASS: undefined })).toThrow('QBITTORRENT_PASS')
   })
 
+  it('reads VITE_MANGAS_API_URL, off when absent and refused when malformed', () => {
+    expect(parseServerConfig({}).mangas).toBeNull()
+    expect(parseServerConfig({ VITE_MANGAS_API_URL: 'http://mangas:3001' }).mangas).toEqual({ url: 'http://mangas:3001' })
+    expect(() => parseServerConfig({ VITE_MANGAS_API_URL: 'mangas:3001' })).toThrow('VITE_MANGAS_API_URL inválida: "mangas:3001"')
+  })
+
   it('disables qbittorrent without url and enables it with a valid one', () => {
     expect(parseServerConfig({}).qbittorrent).toBeNull()
     expect(parseServerConfig(qbitEnv).qbittorrent).toEqual({

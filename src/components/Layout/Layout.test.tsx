@@ -7,10 +7,13 @@ import { MemoryRouter, RouterProvider, createMemoryRouter } from 'react-router-d
 import { routes } from '../../router'
 import { Layout } from './Layout'
 import * as configApi from '../../features/server-config/services/api'
+import * as pendenciesApi from '../../features/pendencies/services/api'
+import { PENDENCY_REPORT } from '../../features/pendencies/test/fixtures'
 import { createTestQueryClient } from '../../test/renderWithProviders'
 
 vi.mock('../../features/server-config/services/api')
 vi.mock('../../features/tdarr/services/api')
+vi.mock('../../features/pendencies/services/api')
 
 // The sidebar reads GET /api/config through TanStack Query.
 function render(ui: ReactElement) {
@@ -20,6 +23,7 @@ function render(ui: ReactElement) {
 beforeEach(() => {
   vi.resetAllMocks()
   vi.mocked(configApi.fetchServerConfig).mockResolvedValue({ qbittorrent: false, sonarr: false, sonarrUpload: false, tdarr: false, anilist: false, lingarr: false })
+  vi.mocked(pendenciesApi.fetchPendencies).mockResolvedValue(PENDENCY_REPORT)
 })
 
 describe('Layout', () => {
@@ -82,6 +86,18 @@ describe('Layout', () => {
     const hrefs = screen.getAllByRole('link').map((link) => link.getAttribute('href'))
     expect(hrefs.slice(0, 2)).toEqual(['/status', '/filas'])
     expect(screen.getByRole('link', { name: 'Filas' })).toHaveAttribute('href', '/filas')
+  })
+
+  it('shows the pendencies link with the count after the queues', async () => {
+    render(
+      <MemoryRouter initialEntries={['/pendencias']}>
+        <Layout />
+      </MemoryRouter>
+    )
+    const link = await screen.findByRole('link', { name: 'Pendências 3' })
+    expect(link).toHaveAttribute('href', '/pendencias')
+    expect(link).toHaveAttribute('aria-current', 'page')
+    expect(screen.getAllByRole('link')[2]).toBe(link)
   })
 
   it('highlights Mangas on a manga detail page', () => {

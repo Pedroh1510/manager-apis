@@ -7,6 +7,7 @@ import {
   type RawTdarrLibrary,
   type RawTdarrStatistics,
   type RawTdarrStatusTableFile,
+  type TdarrErrorFile,
   type TdarrErrorDateField,
   type TdarrErrorList,
   type TdarrStats,
@@ -16,6 +17,8 @@ import {
 export interface TdarrGateway {
   readOverview(): Promise<TdarrOverview>
   readStats(): Promise<TdarrStats>
+  /** Newest first, at most TDARR_ALL_ERRORS_PAGE_SIZE. */
+  listTranscodeErrors(): Promise<TdarrErrorFile[]>
 }
 
 /** Any Tdarr failure, with a message safe to return to the browser. */
@@ -24,6 +27,8 @@ export class TdarrGatewayError extends Error {}
 export const TDARR_TIMEOUT_MS = 10000
 /** Newest 50 per error list (decision Q12). */
 export const TDARR_ERROR_PAGE_SIZE = 50
+/** One page big enough for every error, so the pendencies count all of them. */
+export const TDARR_ALL_ERRORS_PAGE_SIZE = 1000
 
 const HTTP_UNAUTHORIZED = 401
 
@@ -36,12 +41,12 @@ const ERROR_TABLES: Record<keyof TdarrStats['errors'], { table: string; dateFiel
 /**
  * The only body this app sends to `status-tables`. The same endpoint bulk-updates files when
  * `opts` carries `setAll`/`updatedObj`, and `pageSize: 0` returns every row - so nothing here is
- * caller-supplied (door 2).
+ * caller-supplied (door 2); the page size is one of the two constants above.
  * @example statusTablesBody('transcode').data.opts // { table: 'table3' }
  */
-export function statusTablesBody(list: keyof TdarrStats['errors']) {
+export function statusTablesBody(list: keyof TdarrStats['errors'], pageSize = TDARR_ERROR_PAGE_SIZE) {
   const { table, dateField } = ERROR_TABLES[list]
-  return { data: { start: 0, pageSize: TDARR_ERROR_PAGE_SIZE, filters: [], sorts: [{ id: dateField, desc: true }], opts: { table } } }
+  return { data: { start: 0, pageSize, filters: [], sorts: [{ id: dateField, desc: true }], opts: { table } } }
 }
 
 const getAllBody = (collection: string) => ({ data: { collection, mode: 'getAll' } })
@@ -64,14 +69,23 @@ export class FetchTdarrGateway implements TdarrGateway {
 
   async readStats(): Promise<TdarrStats> {
     const [statistics] = await this.call<RawTdarrStatistics[]>('POST', '/cruddb', getAllBody('StatisticsJSONDB'))
-    const libraries = await this.call<RawTdarrLibrary[]>('POST', '/cruddb', getAllBody('LibrarySettingsJSONDB'))
+    const libraries = await this.readLibraries()
     const transcode = await this.readErrorList('transcode', libraries)
     const healthCheck = await this.readErrorList('healthCheck', libraries)
     return toTdarrStats(statistics, { transcode, healthCheck })
   }
 
-  private async readErrorList(list: keyof TdarrStats['errors'], libraries: RawTdarrLibrary[]): Promise<TdarrErrorList> {
-    const page = await this.call<{ array: RawTdarrStatusTableFile[]; totalCount: number }>('POST', '/client/status-tables', statusTablesBody(list))
+  async listTranscodeErrors(): Promise<TdarrErrorFile[]> {
+    const libraries = await this.readLibraries()
+    return (await this.readErrorList('transcode', libraries, TDARR_ALL_ERRORS_PAGE_SIZE)).items
+  }
+
+  private readLibraries(): Promise<RawTdarrLibrary[]> {
+    return this.call<RawTdarrLibrary[]>('POST', '/cruddb', getAllBody('LibrarySettingsJSONDB'))
+  }
+
+  private async readErrorList(list: keyof TdarrStats['errors'], libraries: RawTdarrLibrary[], pageSize?: number): Promise<TdarrErrorList> {
+    const page = await this.call<{ array: RawTdarrStatusTableFile[]; totalCount: number }>('POST', '/client/status-tables', statusTablesBody(list, pageSize))
     const { dateField } = ERROR_TABLES[list]
     return { total: page.totalCount, items: page.array.map((row) => toTdarrErrorFile(row, dateField, libraries)) }
   }

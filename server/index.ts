@@ -14,9 +14,11 @@ import { markPendingSeries } from './languageMode/pendingMarkRound.js'
 import { FilePendingMarks } from './languageMode/pendingMarks.js'
 import { FetchLingarrGateway } from './lingarr/lingarrGateway.js'
 import { createJsonLogger, type LineWriter } from './logger.js'
+import { FetchBlockedChaptersGateway } from './mangas/blockedChaptersGateway.js'
 import { FileHandledImports } from './nothingToTranslate/handledImports.js'
 import { FetchImportedFilesGateway } from './nothingToTranslate/importedFilesGateway.js'
 import { NothingToTranslateCheck, type NothingToTranslateDeps } from './nothingToTranslate/nothingToTranslateCheck.js'
+import { FileIgnoredPendencies } from './pendencies/ignoredPendencies.js'
 import { CtrlQbittorrentGateway } from './qbittorrent/qbittorrentGateway.js'
 import { repeatEvery } from './repeatEvery.js'
 import { FetchSonarrGateway } from './sonarr/sonarrGateway.js'
@@ -58,15 +60,18 @@ export async function startServer(env: ServerEnv, write?: LineWriter, { firstChe
   const animeIds = new DailyAnimeIdList(config.animeList, logger)
   const lingarr = config.lingarr ? new FetchLingarrGateway(config.lingarr) : null
   const translator = config.translator ? new OllamaTranslator(config.translator) : null
+  const importedFiles = config.sonarr ? new FetchImportedFilesGateway(config.sonarr) : null
+  const blockedChapters = config.mangas ? new FetchBlockedChaptersGateway(config.mangas) : null
+  const ignoredPendencies = new FileIgnoredPendencies(config.nothingToTranslate.dataDir, logger)
   const handledImports = new FileHandledImports(config.nothingToTranslate.dataDir)
   // Only the round retries them, so without it nothing is recorded or promised.
   const pendingMarks = lingarr && config.nothingToTranslate.isCheckOn ? new FilePendingMarks(config.nothingToTranslate.dataDir) : null
-  const app = createApp({ staticDir: STATIC_DIR, qbittorrent, sonarr, seriesFiles, seriesFolder, uploads, tdarr, animeSeasons, animeIds, lingarr, translator, handledImports, pendingMarks, logger })
+  const app = createApp({ staticDir: STATIC_DIR, qbittorrent, sonarr, seriesFiles, seriesFolder, uploads, tdarr, animeSeasons, animeIds, lingarr, translator, handledImports, importedFiles, blockedChapters, ignoredPendencies, pendingMarks, logger })
   const server: Server = await new Promise((resolve) => {
     const listening = app.listen(config.port, () => resolve(listening))
   })
   server.requestTimeout = REQUEST_TIMEOUT_MS
-  const integrations = { qbittorrent: qbittorrent !== null, sonarr: sonarr !== null, sonarrUpload: uploads !== null, tdarr: tdarr !== null, anilist: true, lingarr: lingarr !== null, translator: translator !== null, sonarrSeries: config.sonarrSeriesDir !== null }
+  const integrations = { qbittorrent: qbittorrent !== null, sonarr: sonarr !== null, sonarrUpload: uploads !== null, tdarr: tdarr !== null, anilist: true, lingarr: lingarr !== null, translator: translator !== null, sonarrSeries: config.sonarrSeriesDir !== null, mangas: blockedChapters !== null }
   logger.info('server started', { port: config.port, integrations })
   const markPending = async () => {
     if (sonarr && lingarr && pendingMarks) await markPendingSeries({ sonarr, lingarr, pending: pendingMarks, logger })
@@ -75,8 +80,8 @@ export async function startServer(env: ServerEnv, write?: LineWriter, { firstChe
     if (!sonarr || !seriesFiles || !seriesFolder) return
     await cleanExtractedSubtitles({ sonarr, library: seriesFiles, files: seriesFolder, logger })
   }
-  const stopRounds = config.sonarr && sonarr && config.nothingToTranslate.isCheckOn
-    ? startRounds({ sonarr, files: new FetchImportedFilesGateway(config.sonarr), handled: handledImports, logger }, [markPending, cleanSubtitles], firstCheckDelayMs)
+  const stopRounds = sonarr && importedFiles && config.nothingToTranslate.isCheckOn
+    ? startRounds({ sonarr, files: importedFiles, handled: handledImports, logger }, [markPending, cleanSubtitles], firstCheckDelayMs)
     : () => {}
   const close = () => {
     stopRounds()

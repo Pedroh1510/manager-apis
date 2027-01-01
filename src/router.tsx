@@ -8,6 +8,7 @@ import { MangasListPage } from './features/mangas/pages/MangasPage'
 import { MangaDetailPage } from './features/mangas/pages/MangaDetailPage'
 import { SuggestionsPage } from './features/mangas/pages/SuggestionsPage'
 import { QueuesPage } from './features/queues/pages/QueuesPage'
+import { PendenciesPage } from './features/pendencies/pages/PendenciesPage'
 import { TdarrPage } from './features/tdarr/pages/TdarrPage'
 import { TorrentsPage } from './features/torrents/pages/TorrentsPage'
 import { SeriesLibraryPage } from './features/sonarr/pages/SeriesLibraryPage'
@@ -27,6 +28,7 @@ export const routes: RouteObject[] = [
       { index: true, element: <Navigate to='/status' replace /> },
       { path: 'status', element: <GlobalStatusPage /> },
       { path: 'filas', element: <QueuesPage /> },
+      { path: 'pendencias', element: <PendenciesPage /> },
       { path: 'torrents', element: <TorrentsPage /> },
       { path: 'tdarr', element: <TdarrPage /> },
       { path: 'sonarr', element: <SeriesLibraryPage /> },

@@ -29,6 +29,11 @@ export interface TranslatorConfig {
   url: string
 }
 
+/** manager-mangas, without auth; the same variable the build of the SPA uses. */
+export interface MangasConfig {
+  url: string
+}
+
 export interface ServerConfig {
   port: number
   /** null when QBITTORRENT_URL is absent: the integration is disabled, not broken. */
@@ -52,6 +57,8 @@ export interface ServerConfig {
   lingarr: LingarrConfig | null
   /** null when TRADUTOR_URL is absent. */
   translator: TranslatorConfig | null
+  /** null when VITE_MANGAS_API_URL is absent. */
+  mangas: MangasConfig | null
   nothingToTranslate: NothingToTranslateConfig
 }
 
@@ -99,7 +106,7 @@ const MAX_PORT = 65535
 export function parseServerConfig(env: ServerEnv): ServerConfig {
   const sonarr = parseSonarr(env)
   const nothingToTranslate = { dataDir: parseDataDir(env), isCheckOn: parseScheduledRounds(env.SCHEDULED_ROUNDS) && sonarr !== null }
-  return { port: parsePort(env.PORT), qbittorrent: parseQbittorrent(env), sonarr, sonarrUpload: parseSonarrUpload(env, sonarr), sonarrSeriesDir: env.SONARR_SERIES_DIR || null, tdarr: parseTdarr(env), anilist: parseAniList(env), animeList: parseAnimeList(env), lingarr: parseLingarr(env), translator: parseTranslator(env), nothingToTranslate }
+  return { port: parsePort(env.PORT), qbittorrent: parseQbittorrent(env), sonarr, sonarrUpload: parseSonarrUpload(env, sonarr), sonarrSeriesDir: env.SONARR_SERIES_DIR || null, tdarr: parseTdarr(env), anilist: parseAniList(env), animeList: parseAnimeList(env), lingarr: parseLingarr(env), translator: parseTranslator(env), mangas: parseMangas(env), nothingToTranslate }
 }
 
 function parseScheduledRounds(raw: string | undefined): boolean {
@@ -170,6 +177,13 @@ function parseTranslator(env: ServerEnv): TranslatorConfig | null {
   const url = env.TRADUTOR_URL
   if (!url) return null
   assertHttpUrl('TRADUTOR_URL', url)
+  return { url }
+}
+
+function parseMangas(env: ServerEnv): MangasConfig | null {
+  const url = env.VITE_MANGAS_API_URL
+  if (!url) return null
+  assertHttpUrl('VITE_MANGAS_API_URL', url)
   return { url }
 }
 

@@ -85,6 +85,17 @@ describe('FetchTdarrGateway', () => {
     expect(stats.errors.healthCheck).toEqual({ total: 0, items: [] })
   })
 
+  it('lists every transcode error, past the page of the Tdarr screen', async () => {
+    const failed = Array.from({ length: 73 }, (_, index) => ({ file: `/s/${index}.mkv`, DB: 'lib', lastTranscodeDate: 1791799200000 - index }))
+    const gateway = await gatewayFor({ libraries: [{ _id: 'lib', name: 'series' }], tables: { table3: { array: failed, totalCount: 73 } } })
+
+    const errors = await gateway.listTranscodeErrors()
+
+    expect(errors).toHaveLength(73)
+    expect(errors[0]).toEqual({ file: '/s/0.mkv', library: 'series', date: new Date(1791799200000).toISOString() })
+    expect((await gateway.readStats()).errors.transcode.items).toHaveLength(50)
+  })
+
   it('upstream failures become gateway errors', async () => {
     const cases: [string, () => Promise<FetchTdarrGateway>, RegExp][] = [
       ['timeout', () => gatewayFor({ delayMs: 300 }, null, 50), /Tdarr indisponível em .*: .*(timeout|aborted).* em \/api\/v2\/status$/i],
