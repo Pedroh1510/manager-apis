@@ -45,11 +45,11 @@ export function startTelemetry(
   const sdk = new NodeSDK({
     resource: resourceFromAttributes({ 'service.name': serviceName }),
     traceExporter: new OTLPTraceExporter({ url: `${endpoint}/v1/traces`, timeoutMillis: EXPORT_TIMEOUT_MS }),
-    metricReader: new PeriodicExportingMetricReader({
+    metricReaders: [new PeriodicExportingMetricReader({
       exporter: new OTLPMetricExporter({ url: `${endpoint}/v1/metrics`, timeoutMillis: EXPORT_TIMEOUT_MS }),
       exportIntervalMillis,
       exportTimeoutMillis: Math.min(EXPORT_TIMEOUT_MS, exportIntervalMillis),
-    }),
+    })],
     logRecordProcessors: [],
     instrumentations: createInstrumentations(),
   })
