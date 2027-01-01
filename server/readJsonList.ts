@@ -19,6 +19,6 @@ export async function readJsonList<T>({ path, key, unreadable }: JsonListFile): 
     return list
   } catch (error: unknown) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []
-    throw new Error(`${unreadable} em ${path}: ${error instanceof Error ? error.message : String(error)}`)
+    throw new Error(`${unreadable} em ${path}: ${error instanceof Error ? error.message : String(error)}`, { cause: error })
   }
 }
