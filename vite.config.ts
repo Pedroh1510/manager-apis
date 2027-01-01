@@ -11,6 +11,8 @@ export default defineConfig({
 		globals: true,
 		environment: 'jsdom',
 		setupFiles: './src/test/setup.ts',
+		// Node 25+ has its own global localStorage, undefined without a file, and Vitest keeps it over the jsdom one.
+		execArgv: ['--no-webstorage'],
 		// e2e/ holds Playwright specs, run with `npm run test:visual`.
 		exclude: [...configDefaults.exclude, 'e2e/**'],
 		env: {
