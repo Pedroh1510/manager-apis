@@ -7,7 +7,8 @@ const isCI = Boolean(process.env.CI);
 // The specs run against the dev server with every API call mocked inside the spec, so
 // they do not depend on what is in the local database. Whatever already answers on :5173
 // (`npm run dev` or the compose `frontend` service) is reused; otherwise Vite is started
-// here. VISUAL_BASE_URL points at another server and starts nothing.
+// here. The CI serves the production bundle instead: the dev server sends some 200 modules
+// per page load, which took half of the run. VISUAL_BASE_URL points at another server and starts nothing.
 export default defineConfig({
 	testDir: './e2e',
 	outputDir: './test-results/playwright',
@@ -25,7 +26,7 @@ export default defineConfig({
 	webServer: process.env.VISUAL_BASE_URL
 		? undefined
 		: {
-				command: 'npx vite --port 5173 --strictPort',
+				command: isCI ? 'npx vite build && npx vite preview --port 5173 --strictPort' : 'npx vite --port 5173 --strictPort',
 				url: LOCAL_URL,
 				reuseExistingServer: !isCI,
 				// The app must call the same hosts the specs intercept.
