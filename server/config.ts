@@ -37,6 +37,11 @@ export interface ServerConfig {
   sonarr: SonarrConfig | null
   /** null when SONARR_UPLOAD_DIR is absent: uploads are off, the queue import still works. */
   sonarrUpload: SonarrUploadConfig | null
+  /**
+   * The series folder, mounted at the same path as in Sonarr; null when SONARR_SERIES_DIR is absent, and then no extracted
+   * subtitle is deleted. Each round checks it, so a missing mount does not stop the boot.
+   */
+  sonarrSeriesDir: string | null
   /** null when TDARR_URL is absent. */
   tdarr: TdarrConfig | null
   /** Never null: AniList is public, so ANILIST_URL only overrides the default (door 1). */
@@ -94,7 +99,7 @@ const MAX_PORT = 65535
 export function parseServerConfig(env: ServerEnv): ServerConfig {
   const sonarr = parseSonarr(env)
   const nothingToTranslate = { dataDir: parseDataDir(env), isCheckOn: parseScheduledRounds(env.SCHEDULED_ROUNDS) && sonarr !== null }
-  return { port: parsePort(env.PORT), qbittorrent: parseQbittorrent(env), sonarr, sonarrUpload: parseSonarrUpload(env, sonarr), tdarr: parseTdarr(env), anilist: parseAniList(env), animeList: parseAnimeList(env), lingarr: parseLingarr(env), translator: parseTranslator(env), nothingToTranslate }
+  return { port: parsePort(env.PORT), qbittorrent: parseQbittorrent(env), sonarr, sonarrUpload: parseSonarrUpload(env, sonarr), sonarrSeriesDir: env.SONARR_SERIES_DIR || null, tdarr: parseTdarr(env), anilist: parseAniList(env), animeList: parseAnimeList(env), lingarr: parseLingarr(env), translator: parseTranslator(env), nothingToTranslate }
 }
 
 function parseScheduledRounds(raw: string | undefined): boolean {

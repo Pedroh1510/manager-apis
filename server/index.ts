@@ -7,6 +7,9 @@ import { parseServerConfig, type ServerEnv } from './config.js'
 import { DailyAnimeIdList } from './anime/animeIdList.js'
 import { GraphqlAniListGateway } from './anime/anilistGateway.js'
 import { CachedSeasonGateway } from './anime/cachedSeasonGateway.js'
+import { cleanExtractedSubtitles } from './extractedSubtitles/extractedSubtitleRound.js'
+import { FetchSeriesFilesGateway } from './extractedSubtitles/seriesFilesGateway.js'
+import { FsSubtitleFiles } from './extractedSubtitles/subtitleFiles.js'
 import { markPendingSeries } from './languageMode/pendingMarkRound.js'
 import { FilePendingMarks } from './languageMode/pendingMarks.js'
 import { FetchLingarrGateway } from './lingarr/lingarrGateway.js'
@@ -61,13 +64,17 @@ export async function startServer(env: ServerEnv, write?: LineWriter, { firstChe
     const listening = app.listen(config.port, () => resolve(listening))
   })
   server.requestTimeout = REQUEST_TIMEOUT_MS
-  const integrations = { qbittorrent: qbittorrent !== null, sonarr: sonarr !== null, sonarrUpload: uploads !== null, tdarr: tdarr !== null, anilist: true, lingarr: lingarr !== null, translator: translator !== null }
+  const integrations = { qbittorrent: qbittorrent !== null, sonarr: sonarr !== null, sonarrUpload: uploads !== null, tdarr: tdarr !== null, anilist: true, lingarr: lingarr !== null, translator: translator !== null, sonarrSeries: config.sonarrSeriesDir !== null }
   logger.info('server started', { port: config.port, integrations })
   const markPending = async () => {
     if (sonarr && lingarr && pendingMarks) await markPendingSeries({ sonarr, lingarr, pending: pendingMarks, logger })
   }
+  const cleanSubtitles = async () => {
+    if (!config.sonarr || !sonarr || !config.sonarrSeriesDir) return
+    await cleanExtractedSubtitles({ sonarr, library: new FetchSeriesFilesGateway(config.sonarr), files: new FsSubtitleFiles(config.sonarrSeriesDir), logger })
+  }
   const stopRounds = config.sonarr && sonarr && config.nothingToTranslate.isCheckOn
-    ? startRounds({ sonarr, files: new FetchImportedFilesGateway(config.sonarr), handled: handledImports, logger }, markPending, firstCheckDelayMs)
+    ? startRounds({ sonarr, files: new FetchImportedFilesGateway(config.sonarr), handled: handledImports, logger }, [markPending, cleanSubtitles], firstCheckDelayMs)
     : () => {}
   const close = () => {
     stopRounds()
@@ -76,11 +83,11 @@ export async function startServer(env: ServerEnv, write?: LineWriter, { firstChe
   return { server, close }
 }
 
-/** The marks go first: they take seconds, and the check may search the indexers for minutes. */
-function startRounds(deps: NothingToTranslateDeps, markPending: () => Promise<void>, firstDelayMs: number): () => void {
+/** `quickSteps` go first: they take seconds, and the check may search the indexers for minutes. None of them rejects. */
+function startRounds(deps: NothingToTranslateDeps, quickSteps: (() => Promise<void>)[], firstDelayMs: number): () => void {
   const check = new NothingToTranslateCheck(deps)
   return repeatEvery(async () => {
-    await markPending()
+    for (const step of quickSteps) await step()
     await check.run()
   }, { firstDelayMs, intervalMs: CHECK_INTERVAL_MS })
 }

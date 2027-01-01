@@ -131,6 +131,11 @@ describe('parseServerConfig', () => {
     expect(() => parseServerConfig({ LINGARR_URL: 'ftp://x' })).toThrow('LINGARR_URL inválida: "ftp://x", esperado http(s)://host:porta')
   })
 
+  it('the series folder is optional, and a bad one does not stop the boot', () => {
+    expect(parseServerConfig(sonarrEnv).sonarrSeriesDir).toBeNull()
+    expect(parseServerConfig({ ...sonarrEnv, SONARR_SERIES_DIR: '/nao-existe' }).sonarrSeriesDir).toBe('/nao-existe')
+  })
+
   it('tdarr is disabled without TDARR_URL', () => {
     expect(parseServerConfig({}).tdarr).toBeNull()
   })
