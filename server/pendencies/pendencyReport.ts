@@ -83,6 +83,7 @@ export async function readPendencies(deps: PendencyDeps, now: Date): Promise<Pen
 
 async function readGroup(type: PendencyType, deps: PendencyDeps, ignoredKeys: ReadonlySet<string>, now: Date): Promise<PendencyGroup> {
   try {
+    // nosemgrep: unsafe-dynamic-method — `type` comes from the constant PENDENCY_TYPES, never from a request
     const found = await SOURCES[type](deps, now)
     return { type, state: 'ok', reason: null, items: found.filter(({ key }) => !ignoredKeys.has(key)), ignored: found.filter(({ key }) => ignoredKeys.has(key)) }
   } catch (error: unknown) {

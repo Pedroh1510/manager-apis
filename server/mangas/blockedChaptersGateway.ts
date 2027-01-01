@@ -65,6 +65,7 @@ export class FetchBlockedChaptersGateway implements BlockedChaptersGateway {
     const blocked: BlockedChapter[] = []
     for (let start = 0; start < mangas.length; start += MAX_PARALLEL_READS) {
       const batch = mangas.slice(start, start + MAX_PARALLEL_READS)
+      // nosemgrep: own-await-in-loop — one batch at a time on purpose, to limit the open requests
       blocked.push(...(await Promise.all(batch.map((manga) => this.readManga(manga)))).flat())
     }
     return blocked
