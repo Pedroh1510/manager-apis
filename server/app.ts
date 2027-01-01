@@ -10,7 +10,11 @@ import { createLanguageModeRoutes } from './languageMode/languageModeRoutes.js'
 import type { PendingMarks } from './languageMode/pendingMarks.js'
 import type { LingarrGateway } from './lingarr/lingarrGateway.js'
 import type { JsonLogger } from './logger.js'
+import type { BlockedChaptersGateway } from './mangas/blockedChaptersGateway.js'
 import type { HandledImports } from './nothingToTranslate/handledImports.js'
+import type { ImportedFilesGateway } from './nothingToTranslate/importedFilesGateway.js'
+import type { IgnoredPendencies } from './pendencies/ignoredPendencies.js'
+import { createPendencyRoutes } from './pendencies/pendencyRoutes.js'
 import type { QbittorrentGateway } from './qbittorrent/qbittorrentGateway.js'
 import { createQbittorrentRoutes } from './qbittorrent/qbittorrentRoutes.js'
 import type { SonarrGateway } from './sonarr/sonarrGateway.js'
@@ -46,6 +50,11 @@ export interface AppDeps {
   translator: Translator | null
   /** What the check of imported files did. */
   handledImports: HandledImports
+  /** null when SONARR_URL is absent. */
+  importedFiles: ImportedFilesGateway | null
+  /** null when VITE_MANGAS_API_URL is absent. */
+  blockedChapters: BlockedChaptersGateway | null
+  ignoredPendencies: IgnoredPendencies
   /** Series still to be marked in Lingarr; null when no round runs in this server. */
   pendingMarks: PendingMarks | null
   /** Only the tests change it. */
@@ -55,7 +64,7 @@ export interface AppDeps {
 
 /**
  * The SPA and its `/api` on one origin; used by `server/index.ts` and by the tests alike.
- * @example createApp({ staticDir: 'dist', qbittorrent: null, sonarr: null, seriesFiles: null, seriesFolder: null, uploads: null, tdarr: null, animeSeasons, animeIds, lingarr: null, translator: null, handledImports, pendingMarks: null, logger }).listen(3002)
+ * @example createApp({ staticDir: 'dist', qbittorrent: null, sonarr: null, seriesFiles: null, seriesFolder: null, uploads: null, tdarr: null, animeSeasons, animeIds, lingarr: null, translator: null, handledImports, importedFiles: null, blockedChapters: null, ignoredPendencies, pendingMarks: null, logger }).listen(3002)
  */
 export function createApp(deps: AppDeps): Express {
   const app = express()
@@ -79,6 +88,7 @@ export function createApp(deps: AppDeps): Express {
   app.use('/api/language-mode', createLanguageModeRoutes(deps))
   app.use('/api/episode-subtitles', createEpisodeSubtitleRoutes({ sonarr: deps.sonarr, library: deps.seriesFiles, folder: deps.seriesFolder, lingarr: deps.lingarr, logger: deps.logger }))
   app.use('/api/translations', createTranslationRoutes({ lingarr: deps.lingarr, sonarr: deps.sonarr, translator: deps.translator, handledImports: deps.handledImports, logger: deps.logger }))
+  app.use('/api/pendencies', createPendencyRoutes(deps))
   app.use('/api', (req, res) => {
     const path = req.originalUrl.split('?')[0]
     res.status(404).json({ error: `rota não encontrada: ${req.method} ${path}` })

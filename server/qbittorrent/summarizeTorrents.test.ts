@@ -5,7 +5,7 @@ import { classifyTorrent, summarizeTorrents, type RawTorrent } from './summarize
 const INFINITE = 8640000
 
 function torrent(overrides: Partial<RawTorrent>): RawTorrent {
-  return { hash: 'h', name: 'n', state: 'downloading', progress: 0.5, dlspeed: 0, eta: 60, category: '', added_on: 1_700_000_000, ...overrides }
+  return { hash: 'h', name: 'n', state: 'downloading', progress: 0.5, dlspeed: 0, eta: 60, category: '', added_on: 1_700_000_000, last_activity: 1_700_000_500, ...overrides }
 }
 
 function downloadingWithEtas(etas: number[]): RawTorrent[] {
@@ -41,7 +41,7 @@ describe('classifyTorrent', () => {
 describe('summarizeTorrents', () => {
   it('active holds downloading torrents ordered by eta with null last', () => {
     const torrents = [
-      torrent({ hash: 'a', eta: 600, name: 'A', progress: 0.4, dlspeed: 1000, category: 'anime', added_on: 1_765_900_000 }),
+      torrent({ hash: 'a', eta: 600, name: 'A', progress: 0.4, dlspeed: 1000, category: 'anime', added_on: 1_765_900_000, last_activity: 1_700_000_500 }),
       torrent({ hash: 'b', eta: INFINITE }),
       torrent({ hash: 'c', eta: 60 }),
       torrent({ hash: 'done', state: 'uploading', progress: 1 }),

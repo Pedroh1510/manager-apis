@@ -78,6 +78,6 @@ export class CtrlQbittorrentGateway implements QbittorrentGateway {
 }
 
 function toRawTorrent(torrent: RawTorrent): RawTorrent {
-  const { hash, name, state, progress, dlspeed, eta, category, added_on } = torrent
-  return { hash, name, state, progress, dlspeed, eta, category, added_on }
+  const { hash, name, state, progress, dlspeed, eta, category, added_on, last_activity } = torrent
+  return { hash, name, state, progress, dlspeed, eta, category, added_on, last_activity }
 }

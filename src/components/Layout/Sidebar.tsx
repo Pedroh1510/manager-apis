@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { getPreferredTheme, setTheme, type Theme } from '../../lib/theme'
+import { PendenciesCount } from '../../features/pendencies/components/PendenciesCount'
 import { useServerConfig } from '../../features/server-config/hooks/useServerConfig'
 import type { ServerConfig } from '../../features/server-config/services/api'
 import { Button } from '../ui/Button'
@@ -81,6 +82,9 @@ export function Sidebar() {
       </NavLink>
       <NavLink to='/filas' className={linkClass}>
         Filas
+      </NavLink>
+      <NavLink to='/pendencias' className={linkClass}>
+        Pendências <PendenciesCount />
       </NavLink>
       {sections.map(({ section, links }) => (
         <div key={section} className='mt-5'>

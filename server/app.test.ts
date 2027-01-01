@@ -28,7 +28,7 @@ async function get(path: string): Promise<{ status: number; body: string }> {
 
 const INFINITE = 8640000
 const row = (hash: string, state: string, progress: number, eta = 60): RawTorrent => ({
-  hash, name: hash, state, progress, dlspeed: 100, eta, category: '', added_on: 1_700_000_000,
+  hash, name: hash, state, progress, dlspeed: 100, eta, category: '', added_on: 1_700_000_000, last_activity: 1_700_000_500,
 })
 
 /** One torrent per state of the C18 table: 6 downloading, 3 completed, 1 queued, 5 stopped. */

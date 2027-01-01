@@ -1,6 +1,6 @@
 import { TdarrGatewayError, type TdarrGateway } from '../tdarr/tdarrGateway.js'
 import type { TdarrOverview } from '../tdarr/tdarrNodes.js'
-import type { TdarrStats } from '../tdarr/tdarrStats.js'
+import type { TdarrErrorFile, TdarrStats } from '../tdarr/tdarrStats.js'
 
 const EMPTY_STATS: TdarrStats = {
   totals: { files: 0, transcodes: 0, healthChecks: 0, spaceSavedGb: 0 },
@@ -14,7 +14,7 @@ const EMPTY_STATS: TdarrStats = {
  * @example new FakeTdarrGateway({ overview: { version: '2.94.02', nodes: [] } })
  */
 export class FakeTdarrGateway implements TdarrGateway {
-  constructor(private readonly data: { overview?: TdarrOverview; stats?: TdarrStats; failWith?: string } = {}) {}
+  constructor(private readonly data: { overview?: TdarrOverview; stats?: TdarrStats; transcodeErrors?: TdarrErrorFile[]; failWith?: string } = {}) {}
 
   async readOverview(): Promise<TdarrOverview> {
     this.throwIfFailing()
@@ -24,6 +24,11 @@ export class FakeTdarrGateway implements TdarrGateway {
   async readStats(): Promise<TdarrStats> {
     this.throwIfFailing()
     return this.data.stats ?? EMPTY_STATS
+  }
+
+  async listTranscodeErrors(): Promise<TdarrErrorFile[]> {
+    this.throwIfFailing()
+    return this.data.transcodeErrors ?? []
   }
 
   private throwIfFailing(): void {

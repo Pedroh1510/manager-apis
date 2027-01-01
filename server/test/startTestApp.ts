@@ -12,6 +12,9 @@ import type { LingarrGateway } from '../lingarr/lingarrGateway.js'
 import type { SeriesFilesGateway } from '../extractedSubtitles/seriesFilesGateway.js'
 import type { SeriesFolder } from '../extractedSubtitles/subtitleFiles.js'
 import type { HandledImports } from '../nothingToTranslate/handledImports.js'
+import type { BlockedChaptersGateway } from '../mangas/blockedChaptersGateway.js'
+import type { ImportedFilesGateway } from '../nothingToTranslate/importedFilesGateway.js'
+import type { IgnoredPendencies } from '../pendencies/ignoredPendencies.js'
 import type { QbittorrentGateway } from '../qbittorrent/qbittorrentGateway.js'
 import type { SonarrGateway } from '../sonarr/sonarrGateway.js'
 import type { TdarrGateway } from '../tdarr/tdarrGateway.js'
@@ -19,6 +22,7 @@ import type { Translator } from '../translations/translator.js'
 import type { UploadStore } from '../uploads/uploadStore.js'
 import { FakeAnimeIdSource } from './FakeAnimeIdSource.js'
 import { InMemoryHandledImports } from './InMemoryHandledImports.js'
+import { InMemoryIgnoredPendencies } from './InMemoryIgnoredPendencies.js'
 import { FakeAnimeSeasonGateway } from './FakeAnimeSeasonGateway.js'
 
 export const TEST_INDEX_HTML = '<!doctype html><div id="root"></div>'
@@ -44,12 +48,12 @@ function createTestDist(): string {
  * @example const app = await startTestApp({ qbittorrent: new FakeQbittorrentGateway() }); await fetch(`${app.url}/api/health`)
  */
 export async function startTestApp(
-  gateways: { qbittorrent?: QbittorrentGateway | null; sonarr?: SonarrGateway | null; uploads?: UploadStore | null; tdarr?: TdarrGateway | null; animeSeasons?: AnimeSeasonGateway; animeIds?: AnimeIdSource; lingarr?: LingarrGateway | null; translator?: Translator | null; handledImports?: HandledImports; pendingMarks?: PendingMarks | null; markRetryDelaysMs?: readonly number[]; seriesFiles?: SeriesFilesGateway | null; seriesFolder?: SeriesFolder | null } = {},
+  gateways: { qbittorrent?: QbittorrentGateway | null; sonarr?: SonarrGateway | null; uploads?: UploadStore | null; tdarr?: TdarrGateway | null; animeSeasons?: AnimeSeasonGateway; animeIds?: AnimeIdSource; lingarr?: LingarrGateway | null; translator?: Translator | null; handledImports?: HandledImports; pendingMarks?: PendingMarks | null; markRetryDelaysMs?: readonly number[]; seriesFiles?: SeriesFilesGateway | null; seriesFolder?: SeriesFolder | null; importedFiles?: ImportedFilesGateway | null; blockedChapters?: BlockedChaptersGateway | null; ignoredPendencies?: IgnoredPendencies } = {},
 ): Promise<TestApp> {
   const logLines: string[] = []
   const logger = createJsonLogger((line) => logLines.push(line))
-  const { qbittorrent = null, sonarr = null, uploads = null, tdarr = null, animeSeasons = new FakeAnimeSeasonGateway(), animeIds = new FakeAnimeIdSource(), lingarr = null, translator = null, handledImports = new InMemoryHandledImports(), pendingMarks = null, markRetryDelaysMs = [], seriesFiles = null, seriesFolder = null } = gateways
-  const app = createApp({ staticDir: createTestDist(), qbittorrent, sonarr, uploads, tdarr, animeSeasons, animeIds, lingarr, translator, handledImports, pendingMarks, markRetryDelaysMs, seriesFiles, seriesFolder, logger })
+  const { qbittorrent = null, sonarr = null, uploads = null, tdarr = null, animeSeasons = new FakeAnimeSeasonGateway(), animeIds = new FakeAnimeIdSource(), lingarr = null, translator = null, handledImports = new InMemoryHandledImports(), pendingMarks = null, markRetryDelaysMs = [], seriesFiles = null, seriesFolder = null, importedFiles = null, blockedChapters = null, ignoredPendencies = new InMemoryIgnoredPendencies() } = gateways
+  const app = createApp({ staticDir: createTestDist(), qbittorrent, sonarr, uploads, tdarr, animeSeasons, animeIds, lingarr, translator, handledImports, pendingMarks, markRetryDelaysMs, seriesFiles, seriesFolder, importedFiles, blockedChapters, ignoredPendencies, logger })
   const server: Server = await new Promise((resolve) => {
     const listening = app.listen(0, '127.0.0.1', () => resolve(listening))
   })

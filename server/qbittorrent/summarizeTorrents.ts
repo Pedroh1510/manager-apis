@@ -12,6 +12,8 @@ export interface RawTorrent {
   category: string
   /** epoch seconds the torrent was added to qBittorrent */
   added_on: number
+  /** epoch seconds of the last chunk down or up; qBittorrent answers the time it was added when there was none */
+  last_activity: number
 }
 
 export type TorrentGroup = 'downloading' | 'completed' | 'queued' | 'stopped'

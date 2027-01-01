@@ -162,6 +162,8 @@ export async function mockApis(page: Page) {
 	await page.route((url) => url.pathname.startsWith('/api/'), (route) => {
 		const { pathname } = new URL(route.request().url());
 		if (pathname === '/api/config') return route.fulfill({ json: NO_INTEGRATIONS });
+		// The menu asks for the count on every screen.
+		if (pathname === '/api/pendencies') return route.fulfill({ json: { groups: [], count: 0 } });
 		return rejectUnmocked(route);
 	});
 }
