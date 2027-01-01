@@ -12,7 +12,7 @@ npm run lint         # ESLint
 npm run test         # Vitest (watch mode)
 npm run test:run     # Vitest (single run)
 npm run coverage     # Coverage report
-npm run test:visual  # Playwright, all e2e/*.spec.ts, APIs mocked (reuses :5173 or starts Vite; the CI job "E2E") -> test-results/visual
+npm run test:visual  # Playwright, all e2e/*.spec.ts, APIs mocked (reuses :5173 or starts Vite; the CI job "E2E" serves the built bundle) -> test-results/visual
 npx tsc --noEmit     # Type-check only
 ```
 
