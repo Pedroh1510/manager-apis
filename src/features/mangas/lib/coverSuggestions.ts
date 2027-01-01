@@ -1,4 +1,4 @@
-import type { CoverSuggestion, CoverSuggestionConflict } from '../services/types';
+import type { CoverSuggestion, CoverSuggestionConflict, CoverSuggestionsResponse } from '../services/types';
 
 export const BAND_LABEL = { strong: 'Forte', possible: 'Possível' } as const;
 export const BAND_VARIANT = { strong: 'success', possible: 'warning' } as const;
@@ -51,6 +51,15 @@ export function titlePairOf({ referenceTitle, matchedTitle }: CoverSuggestion): 
  */
 export function isConflict(suggestion: CoverSuggestion): suggestion is CoverSuggestionConflict {
 	return 'conflictIdManga' in suggestion;
+}
+
+/**
+ * Dismissed suggestions and conflicts in one list, the latest dismissed first.
+ * @example latestDismissedFirst({ suggestions: [lastMonth], conflicts: [today] }) // [today, lastMonth]
+ */
+export function latestDismissedFirst({ suggestions, conflicts }: CoverSuggestionsResponse): CoverSuggestion[] {
+	const decidedTime = ({ decidedAt }: CoverSuggestion) => (decidedAt ? Date.parse(decidedAt) : 0);
+	return [...suggestions, ...conflicts].sort((a, b) => decidedTime(b) - decidedTime(a));
 }
 
 /**

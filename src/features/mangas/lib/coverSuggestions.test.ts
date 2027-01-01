@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { coverReferenceOf, groupByManga, matchScore, originLabel, scorePercent, titlePairOf } from './coverSuggestions'
+import { coverReferenceOf, groupByManga, latestDismissedFirst, matchScore, originLabel, scorePercent, titlePairOf } from './coverSuggestions'
 import type { CoverSuggestion } from '../services/types'
 
 const item = (idSuggestion: number, idManga: number) => ({ idSuggestion, idManga }) as CoverSuggestion
@@ -16,6 +16,17 @@ describe('coverSuggestions helpers', () => {
       [7, [1, 3]],
       [3, [2]],
     ])
+  })
+
+  it('merges suggestions and conflicts with the latest dismissed first and undated ones last', () => {
+    const dismissed = (idSuggestion: number, decidedAt: string | null) => ({ ...item(idSuggestion, 7), decidedAt })
+    const conflict = { ...dismissed(3, '2026-12-20T10:00:00.000Z'), conflictIdManga: 12, conflictTitle: 'Bleach' }
+    const response = {
+      suggestions: [dismissed(1, null), dismissed(2, '2026-12-01T10:00:00.000Z'), dismissed(4, '2027-01-01T10:00:00.000Z')],
+      conflicts: [conflict],
+    }
+
+    expect(latestDismissedFirst(response).map((s) => s.idSuggestion)).toEqual([4, 3, 2, 1])
   })
 
   it.each([

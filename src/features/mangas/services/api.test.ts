@@ -27,6 +27,8 @@ import {
 	fetchCoverSuggestions,
 	acceptCoverSuggestion,
 	dismissCoverSuggestion,
+	fetchDismissedCoverSuggestions,
+	restoreCoverSuggestion,
 	fetchConnectorSwitches,
 	setConnectorSwitch
 } from './api';
@@ -269,6 +271,21 @@ describe('cover suggestions', () => {
 
 		await dismissCoverSuggestion(4);
 		expect(mockPost).toHaveBeenCalledWith('/mangas/adm/suggestions/4/dismiss');
+	});
+
+	it('fetchDismissedCoverSuggestions asks only for the dismissed ones', async () => {
+		const body = { suggestions: [], conflicts: [] };
+		mockGet.mockResolvedValue({ data: body });
+
+		await expect(fetchDismissedCoverSuggestions()).resolves.toEqual(body);
+		expect(mockGet).toHaveBeenCalledWith('/mangas/adm/suggestions', { params: { status: 'dismissed' } });
+	});
+
+	it('restoreCoverSuggestion calls POST /mangas/adm/suggestions/:id/restore without a body', async () => {
+		mockPost.mockResolvedValue({ data: { idSuggestion: 3, status: 'pending' } });
+
+		await restoreCoverSuggestion(3);
+		expect(mockPost).toHaveBeenCalledWith('/mangas/adm/suggestions/3/restore');
 	});
 });
 

@@ -64,23 +64,54 @@ const conflict = {
 	conflictTitle: 'Nivelamento Solo'
 };
 
+const DISMISSED = [
+	{ ...olderSuggestion, idSuggestion: 11, idMangaPlugin: 'recusado-antigo', titlePlugin: 'Recusado antigo', decidedAt: '2026-12-01T15:00:00.000Z' },
+	{ ...suggestion, idSuggestion: 12, idMangaPlugin: 'recusado-novo', decidedAt: '2027-01-01T15:00:00.000Z' }
+];
+const dismissedConflict = {
+	...conflict,
+	idSuggestion: 13,
+	idMangaPlugin: 'duplicado-recusado',
+	titlePlugin: 'Duplicado recusado',
+	decidedAt: '2026-12-20T15:00:00.000Z'
+};
+
 const coverSvg = (path: string) => {
 	const hue = [...path].reduce((sum, char) => sum + char.charCodeAt(0) * 7, 0) % 360;
 	return `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="420"><rect width="300" height="420" fill="hsl(${hue} 60% 45%)"/><circle cx="150" cy="210" r="90" fill="white"/></svg>`;
 };
 
-async function openPage(page: Page, width: number) {
+async function openPage(page: Page, width: number, path = '/mangas/sugestoes') {
+	const restoredIds = new Set<number>();
 	await page.setViewportSize({ width, height: width < 768 ? 800 : 900 });
 	await mockApis(page);
 	await page.route(`${MANGAS_API}/mangas/**`, (route) => {
-		const { pathname } = new URL(route.request().url());
+		const { pathname, searchParams } = new URL(route.request().url());
 		if (pathname.includes('/cover/') || pathname.endsWith('/cover')) {
 			return route.fulfill({ contentType: 'image/svg+xml', body: coverSvg(pathname) });
 		}
-		if (pathname === '/mangas/adm/suggestions') return route.fulfill({ json: { suggestions: [suggestion, olderSuggestion, titleOnlySuggestion], conflicts: [conflict] } });
+		const restored = pathname.match(/^\/mangas\/adm\/suggestions\/(\d+)\/restore$/);
+		if (restored) {
+			restoredIds.add(Number(restored[1]));
+			return route.fulfill({ json: { idSuggestion: Number(restored[1]), status: 'pending' } });
+		}
+		if (pathname === '/mangas/adm/suggestions') {
+			const isRestored = ({ idSuggestion }: { idSuggestion: number }) => restoredIds.has(idSuggestion);
+			if (searchParams.get('status') === 'dismissed') {
+				return route.fulfill({
+					json: { suggestions: DISMISSED.filter((s) => !isRestored(s)), conflicts: [dismissedConflict].filter((s) => !isRestored(s)) }
+				});
+			}
+			return route.fulfill({
+				json: {
+					suggestions: [suggestion, olderSuggestion, titleOnlySuggestion, ...DISMISSED.filter(isRestored)],
+					conflicts: [conflict, ...[dismissedConflict].filter(isRestored)]
+				}
+			});
+		}
 		return route.fallback();
 	});
-	await page.goto('/mangas/sugestoes');
+	await page.goto(path);
 }
 
 async function compare(page: Page, title: string) {
@@ -209,4 +240,50 @@ test('keeps the initials and the warning when no reference cover loads', async (
 	const dialog = await compare(page, suggestion.titlePlugin);
 	await expect(dialog.getByText('capa de referência não disponível')).toBeVisible();
 	await expect(dialog.getByText('SL', { exact: true })).toBeVisible();
+});
+
+for (const width of [1440, 375]) {
+	test(`lists the dismissed suggestions, the latest first, at ${width}px`, async ({ page }) => {
+		await openPage(page, width);
+		await page.getByRole('tab', { name: 'Recusadas' }).click();
+		await expect(page).toHaveURL(/aba=recusadas/);
+		const cards = page.getByTestId('dismissed-suggestion');
+		await expect(cards).toHaveCount(3);
+		for (const [index, date] of ['01/01/2027', '20/12/2026', '01/12/2026'].entries()) {
+			await expect(cards.nth(index)).toContainText(`Recusada em ${date}`);
+		}
+		const [manga, catalog] = await cards.first().getByRole('img').evaluateAll((images) => images.map((image) => image.getBoundingClientRect().toJSON()));
+		expect(catalog.y).toBe(manga.y);
+		expect(catalog.x).toBeGreaterThan(manga.x);
+		expect(await hasHorizontalScroll(page)).toBe(false);
+		await page.screenshot({ animations: 'disabled', fullPage: true, path: `${SHOTS_DIR}/suggestions-dismissed-${width}.png` });
+	});
+}
+
+test('undoes a dismissed suggestion from the list', async ({ page }) => {
+	await openPage(page, 1440, '/mangas/sugestoes?aba=recusadas');
+	const card = page.getByTestId('dismissed-suggestion').filter({ hasText: 'Recusado antigo' });
+	await card.getByRole('button', { name: 'Desfazer' }).click();
+	await expect(card).toHaveCount(0);
+	await page.getByRole('tab', { name: 'Pendentes' }).click();
+	await expect(page.getByTestId('suggestion').filter({ hasText: 'Recusado antigo' })).toBeVisible();
+});
+
+test('undoes from the comparison, and a linked item comes back as a possible duplicate', async ({ page }) => {
+	await openPage(page, 1440, '/mangas/sugestoes?aba=recusadas');
+	const dialog = await compare(page, dismissedConflict.titlePlugin);
+	await expect(dialog.getByRole('button', { name: /Aceitar|Recusar/ })).toHaveCount(0);
+	await page.screenshot({ animations: 'disabled', path: `${SHOTS_DIR}/suggestions-dismissed-compare.png` });
+	await dialog.getByRole('button', { name: 'Desfazer' }).click();
+	await expect(dialog).toBeHidden();
+	await page.getByRole('tab', { name: 'Pendentes' }).click();
+	await expect(page.getByRole('region', { name: 'Possíveis duplicatas' })).toContainText(dismissedConflict.titlePlugin);
+});
+
+test('shows the reason when the undo fails', async ({ page }) => {
+	await openPage(page, 1440, '/mangas/sugestoes?aba=recusadas');
+	const message = 'Suggestion 12 is no longer dismissed';
+	await page.route('**/mangas/adm/suggestions/12/restore', (route) => route.fulfill({ status: 409, json: { error: 'ConflictError', message } }));
+	await page.getByTestId('dismissed-suggestion').first().getByRole('button', { name: 'Desfazer' }).click();
+	await expect(page.getByText(message)).toBeVisible();
 });
