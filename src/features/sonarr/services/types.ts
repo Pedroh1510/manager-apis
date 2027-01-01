@@ -99,6 +99,8 @@ export interface AlternateTitle {
 
 /** `GET /api/sonarr/series/:id` */
 export interface SeriesDetail extends Omit<SeriesSummary, 'alternateTitles' | 'added'> {
+	/** TheTVDB id; null when Sonarr omits it */
+	tvdbId: number | null;
 	alternateTitles: AlternateTitle[];
 	overview: string;
 	seasons: SeasonDetail[];

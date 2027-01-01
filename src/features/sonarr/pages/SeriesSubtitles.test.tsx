@@ -21,7 +21,7 @@ const episode = (episodeNumber: number, hasFile = true): EpisodeDetail => ({
   file: hasFile ? { id: episodeNumber, size: 1 } : null,
 })
 const seriesWith = (...episodes: EpisodeDetail[]): SeriesDetail => ({
-  id: 1, title: 'Monster Eater', alternateTitles: [], year: 2026, status: 'ended', network: '', overview: '', sizeOnDisk: 0, episodeFileCount: 0, episodeCount: 0,
+  id: 1, tvdbId: null, title: 'Monster Eater', alternateTitles: [], year: 2026, status: 'ended', network: '', overview: '', sizeOnDisk: 0, episodeFileCount: 0, episodeCount: 0,
   seasons: [{ seasonNumber: 1, monitored: true, episodeFileCount: 0, episodeCount: 0, episodes }],
 })
 const subtitles = (overrides: Partial<EpisodeSubtitles> = {}): EpisodeSubtitles => ({ episodeId: 31, pt: 'none', en: 'embedded', others: [], canTranslate: true, ...overrides })

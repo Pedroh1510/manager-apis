@@ -99,6 +99,8 @@ export interface AlternateTitle {
 }
 
 export interface SeriesDetail extends Omit<SeriesSummary, 'alternateTitles' | 'added'> {
+  /** null when Sonarr omits it */
+  tvdbId: number | null
   alternateTitles: AlternateTitle[]
   overview: string
   seasons: SeasonDetail[]
@@ -162,6 +164,7 @@ export function buildSeriesDetail(series: RawSeries, episodes: RawEpisode[], fil
   }))
   return {
     id, title, year, status, network, episodeFileCount, episodeCount, sizeOnDisk,
+    tvdbId: series.tvdbId ?? null,
     alternateTitles: groupAlternateTitles(title, series.alternateTitles ?? []),
     overview: series.overview ?? '',
     seasons,

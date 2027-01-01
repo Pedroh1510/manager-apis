@@ -25,3 +25,4 @@
 - **Sem lançamento**: episódio faltando, monitorado, já exibido e já buscado, que não está na fila de download; a busca não achou nada que o Modo de idioma e a qualidade aceitem.
 - **Pendência**: algo que pede ação sua em outra tela: Sem legenda para traduzir, Falha de tradução, Torrent parado, Erro de transcode ou Capítulo bloqueado recente.
 - **Pendência ignorada**: Pendência que você tirou da lista e do contador; volta se mudar.
+- **Nome no Nyaa**: outro nome com que uma série da biblioteca aparece nos lançamentos (em geral o japonês), ligado à série do Sonarr; no Torznab vira o nome do Sonarr, e a busca pelo nome do Sonarr também traz os lançamentos com esse nome.

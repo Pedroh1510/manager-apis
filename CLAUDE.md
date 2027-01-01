@@ -60,6 +60,8 @@ React 19 SPA with two backend APIs: **anime-rss** and **mangas**, served by its 
 
 **Pendencies (`server/pendencies/`):** `GET /api/pendencies` asks every service when `/pendencias` opens, and every 5 min for the menu counter; both share one query, so they always agree. A service that is down or off makes only its own group `unavailable`, and it does not count. Each rule is a pure function in `pendencySources.ts`. An ignored item is kept by key (type + id + current version) in `DATA_DIR/pendencias-ignoradas.json`, so it comes back when it changes. Blocked chapters cost one request per manga, so they stay in memory for 10 min.
 
+**Nomes no Nyaa (`src/features/nyaa-names/`):** the section of the series page calls the anime-rss straight from the browser (`rssHttp`, `/adm/nyaa-names`), like the other RSS screens; nothing of it goes through `server/`. A name can only be saved after its preview. "Buscar faltantes desta série" shows up only after saving and reuses the search of the missing screen with the monitored missing episodes of the series.
+
 **Shared UI components:** `src/components/ui/` — `StatusBadge`, `LoadingSpinner`, `ErrorMessage`, `ConfirmDialog`.
 
 **Styling:** Tailwind CSS v3 with PostCSS.

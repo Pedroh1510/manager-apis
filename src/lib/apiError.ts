@@ -9,13 +9,13 @@ export function getApiErrorMessage(error: unknown): string {
 	if (isAxiosError(error) || (typeof error === 'object' && error !== null && 'response' in error)) {
 		const data = (error as { response?: { data?: unknown } }).response?.data;
 		if (typeof data === 'string' && data) return data;
-		// server/ answers `{ error }`; the other APIs use `{ message }`.
-		if (data && typeof data === 'object' && 'error' in data && typeof data.error === 'string') return data.error;
 		if (data && typeof data === 'object' && 'message' in data) {
 			const message = (data as { message: unknown }).message;
 			if (Array.isArray(message)) return message.join('; ');
 			if (typeof message === 'string') return message;
 		}
+		// server/ answers only `{ error }`. Beside a `message`, the anime-rss puts just the HTTP reason in it ("Conflict").
+		if (data && typeof data === 'object' && 'error' in data && typeof data.error === 'string') return data.error;
 	}
 	return error instanceof Error ? error.message : String((error as { message?: unknown })?.message ?? error);
 }

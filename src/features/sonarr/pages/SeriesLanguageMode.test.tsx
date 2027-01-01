@@ -19,7 +19,7 @@ const NOT_MARKED = 'A série ainda não está marcada para tradução no Lingarr
 const HALF_SAVED = 'O perfil no Sonarr já mudou para "Any · EN + tradução", mas o Lingarr não foi atualizado: timeout'
 
 const wire: SeriesDetail = {
-  id: 1, title: 'The Wire', alternateTitles: [], year: 2002, status: 'ended', network: 'HBO', overview: '', sizeOnDisk: 0,
+  id: 1, tvdbId: null, title: 'The Wire', alternateTitles: [], year: 2002, status: 'ended', network: 'HBO', overview: '', sizeOnDisk: 0,
   episodeFileCount: 0, episodeCount: 0, seasons: [],
 }
 const inMode = (mode: SeriesLanguageMode['mode']): SeriesLanguageMode => ({ mode, warning: null, canRetry: false })

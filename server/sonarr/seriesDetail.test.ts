@@ -54,6 +54,13 @@ describe('buildSeriesDetail', () => {
   })
 })
 
+describe('buildSeriesDetail TheTVDB id', () => {
+  it('gives the id, and null when Sonarr omits it', () => {
+    expect(buildSeriesDetail({ ...series, tvdbId: 79126 }, [], [], NOW).tvdbId).toBe(79126)
+    expect(buildSeriesDetail(series, [], [], NOW).tvdbId).toBeNull()
+  })
+})
+
 describe('buildSeriesDetail episode files', () => {
   it('gives each episode its file id and size, and null without a file', () => {
     const episodes = [

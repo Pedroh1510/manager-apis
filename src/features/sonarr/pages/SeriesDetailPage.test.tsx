@@ -29,7 +29,7 @@ const seasonOne = season(1, [
 ], { episodeFileCount: 3, episodeCount: 13 })
 
 const wire: SeriesDetail = {
-  id: 1, title: 'The Wire', alternateTitles: [], year: 2002, status: 'ended', network: 'HBO', overview: 'Baltimore.', sizeOnDisk: 53687091200,
+  id: 1, tvdbId: null, title: 'The Wire', alternateTitles: [], year: 2002, status: 'ended', network: 'HBO', overview: 'Baltimore.', sizeOnDisk: 53687091200,
   episodeFileCount: 60, episodeCount: 60,
   seasons: [
     season(2, [
