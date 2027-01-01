@@ -131,8 +131,10 @@ export class FakeSonarrApi {
       '/api/v3/manualimport': this.options.importCandidates ?? [],
       '/api/v3/calendar': this.options.calendar ?? [],
       '/api/v3/wanted/missing': this.missingPage(url.searchParams),
-      // One series per fake: every episode belongs to whichever seriesId is asked.
-      '/api/v3/episode': url.searchParams.has('seriesId') ? episodes : [],
+      // An episode without a seriesId belongs to whichever series is asked.
+      '/api/v3/episode': url.searchParams.has('seriesId')
+        ? episodes.filter(({ seriesId }) => seriesId === undefined || seriesId === Number(url.searchParams.get('seriesId')))
+        : [],
       '/api/v3/history/series': this.options.history ?? [],
       '/api/v3/filesystem': { directories: [], files: (this.options.folders?.[url.searchParams.get('path') ?? ''] ?? []).map((name) => ({ type: 'file', name })) },
       '/api/v3/config/mediamanagement': this.options.mediaManagement,
