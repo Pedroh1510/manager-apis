@@ -4,8 +4,9 @@ import { Toggle } from '../../../components/ui/Toggle';
 import { formatDate } from '../../../lib/formatDate';
 import { targetKey, type ActionTarget } from '../hooks/useSeriesActions';
 import { downloadLabel, episodeStateLabel, formatEpisodeCode } from '../lib/formatSeries';
-import type { EpisodeDownload, EpisodeState, SeasonDetail } from '../services/types';
+import type { EpisodeDownload, EpisodeState, EpisodeSubtitles, SeasonDetail } from '../services/types';
 import { DeleteAction, SearchActions } from './ActionIcons';
+import { SubtitlesLine } from './SubtitlesLine';
 
 const STATE_TONE: Record<EpisodeState, string> = {
 	downloaded: 'text-success',
@@ -29,17 +30,20 @@ export interface SeriesRowActions {
 }
 
 interface EpisodesTableProps {
+	seriesId: number;
 	season: SeasonDetail;
 	/** By episode id; an episode here shows its download instead of its state. */
 	downloads: ReadonlyMap<number, EpisodeDownload>;
+	/** By episode id; only episodes with a file have them. */
+	subtitles: ReadonlyMap<number, EpisodeSubtitles>;
 	actions: SeriesRowActions;
 }
 
 /**
- * Episodes of one season with their state or download, a monitor switch, the two search actions and delete when there is a file.
- * @example <EpisodesTable season={season} downloads={downloads} actions={actions} />
+ * Episodes of one season with their state or download, their subtitles, a monitor switch, the two search actions and delete when there is a file.
+ * @example <EpisodesTable seriesId={1} season={season} downloads={downloads} subtitles={subtitles} actions={actions} />
  */
-export function EpisodesTable({ season, downloads, actions }: EpisodesTableProps) {
+export function EpisodesTable({ seriesId, season, downloads, subtitles, actions }: EpisodesTableProps) {
 	return (
 		<Table>
 			<thead>
@@ -56,11 +60,15 @@ export function EpisodesTable({ season, downloads, actions }: EpisodesTableProps
 				{season.episodes.map((episode) => {
 					const code = formatEpisodeCode(season.seasonNumber, episode.episodeNumber);
 					const download = downloads.get(episode.id);
+					const episodeSubtitles = episode.file && subtitles.get(episode.id);
 					const target: ActionTarget = { kind: 'episode', episodeId: episode.id };
 					return (
 						<tr key={episode.id}>
 							<Td className='font-mono'>{code}</Td>
-							<Td>{episode.title}</Td>
+							<Td>
+								{episode.title}
+								{episodeSubtitles && <SubtitlesLine seriesId={seriesId} code={code} subtitles={episodeSubtitles} />}
+							</Td>
 							<Td className='font-mono'>{episode.airDateUtc ? formatDate(episode.airDateUtc) : '—'}</Td>
 							<Td className={STATE_TONE[episode.state]}>
 								{download ? (

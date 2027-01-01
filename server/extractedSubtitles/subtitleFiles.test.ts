@@ -66,6 +66,22 @@ describe('FsSubtitleFiles', () => {
     await expect(files.listBeside({ path: video, size: 6 }, seriesDir)).rejects.toThrow('mudou')
   })
 
+  it('lists every regular file of a series, whatever the season folder', async () => {
+    writeFileSync(join(seriesDir, 'poster.jpg'), 'x')
+    writeFileSync(join(dirname(video), 'S01E05.pt.srt'), 'x')
+    symlinkSync(video, join(dirname(video), 'S01E05.vi.srt'))
+    expect((await new FsSubtitleFiles(root).listSeriesFiles(seriesDir)).sort()).toEqual([video, join(dirname(video), 'S01E05.pt.srt'), join(seriesDir, 'poster.jpg')].sort())
+  })
+
+  it('refuses to list a series outside the root, behind a link or missing', async () => {
+    const files = new FsSubtitleFiles(root)
+    symlinkSync(seriesDir, join(root, 'Linked'))
+    await expect(files.listSeriesFiles(base)).rejects.toThrow('fora de')
+    await expect(files.listSeriesFiles(`${root}/../other`)).rejects.toThrow('fora de')
+    await expect(files.listSeriesFiles(join(root, 'Linked'))).rejects.toThrow('link simbólico')
+    await expect(files.listSeriesFiles(join(root, 'Gone'))).rejects.toThrow('ENOENT')
+  })
+
   it('removes one file', async () => {
     const subtitle = join(dirname(video), 'S01E05.th.srt')
     writeFileSync(subtitle, 'x')

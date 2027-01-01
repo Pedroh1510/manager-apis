@@ -9,6 +9,7 @@
 - **Fila de tradução**: os episódios que o Lingarr tem para traduzir a legenda para pt-BR, com status Na fila, Traduzindo, Concluída, Falhou ou Cancelada.
 - **Sem legenda para traduzir**: episódio de uma Série com tradução cujo arquivo não traz legenda em inglês, então o Lingarr não tem o que traduzir.
 - **Legenda extraída**: arquivo `.srt` que o Lingarr cria ao lado do vídeo com uma legenda que já está dentro dele; só a em inglês e a em português têm uso.
+- **Legendas do episódio**: para cada episódio com arquivo, o estado da legenda em pt (Embutida, Externa, Traduzindo, Na fila, Falhou ou Nenhuma) e em en (Embutida, Externa ou Nenhuma).
 - **Tradutor**: o modelo local (Ollama no PC) que o Lingarr usa; fora do ar, a Fila de tradução fica parada.
 - **Lixeira**: lugar onde ficam os arquivos apagados durante 7 dias, antes de sumirem de vez.
 - **Apagar do disco**: tirar o arquivo de um episódio, de uma temporada ou de uma série inteira, mandando para a Lixeira.

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { serverHttp } from '../../../lib/http'
-import { addSeries, deleteEpisodeFile, deleteSeasonFiles, deleteSeries, fetchLanguageMode, fetchMissing, fetchSeriesQueue, setLanguageMode } from './api'
+import { addSeries, deleteEpisodeFile, deleteSeasonFiles, deleteSeries, fetchLanguageMode, fetchMissing, fetchSeriesQueue, fetchSeriesSubtitles, setLanguageMode, translateEpisode } from './api'
 
 afterEach(() => vi.restoreAllMocks())
 
@@ -62,5 +62,20 @@ describe('delete requests', () => {
       ['/sonarr/series/1/seasons/2/files', { params: { keepMonitored: true } }],
       ['/sonarr/series/1'],
     ])
+  })
+})
+
+describe('episode subtitle requests', () => {
+  it('reads the subtitles of a series', async () => {
+    const answer = { episodes: [], summary: { withPortuguese: 0, total: 0, nothingToTranslate: null }, warnings: [] }
+    const get = vi.spyOn(serverHttp, 'get').mockResolvedValue({ data: answer })
+    expect(await fetchSeriesSubtitles(7)).toEqual(answer)
+    expect(get).toHaveBeenCalledWith('/episode-subtitles/series/7')
+  })
+
+  it('asks for the translation of one episode', async () => {
+    const post = vi.spyOn(serverHttp, 'post').mockResolvedValue({})
+    await translateEpisode(7, 31)
+    expect(post).toHaveBeenCalledWith('/episode-subtitles/series/7/episodes/31/translate')
   })
 })

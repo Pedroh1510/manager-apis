@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useToast } from '../../../components/ui/useToast';
 import { getApiErrorMessage } from '../../../lib/apiError';
 import { describeDeletion, type DeleteTarget } from '../lib/deletion';
-import { SEASON_SITUATIONS_QUERY_KEY } from '../lib/queryKeys';
+import { SEASON_SITUATIONS_QUERY_KEY, seriesSubtitlesKey } from '../lib/queryKeys';
 import { deleteEpisodeFile, deleteSeasonFiles, deleteSeries } from '../services/api';
 import type { SeriesDetail, SeriesSummary } from '../services/types';
 import { useGoBack } from './useGoBack';
@@ -51,7 +51,7 @@ export function useDeleteFromDisk(series: SeriesDetail) {
 			void queryClient.invalidateQueries({ queryKey: SERIES_KEY, predicate: ({ queryKey }) => !isGoneDetail(queryKey) });
 			void queryClient.invalidateQueries({ queryKey: ['sonarr', 'missing'] });
 			void queryClient.invalidateQueries({ queryKey: ['sonarr', 'calendar'] });
-			if (!isSeriesGone) return;
+			if (!isSeriesGone) return void queryClient.invalidateQueries({ queryKey: seriesSubtitlesKey(series.id) });
 			isSeriesDeleted.current = true;
 			void queryClient.invalidateQueries({ queryKey: SEASON_SITUATIONS_QUERY_KEY });
 			void queryClient.invalidateQueries({ queryKey: [...SERIES_KEY, series.id], refetchType: 'none' });

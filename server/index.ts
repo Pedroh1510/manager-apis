@@ -49,6 +49,8 @@ export async function startServer(env: ServerEnv, write?: LineWriter, { firstChe
   const logger = createJsonLogger(write)
   const qbittorrent = config.qbittorrent ? new CtrlQbittorrentGateway(config.qbittorrent) : null
   const sonarr = config.sonarr ? new FetchSonarrGateway(config.sonarr) : null
+  const seriesFiles = config.sonarr ? new FetchSeriesFilesGateway(config.sonarr) : null
+  const seriesFolder = config.sonarrSeriesDir ? new FsSubtitleFiles(config.sonarrSeriesDir) : null
   const uploads = config.sonarrUpload ? new FsUploadStore(config.sonarrUpload.dir) : null
   const tdarr = config.tdarr ? new FetchTdarrGateway(config.tdarr) : null
   // One gateway, so one rate limiter and one cache for the whole process (doors 2 and 3).
@@ -59,7 +61,7 @@ export async function startServer(env: ServerEnv, write?: LineWriter, { firstChe
   const handledImports = new FileHandledImports(config.nothingToTranslate.dataDir)
   // Only the round retries them, so without it nothing is recorded or promised.
   const pendingMarks = lingarr && config.nothingToTranslate.isCheckOn ? new FilePendingMarks(config.nothingToTranslate.dataDir) : null
-  const app = createApp({ staticDir: STATIC_DIR, qbittorrent, sonarr, uploads, tdarr, animeSeasons, animeIds, lingarr, translator, handledImports, pendingMarks, logger })
+  const app = createApp({ staticDir: STATIC_DIR, qbittorrent, sonarr, seriesFiles, seriesFolder, uploads, tdarr, animeSeasons, animeIds, lingarr, translator, handledImports, pendingMarks, logger })
   const server: Server = await new Promise((resolve) => {
     const listening = app.listen(config.port, () => resolve(listening))
   })
@@ -70,8 +72,8 @@ export async function startServer(env: ServerEnv, write?: LineWriter, { firstChe
     if (sonarr && lingarr && pendingMarks) await markPendingSeries({ sonarr, lingarr, pending: pendingMarks, logger })
   }
   const cleanSubtitles = async () => {
-    if (!config.sonarr || !sonarr || !config.sonarrSeriesDir) return
-    await cleanExtractedSubtitles({ sonarr, library: new FetchSeriesFilesGateway(config.sonarr), files: new FsSubtitleFiles(config.sonarrSeriesDir), logger })
+    if (!sonarr || !seriesFiles || !seriesFolder) return
+    await cleanExtractedSubtitles({ sonarr, library: seriesFiles, files: seriesFolder, logger })
   }
   const stopRounds = config.sonarr && sonarr && config.nothingToTranslate.isCheckOn
     ? startRounds({ sonarr, files: new FetchImportedFilesGateway(config.sonarr), handled: handledImports, logger }, [markPending, cleanSubtitles], firstCheckDelayMs)
