@@ -8,6 +8,7 @@
     "npm": ">=11.0.0"
   },
   "scripts": {
+    "sast": "bash scripts/sast.sh",
     "rebuild:approved": "npm rebuild fsevents --foreground-scripts --ignore-scripts=false",
     "dev": "tsx watch server/index.ts & vite",
     "build": "tsc -b && vite build && tsc -p tsconfig.server.json",
