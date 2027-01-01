@@ -60,7 +60,7 @@ export interface NothingToTranslateConfig {
   dataDir: string
   /**
    * Only with SCHEDULED_ROUNDS=on, which the image sets: a dev server may point at the real Sonarr, and its own record
-   * would repeat what was already done. NODE_ENV does not tell them apart: Coolify runs production with `development`.
+   * would repeat what was already done. NODE_ENV does not tell them apart: a production build can run anywhere.
    */
   isCheckOn: boolean
 }
