@@ -12,7 +12,7 @@ vi.mock('./useGoBack', () => ({ useGoBack: () => goBack }))
 vi.mock('../services/api', () => ({ deleteSeries: vi.fn().mockResolvedValue(undefined) }))
 
 const series: SeriesDetail = {
-  id: 1, title: 'The Wire', alternateTitles: [], year: 2002, status: 'ended', network: 'HBO', overview: '', sizeOnDisk: 0, episodeFileCount: 0, episodeCount: 0, seasons: [],
+  id: 1, tvdbId: null, title: 'The Wire', alternateTitles: [], year: 2002, status: 'ended', network: 'HBO', overview: '', sizeOnDisk: 0, episodeFileCount: 0, episodeCount: 0, seasons: [],
 }
 
 it('drops the cached detail even when leaving unmounts the page before it renders the success', async () => {

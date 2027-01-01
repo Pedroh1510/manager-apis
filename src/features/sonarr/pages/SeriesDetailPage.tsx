@@ -4,6 +4,7 @@ import { Button } from '../../../components/ui/Button';
 import { LoadingSpinner } from '../../../components/ui/LoadingSpinner';
 import { FOCUS_RING } from '../../../components/ui/focusRing';
 import { getApiErrorStatus } from '../../../lib/apiError';
+import { NyaaNamesSection } from '../../nyaa-names/components/NyaaNamesSection';
 import { useServerConfig } from '../../server-config/hooks/useServerConfig';
 import { TranslationBadge } from '../../translations/components/TranslationBadge';
 import { useSeriesTranslations } from '../../translations/hooks/useTranslations';
@@ -173,6 +174,7 @@ function SeriesDetailContent({ series }: { series: SeriesDetail }) {
 			<div className='mx-auto max-w-6xl space-y-6'>
 				<BackButton />
 				<SeriesHeader series={series} isDeleting={isDeleting} onDelete={() => setPendingDelete({ kind: 'series' })} />
+				<NyaaNamesSection key={series.id} series={series} />
 				<SeasonList series={series} actions={actions} />
 				<ReleasesDrawer search={releaseSearch} onClose={() => setReleaseSearch(null)} />
 			</div>
