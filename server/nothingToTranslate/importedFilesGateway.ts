@@ -1,5 +1,6 @@
 import { basename, dirname } from 'node:path'
 import type { SonarrConfig } from '../config.js'
+import { embeddedLanguagesOf } from '../sonarr/episodeFiles.js'
 import type { RawEpisode, RawEpisodeFile, RawSeries } from '../sonarr/seriesDetail.js'
 import { SonarrClient } from '../sonarr/sonarrClient.js'
 import { SONARR_DELETE_TIMEOUT_MS } from '../sonarr/sonarrGateway.js'
@@ -139,8 +140,7 @@ function toImportedFile(file: RawImportedFile, series: RawSeries, allEpisodes: R
     seriesTitle: series.title,
     path: file.path,
     release: file.sceneName || basename(file.path),
-    // An empty string is a file without tracks; a missing one is a file Sonarr has not read.
-    subtitles: file.mediaInfo?.subtitles?.split('/').filter((language) => language !== '') ?? null,
+    subtitles: embeddedLanguagesOf(file),
     episodes: episodes.map(({ id, seasonNumber, episodeNumber }) => ({ id, seasonNumber, episodeNumber })),
     monitored: series.monitored === true && episodes.every(({ monitored }) => monitored),
   }

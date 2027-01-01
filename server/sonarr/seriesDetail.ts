@@ -5,6 +5,8 @@ export interface RawSeries {
   id: number
   tvdbId?: number
   title: string
+  /** Folder of the series, as Sonarr sees it. */
+  path?: string
   sortTitle: string
   /** Scene mappings; `seasonNumber` -1 or absent means the whole series. */
   alternateTitles?: { title: string; seasonNumber?: number }[]
