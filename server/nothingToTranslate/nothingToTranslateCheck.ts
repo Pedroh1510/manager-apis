@@ -1,5 +1,6 @@
 import { listTranslatedModeSeries } from '../languageMode/translatedSeries.js'
 import type { JsonLogger } from '../logger.js'
+import { episodeCodeOf } from '../sonarr/episodeFiles.js'
 import type { SonarrGateway } from '../sonarr/sonarrGateway.js'
 import { finishReplacement, replaceFile } from './fileReplacement.js'
 import type { HandledImport, HandledImports } from './handledImports.js'
@@ -123,10 +124,5 @@ export class NothingToTranslateCheck {
   }
 }
 
-const twoDigits = (value: number) => String(value).padStart(2, '0')
-
 /** `Series - S01E03`, or `Series - S01E03E04` for a double episode. */
-function titleOf({ seriesTitle, episodes }: ImportedFile): string {
-  const numbers = episodes.map(({ episodeNumber }) => `E${twoDigits(episodeNumber)}`).join('')
-  return `${seriesTitle} - S${twoDigits(episodes[0].seasonNumber)}${numbers}`
-}
+const titleOf = ({ seriesTitle, episodes }: ImportedFile) => `${seriesTitle} - ${episodeCodeOf(episodes)}`

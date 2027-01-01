@@ -2,7 +2,7 @@
 import { createServer } from 'node:net'
 import type { AddressInfo } from 'node:net'
 import { describe, expect, it, vi } from 'vitest'
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { loadEnvFileIfPresent, startServer } from './index.js'
@@ -36,7 +36,7 @@ describe('startServer', () => {
     expect(lines).toHaveLength(1)
     const boot = JSON.parse(lines[0])
     expect(boot.port).toBe(port)
-    expect(boot.integrations).toEqual({ qbittorrent: true, sonarr: false, sonarrUpload: false, tdarr: false, anilist: true, lingarr: false, translator: false })
+    expect(boot.integrations).toEqual({ qbittorrent: true, sonarr: false, sonarrUpload: false, tdarr: false, anilist: true, lingarr: false, translator: false, sonarrSeries: false })
     expect(lines[0]).not.toContain('bob-user')
     expect(lines[0]).not.toContain('s3cr3t-pass')
   })
@@ -62,7 +62,7 @@ describe('startServer', () => {
     const running = await startServer({ PORT: String(port), SONARR_URL: 'http://sonarr:8989', SONARR_API_KEY: 'k3y-abc' }, (line) => lines.push(line))
     await running.close()
 
-    expect(JSON.parse(lines[0]).integrations).toEqual({ qbittorrent: false, sonarr: true, sonarrUpload: false, tdarr: false, anilist: true, lingarr: false, translator: false })
+    expect(JSON.parse(lines[0]).integrations).toEqual({ qbittorrent: false, sonarr: true, sonarrUpload: false, tdarr: false, anilist: true, lingarr: false, translator: false, sonarrSeries: false })
     expect(lines[0]).not.toContain('k3y-abc')
   })
 
@@ -171,6 +171,46 @@ describe('startServer', () => {
     await Promise.all([running.close(), sonarr.close(), lingarr.close()])
 
     expect(lingarr.requests.filter(({ method }) => method === 'POST')).toMatchObject([{ path: '/api/media/include', body: { mediaType: 'Show', id: 70, include: true } }])
+  })
+
+  describe('extracted subtitles', () => {
+    /** One round over a real folder with a video, its english subtitle and a copy of its thai track. */
+    async function runRound(envOf: (root: string) => Record<string, string>) {
+      const root = mkdtempSync(join(tmpdir(), 'manager-apis-tv-'))
+      const path = join(root, 'Primal')
+      mkdirSync(path)
+      for (const name of ['S01E01.mkv', 'S01E01.en.srt', 'S01E01.th.srt']) writeFileSync(join(path, name), '12345')
+      const series = { id: 7, title: 'Primal', path, sortTitle: 'primal', year: 2019, status: 'ended', seasons: [], qualityProfileId: 22 }
+      const sonarr = await FakeSonarrApi.start({
+        series: [series], qualityProfiles: [{ id: 22, name: 'Any · EN + tradução' }],
+        episodes: [{ id: 1, seasonNumber: 1, episodeNumber: 1, title: 'T', hasFile: true, monitored: true, episodeFileId: 9 }],
+        episodeFiles: [{ id: 9, size: 5, path: join(path, 'S01E01.mkv'), dateAdded: '2020-01-01T00:00:00Z', mediaInfo: { subtitles: 'eng/tha' } }],
+      })
+      const lines: string[] = []
+      const env = { PORT: String(await freePort()), DATA_DIR: mkdtempSync(join(tmpdir(), 'manager-apis-data-')), SONARR_URL: sonarr.url, SONARR_API_KEY: 'k', SCHEDULED_ROUNDS: 'on', ...envOf(root) }
+      const running = await startServer(env, (line) => lines.push(line), { firstCheckDelayMs: 0 })
+      // The check of imported files is the last step of the round.
+      await vi.waitFor(() => expect(lines.join('\n')).toContain('nothing to translate round'))
+      await Promise.all([running.close(), sonarr.close()])
+      return { left: readdirSync(path).sort(), log: lines.join('\n') }
+    }
+
+    it('the round deletes the copies', async () => {
+      const { left } = await runRound((root) => ({ SONARR_SERIES_DIR: root }))
+      expect(left).toEqual(['S01E01.en.srt', 'S01E01.mkv'])
+    })
+
+    it('is off without SONARR_SERIES_DIR', async () => {
+      const { left, log } = await runRound(() => ({}))
+      expect(left).toHaveLength(3)
+      expect(log).not.toContain('extracted subtitles')
+    })
+
+    it('a series folder that does not exist skips only this step', async () => {
+      const { left, log } = await runRound((root) => ({ SONARR_SERIES_DIR: join(root, 'missing') }))
+      expect(left).toHaveLength(3)
+      expect(log).toContain('extracted subtitles round failed')
+    })
   })
 
   it('loads a local .env only when the file exists, without overriding the environment', () => {
