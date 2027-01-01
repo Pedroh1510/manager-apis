@@ -45,6 +45,8 @@ export default defineConfig({
 				test: {
 					name: 'dom',
 					environment: 'jsdom',
+					// Each file still gets its own context, but the worker loads jsdom once instead of once per file.
+					pool: 'vmForks',
 					setupFiles: './src/test/setup.ts',
 					include: ['src/**/*.test.tsx', ...DOM_TS_TESTS]
 				}
