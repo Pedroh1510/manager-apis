@@ -1,6 +1,8 @@
 # Digest pinned so builds are reproducible; Dependabot (docker ecosystem) bumps it.
 FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS builder
 WORKDIR /app
+# The local hooks in .husky never run in a build.
+ENV HUSKY=0
 # .npmrc must be present before install so min-release-age/ignore-scripts/engine-strict apply to the build too.
 COPY package*.json .npmrc ./
 RUN npm ci
@@ -11,6 +13,7 @@ RUN npm run build
 FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33
 WORKDIR /app
 ENV NODE_ENV=production
+ENV HUSKY=0
 COPY package*.json .npmrc ./
 RUN npm ci --omit=dev
 COPY --from=builder /app/dist ./dist
