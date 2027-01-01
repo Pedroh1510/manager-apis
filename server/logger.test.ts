@@ -1,20 +1,23 @@
 // @vitest-environment node
-import { trace } from '@opentelemetry/api'
-import { NodeTracerProvider } from '@opentelemetry/sdk-trace-node'
+import { context, trace } from '@opentelemetry/api'
+import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks'
+import { TracerProvider } from '@opentelemetry/sdk-trace'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createJsonLogger } from './logger.js'
 
 describe('json logger', () => {
-  let provider: NodeTracerProvider
+  let provider: TracerProvider
 
   beforeAll(() => {
-    provider = new NodeTracerProvider()
-    provider.register()
+    provider = new TracerProvider()
+    trace.setGlobalTracerProvider(provider)
+    context.setGlobalContextManager(new AsyncLocalStorageContextManager().enable())
   })
 
   afterAll(async () => {
     await provider.shutdown()
     trace.disable()
+    context.disable()
   })
 
   it('writes level msg time and the context', () => {
