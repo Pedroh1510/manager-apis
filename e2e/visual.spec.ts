@@ -40,6 +40,7 @@ for (const theme of THEMES) {
 		test('status with migrations and queues', async ({ page }) => {
 			await open(page, '/status', theme);
 			await expect(page.getByText('1760000000000_add-connector-priority')).toBeVisible();
+			await expect(page.getByRole('button', { name: 'Executar migrations' })).toHaveCount(0);
 			await expect(page.getByTestId('queue-card-Scan process')).toBeVisible();
 			await page.screenshot({ animations: 'disabled', path: `${SHOTS_DIR}/status-${theme}.png`, fullPage: true });
 		});
