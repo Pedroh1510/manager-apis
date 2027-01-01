@@ -186,6 +186,20 @@ export interface MissingEpisode {
 	episodeNumber: number;
 	title: string;
 	airDateUtc: string | null;
+	/** null when Sonarr never searched it */
+	lastSearchTime: string | null;
+	/** "Sem lançamento" of the glossary, decided by the server */
+	isWithoutRelease: boolean;
+}
+
+/** `ordem` of the missing list; empty is Sonarr's own order, newest air date first. */
+export type MissingSort = '' | 'busca-recente' | 'busca-antiga';
+
+export interface MissingFilters {
+	/** Keeps only the series whose title contains it; empty means every series. */
+	name: string;
+	onlyWithoutRelease: boolean;
+	sort: MissingSort;
 }
 
 /** `GET /api/sonarr/missing` */
@@ -194,7 +208,7 @@ export interface MissingPage {
 	pageSize: number;
 	totalRecords: number;
 	records: MissingEpisode[];
-	/** Only with a name filter: every episode that matches, whatever the page. */
+	/** Only with a filter: every episode that matches, whatever the page. */
 	filteredEpisodeIds?: number[];
 }
 

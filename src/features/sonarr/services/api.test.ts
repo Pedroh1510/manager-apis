@@ -40,13 +40,15 @@ describe('series queue request', () => {
 })
 
 describe('missing episodes request', () => {
-  it('sends the name only when there is one', async () => {
+  it('sends only the filters that are on', async () => {
     const get = vi.spyOn(serverHttp, 'get').mockResolvedValue({ data: {} })
-    await fetchMissing(2, '')
-    await fetchMissing(1, 'inazuma')
+    await fetchMissing(2, { name: '', onlyWithoutRelease: false, sort: '' })
+    await fetchMissing(1, { name: 'inazuma', onlyWithoutRelease: false, sort: '' })
+    await fetchMissing(1, { name: '', onlyWithoutRelease: true, sort: 'busca-antiga' })
     expect(get.mock.calls).toEqual([
       ['/sonarr/missing', { params: { page: 2 } }],
       ['/sonarr/missing', { params: { page: 1, nome: 'inazuma' } }],
+      ['/sonarr/missing', { params: { page: 1, semLancamento: 1, ordem: 'busca-antiga' } }],
     ])
   })
 })

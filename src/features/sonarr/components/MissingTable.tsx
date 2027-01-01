@@ -5,6 +5,7 @@ import { formatDate } from '../../../lib/formatDate';
 import { formatEpisodeCode, missingSubject } from '../lib/formatSeries';
 import type { MissingEpisode } from '../services/types';
 import { SearchActions } from './ActionIcons';
+import { WithoutReleaseLine } from './WithoutReleaseLine';
 
 const CHECKBOX = `h-4 w-4 rounded border-border accent-accent ${FOCUS_RING}`;
 
@@ -18,7 +19,8 @@ interface MissingTableProps {
 }
 
 /**
- * One page of missing episodes with a checkbox and both searches per row.
+ * One page of missing episodes with a checkbox and both searches per row. Each episode is a tbody, because the
+ * "Sem lançamento" mark takes a second row.
  * @example <MissingTable records={page.records} selected={ids} onSelectionChange={setIds} ... />
  */
 export function MissingTable({ records, selected, onSelectionChange, busyEpisodeId, onSearch, onInteractive }: MissingTableProps) {
@@ -48,11 +50,11 @@ export function MissingTable({ records, selected, onSelectionChange, busyEpisode
 					<Th className='w-20'>Ações</Th>
 				</tr>
 			</thead>
-			<tbody>
-				{records.map((episode) => {
-					const subject = missingSubject(episode);
-					return (
-						<tr key={episode.episodeId}>
+			{records.map((episode) => {
+				const subject = missingSubject(episode);
+				return (
+					<tbody key={episode.episodeId} className='border-b border-border last:border-b-0 [&_td]:border-b-0'>
+						<tr>
 							<Td>
 								<input type='checkbox' aria-label={`Selecionar ${subject}`} checked={selected.has(episode.episodeId)} onChange={() => toggle(episode.episodeId)} className={CHECKBOX} />
 							</Td>
@@ -73,9 +75,17 @@ export function MissingTable({ records, selected, onSelectionChange, busyEpisode
 								/>
 							</Td>
 						</tr>
-					);
-				})}
-			</tbody>
+						{episode.isWithoutRelease && episode.lastSearchTime && (
+							<tr>
+								<td />
+								<td colSpan={5} className='px-3 pb-2'>
+									<WithoutReleaseLine episodeId={episode.episodeId} subject={subject} lastSearchTime={episode.lastSearchTime} />
+								</td>
+							</tr>
+						)}
+					</tbody>
+				);
+			})}
 		</Table>
 	);
 }

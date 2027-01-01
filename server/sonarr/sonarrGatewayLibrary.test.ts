@@ -137,14 +137,14 @@ describe('FetchSonarrGateway library', () => {
     const gateway = await gatewayFor({ missing })
     const page = await gateway.listMissing(2)
 
-    const url = new URL(sonarr!.requests[0].url, 'http://fake')
+    const url = new URL(sonarr!.requests.find((request) => request.url.includes('/wanted/missing'))!.url, 'http://fake')
     expect(url.pathname).toBe('/api/v3/wanted/missing')
     expect(Object.fromEntries(url.searchParams)).toEqual({
       page: '2', pageSize: '20', includeSeries: 'true', monitored: 'true', sortKey: 'airDateUtc', sortDirection: 'descending',
     })
     expect(page).toEqual({
       page: 2, pageSize: 20, totalRecords: 45,
-      records: [{ episodeId: 60, seriesId: 1, seriesTitle: 'The Wire', seasonNumber: 5, episodeNumber: 10, title: '-30-', airDateUtc: '2008-03-10T01:00:00Z' }],
+      records: [{ episodeId: 60, seriesId: 1, seriesTitle: 'The Wire', seasonNumber: 5, episodeNumber: 10, title: '-30-', airDateUtc: '2008-03-10T01:00:00Z', lastSearchTime: null, isWithoutRelease: false }],
     })
   })
 
@@ -155,32 +155,32 @@ describe('FetchSonarrGateway library', () => {
 
   it('missing by name ignores case and accents and pages the filtered episodes', async () => {
     const gateway = await gatewayFor({ missingEpisodes: [...range(1, 30, 'The Wire'), ...range(101, 25, 'Pokémon'), missingOf(200, 'Bleach')] })
-    const first = await gateway.listMissing(1, ' POKEMON ')
+    const first = await gateway.listMissing(1, { seriesName: ' POKEMON ' })
     expect(first).toMatchObject({ page: 1, pageSize: 20, totalRecords: 25 })
     expect(first.records.map((episode) => episode.episodeId)).toEqual(Array.from({ length: 20 }, (_, index) => 101 + index))
 
-    const second = await gateway.listMissing(2, 'pokémon')
+    const second = await gateway.listMissing(2, { seriesName: 'pokémon' })
     expect(second).toMatchObject({ page: 2, pageSize: 20, totalRecords: 25 })
     expect(second.records.map((episode) => episode.episodeId)).toEqual([121, 122, 123, 124, 125])
   })
 
   it('missing by name lists the ids of every filtered episode, not only the page', async () => {
     const gateway = await gatewayFor({ missingEpisodes: [missingOf(1, 'The Wire'), ...range(101, 25, 'Pokémon')] })
-    const page = await gateway.listMissing(2, 'pokemon')
+    const page = await gateway.listMissing(2, { seriesName: 'pokemon' })
     expect(page.filteredEpisodeIds).toEqual(Array.from({ length: 25 }, (_, index) => 101 + index))
   })
 
   it('missing by name reads every sonarr page, monitored and newest first', async () => {
     const gateway = await gatewayFor({ missingEpisodes: [...range(1, 1000, 'The Wire'), missingOf(5000, 'Bleach')] })
-    expect((await gateway.listMissing(1, 'bleach')).records.map((episode) => episode.episodeId)).toEqual([5000])
-    const queries = sonarr!.requests.map((request) => Object.fromEntries(new URL(request.url, 'http://fake').searchParams))
+    expect((await gateway.listMissing(1, { seriesName: 'bleach' })).records.map((episode) => episode.episodeId)).toEqual([5000])
+    const queries = sonarr!.requests.filter((request) => request.url.includes('/wanted/missing')).map((request) => Object.fromEntries(new URL(request.url, 'http://fake').searchParams))
     const common = { pageSize: '1000', includeSeries: 'true', monitored: 'true', sortKey: 'airDateUtc', sortDirection: 'descending' }
     expect(queries).toEqual([{ page: '1', ...common }, { page: '2', ...common }])
   })
 
   it('missing by name without a match is an empty page', async () => {
     const gateway = await gatewayFor({ missingEpisodes: [missingOf(1, 'The Wire')] })
-    expect(await gateway.listMissing(1, 'bleach')).toEqual({ page: 1, pageSize: 20, totalRecords: 0, records: [], filteredEpisodeIds: [] })
+    expect(await gateway.listMissing(1, { seriesName: 'bleach' })).toEqual({ page: 1, pageSize: 20, totalRecords: 0, records: [], filteredEpisodeIds: [] })
   })
 
   it('bulk episode search sends one EpisodeSearch command', async () => {
@@ -197,8 +197,9 @@ describe('FetchSonarrGateway library', () => {
 
   it('an upstream 500 becomes a gateway error', async () => {
     const gateway = await gatewayFor({ failStatus: 500 })
-    const failure = gateway.listMissing(1)
+    const failure = gateway.searchEpisodes([1])
     await expect(failure).rejects.toThrow(SonarrGatewayError)
     await expect(failure).rejects.toThrow(`Sonarr indisponível em ${sonarr!.url}: HTTP 500 em /wanted/missing`)
+    await expect(gateway.listMissing(1)).rejects.toThrow(SonarrGatewayError)
   })
 })

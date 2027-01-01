@@ -4,7 +4,7 @@ import { addSeriesWithMode, type AddSeriesDeps } from '../languageMode/addSeries
 import { toLanguageProfiles } from '../languageMode/languageMode.js'
 import { countOutcome } from '../telemetry/business.js'
 import { markAnimation } from './seriesLookup.js'
-import { parseAddSeriesBody, parseEpisodeIdsBody, parseLookupTerm, parseMissingName, parseMissingPage } from './sonarrLibraryInput.js'
+import { parseAddSeriesBody, parseEpisodeIdsBody, parseLookupTerm, parseMissingOptions, parseMissingPage } from './sonarrLibraryInput.js'
 
 export interface SonarrLibraryDeps extends AddSeriesDeps {
   animeIds: AnimeIdSource
@@ -31,7 +31,7 @@ export function registerSonarrLibraryRoutes(router: Router, deps: SonarrLibraryD
     res.status(201).json(await countOutcome('apis.series.added', 'sonarr', () => addSeriesWithMode(deps, choices)))
   }))
   router.get('/missing', (req, res) => run(req, res, async () => {
-    res.json(await gateway.listMissing(parseMissingPage(req.query.page), parseMissingName(req.query.nome)))
+    res.json(await gateway.listMissing(parseMissingPage(req.query.page), parseMissingOptions(req.query)))
   }))
   router.post('/episodes/search', (req, res) => run(req, res, async () => {
     const episodeIds = parseEpisodeIdsBody(req.body)

@@ -11,6 +11,7 @@ import type {
 	ImportChoice,
 	ImportFileSource,
 	LanguageMode,
+	MissingFilters,
 	MissingPage,
 	ReleaseQuery,
 	ReleaseSummary,
@@ -125,9 +126,9 @@ export async function addSeries(input: AddSeriesInput): Promise<AddedSeries> {
 	return data;
 }
 
-/** `name` keeps only the series whose title contains it; empty means every series. */
-export async function fetchMissing(page: number, name: string): Promise<MissingPage> {
-	const { data } = await serverHttp.get<MissingPage>('/sonarr/missing', { params: name ? { page, nome: name } : { page } });
+export async function fetchMissing(page: number, { name, onlyWithoutRelease, sort }: MissingFilters): Promise<MissingPage> {
+	const params = { page, ...(name && { nome: name }), ...(onlyWithoutRelease && { semLancamento: 1 }), ...(sort && { ordem: sort }) };
+	const { data } = await serverHttp.get<MissingPage>('/sonarr/missing', { params });
 	return data;
 }
 

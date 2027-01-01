@@ -16,8 +16,9 @@ vi.mock('../services/api', async (importOriginal) => ({
 }))
 
 const missing = (episodeId: number, episodeNumber: number): MissingEpisode => ({
-  episodeId, seriesId: 1, seriesTitle: 'The Wire', seasonNumber: 5, episodeNumber, title: `Ep ${episodeNumber}`, airDateUtc: '2008-03-10T01:00:00Z',
+  episodeId, seriesId: 1, seriesTitle: 'The Wire', seasonNumber: 5, episodeNumber, title: `Ep ${episodeNumber}`, airDateUtc: '2008-03-10T01:00:00Z', lastSearchTime: null, isWithoutRelease: false,
 })
+const NO_FILTERS = { name: '', onlyWithoutRelease: false, sort: '' }
 const pageOf = (page: number, records = [missing(60, 10), missing(59, 9)], totalRecords = 45): MissingPage => ({ page, pageSize: 20, totalRecords, records })
 const httpError = (error: string) => ({ isAxiosError: true, response: { status: 502, data: { error } }, message: 'x' })
 
@@ -55,14 +56,14 @@ describe('MissingEpisodesPage', () => {
     expect(screen.getByRole('button', { name: 'Anterior' })).toBeDisabled()
     fireEvent.click(screen.getByRole('button', { name: 'Próxima' }))
     expect(await screen.findByText('Página 2 de 3')).toBeInTheDocument()
-    expect(api.fetchMissing).toHaveBeenLastCalledWith(2, '')
+    expect(api.fetchMissing).toHaveBeenLastCalledWith(2, NO_FILTERS)
     expect(screen.getByTestId('location')).toHaveTextContent('/sonarr/faltantes?page=2')
   })
 
   it('opens on the page from the url and disables next on the last', async () => {
     renderPage('/sonarr/faltantes?page=3')
     expect(await screen.findByText('Página 3 de 3')).toBeInTheDocument()
-    expect(api.fetchMissing).toHaveBeenCalledWith(3, '')
+    expect(api.fetchMissing).toHaveBeenCalledWith(3, NO_FILTERS)
     expect(screen.getByRole('button', { name: 'Próxima' })).toBeDisabled()
   })
 
@@ -144,7 +145,7 @@ describe('MissingEpisodesPage', () => {
     const nameField = () => screen.getByRole('searchbox', { name: 'Filtrar pelo nome da série' })
 
     beforeEach(() => {
-      vi.mocked(api.fetchMissing).mockImplementation(async (page, name) => (name ? filteredPage(page) : pageOf(page)))
+      vi.mocked(api.fetchMissing).mockImplementation(async (page, { name }) => (name ? filteredPage(page) : pageOf(page)))
     })
 
     it('typing filters from page 1 and keeps the name in the url', async () => {
@@ -153,7 +154,7 @@ describe('MissingEpisodesPage', () => {
       fireEvent.change(nameField(), { target: { value: 'wire' } })
       expect(screen.getByTestId('location')).toHaveTextContent('/sonarr/faltantes?nome=wire')
       expect(await screen.findByText('Página 1 de 2')).toBeInTheDocument()
-      expect(api.fetchMissing).toHaveBeenLastCalledWith(1, 'wire')
+      expect(api.fetchMissing).toHaveBeenLastCalledWith(1, { ...NO_FILTERS, name: 'wire' })
     })
 
     it('asks the server once per pause, and hides the old results meanwhile', async () => {
@@ -163,7 +164,7 @@ describe('MissingEpisodesPage', () => {
       expect(screen.queryByRole('button', { name: 'Buscar todos' })).not.toBeInTheDocument()
       expect(screen.getByRole('status', { name: 'Carregando' })).toBeInTheDocument()
       await screen.findByText('Página 1 de 2')
-      expect(vi.mocked(api.fetchMissing).mock.calls).toEqual([[1, ''], [1, 'wire']])
+      expect(vi.mocked(api.fetchMissing).mock.calls).toEqual([[1, NO_FILTERS], [1, { ...NO_FILTERS, name: 'wire' }]])
     })
 
     it('opens filtered from the url and keeps the name when paging', async () => {
@@ -173,7 +174,7 @@ describe('MissingEpisodesPage', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Próxima' }))
       expect(await screen.findByText('Página 2 de 2')).toBeInTheDocument()
       expect(screen.getByTestId('location')).toHaveTextContent('/sonarr/faltantes?nome=wire&page=2')
-      expect(api.fetchMissing).toHaveBeenLastCalledWith(2, 'wire')
+      expect(api.fetchMissing).toHaveBeenLastCalledWith(2, { ...NO_FILTERS, name: 'wire' })
     })
 
     it('search all sends only the filtered episodes, after confirming', async () => {
@@ -190,7 +191,7 @@ describe('MissingEpisodesPage', () => {
     it('a blank name is no filter', async () => {
       renderPage('/sonarr/faltantes?nome=%20%20')
       expect(await screen.findByRole('button', { name: 'Buscar todos' })).toBeInTheDocument()
-      expect(api.fetchMissing).toHaveBeenCalledWith(1, '')
+      expect(api.fetchMissing).toHaveBeenCalledWith(1, NO_FILTERS)
     })
 
     it('says when no series matches the name', async () => {
