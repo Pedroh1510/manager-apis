@@ -3,7 +3,7 @@ import type { LibrarySeries, SeriesDetail, SeriesSummary } from '../sonarr/serie
 import type { EpisodeDownload } from '../sonarr/seriesQueue.js'
 import type { ReleaseQuery, ReleaseSummary } from '../sonarr/releases.js'
 import type { CommandStatus, ImportCandidate, ImportChoice, ImportSource, StuckDownload } from '../sonarr/manualImport.js'
-import type { MissingPage } from '../sonarr/missingEpisodes.js'
+import type { MissingOptions, MissingPage } from '../sonarr/missingEpisodes.js'
 import type { CalendarItem, CalendarWindow } from '../sonarr/calendarEpisodes.js'
 import type { AddOptions, AddSeriesInput, SeriesLookupResult } from '../sonarr/seriesLookup.js'
 import type { QualityProfile, SeriesProfile, SeriesProfileName } from '../sonarr/seriesProfile.js'
@@ -144,8 +144,9 @@ export class FakeSonarrGateway implements SonarrGateway {
     return this.data.addedSeriesId ?? 1
   }
 
-  async listMissing(page: number, seriesName = ''): Promise<MissingPage> {
-    this.enter(seriesName ? `listMissing:${page}:${seriesName}` : `listMissing:${page}`)
+  async listMissing(page: number, options: MissingOptions = {}): Promise<MissingPage> {
+    const asked = JSON.stringify(options)
+    this.enter(asked === '{}' ? `listMissing:${page}` : `listMissing:${page}:${asked}`)
     return this.data.missing ?? { page, pageSize: 20, totalRecords: 0, records: [] }
   }
 

@@ -157,7 +157,20 @@ describe('sonarr library routes', () => {
     expect((await call('GET', '/api/sonarr/missing?page=2&nome=%20inazuma%20')).status).toBe(200)
     expect((await call('GET', '/api/sonarr/missing?nome=%20%20')).status).toBe(200)
     expect((await call('GET', '/api/sonarr/missing?nome=a&nome=b')).status).toBe(400)
-    expect(gateway.calls).toEqual(['listMissing:2:inazuma', 'listMissing:1'])
+    expect(gateway.calls).toEqual(['listMissing:2:{"seriesName":"inazuma"}', 'listMissing:1'])
+  })
+
+  it('missing passes the "Sem lançamento" filter and the sort, and rejects unknown values', async () => {
+    const gateway = await withSonarr()
+    expect((await call('GET', '/api/sonarr/missing?semLancamento=1&ordem=busca-antiga')).status).toBe(200)
+    expect((await call('GET', '/api/sonarr/missing?ordem=busca-recente')).status).toBe(200)
+    const badFilter = await call('GET', '/api/sonarr/missing?semLancamento=talvez')
+    expect(badFilter.status).toBe(400)
+    expect(JSON.parse(badFilter.body)).toEqual({ error: 'filtro semLancamento inválido: esperado "1", recebido "talvez"' })
+    const badSort = await call('GET', '/api/sonarr/missing?ordem=nome')
+    expect(badSort.status).toBe(400)
+    expect(JSON.parse(badSort.body)).toEqual({ error: 'ordem inválida: esperado busca-recente|busca-antiga, recebido "nome"' })
+    expect(gateway.calls).toEqual(['listMissing:1:{"onlyWithoutRelease":true,"sort":"searchedFirst"}', 'listMissing:1:{"sort":"searchedLast"}'])
   })
 
   it('bulk episode search answers 202 and rejects invalid bodies', async () => {

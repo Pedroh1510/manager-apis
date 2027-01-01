@@ -19,7 +19,8 @@ import {
 import { toCalendarItems, type CalendarItem, type CalendarWindow, type RawCalendarEpisode } from './calendarEpisodes.js'
 import { selectFiles, type FilesToDelete } from './episodeFiles.js'
 import {
-  MISSING_PAGE_SIZE, MISSING_SCAN_PAGE_SIZE, toFilteredMissingPage, toMissingPage, type MissingPage, type RawMissingEpisode, type RawMissingPage,
+  MISSING_PAGE_SIZE, MISSING_SCAN_PAGE_SIZE, needsEveryMissing, toFilteredMissingPage, toMissingPage,
+  type MissingOptions, type MissingPage, type RawMissingEpisode, type RawMissingPage,
 } from './missingEpisodes.js'
 import { orderReleases, toReleaseSummary, type RawRelease, type ReleaseQuery, type ReleaseSummary } from './releases.js'
 import { isWholeSeasonMissing, seasonsFullyAsked, type SeasonSearch } from './seasonSearches.js'
@@ -94,8 +95,8 @@ export interface SonarrGateway {
   readAddOptions(): Promise<AddOptions>
   /** Resolves to the id Sonarr gave the new series. */
   addSeries(input: AddSeriesInput): Promise<number>
-  /** `seriesName` keeps only the series whose title contains it; absent or empty means every series. */
-  listMissing(page: number, seriesName?: string): Promise<MissingPage>
+  /** Newest air date first, unless the options say otherwise. */
+  listMissing(page: number, options?: MissingOptions): Promise<MissingPage>
   /** A season that is missing as a whole is searched as a season, since Sonarr only accepts season packs there. */
   searchEpisodes(episodeIds: number[]): Promise<void>
   /** Sonarr itself searches by season here whenever a season misses more than one episode. */
@@ -375,9 +376,19 @@ export class FetchSonarrGateway implements SonarrGateway {
     }
   }
 
-  async listMissing(page: number, seriesName = ''): Promise<MissingPage> {
-    if (seriesName.trim() !== '') return toFilteredMissingPage(await this.readAllMissing(), seriesName, page)
-    return toMissingPage(await this.readMissing(page, MISSING_PAGE_SIZE))
+  async listMissing(page: number, options: MissingOptions = {}): Promise<MissingPage> {
+    const [missing, queuedIds] = await Promise.all([
+      needsEveryMissing(options) ? this.readAllMissing() : this.readMissing(page, MISSING_PAGE_SIZE),
+      this.readQueuedEpisodeIds(),
+    ])
+    const context = { queuedIds, now: this.now() }
+    return Array.isArray(missing) ? toFilteredMissingPage(missing, page, options, context) : toMissingPage(missing, context)
+  }
+
+  /** Without a series, `/queue/details` answers the whole queue, not paged. */
+  private async readQueuedEpisodeIds(): Promise<ReadonlySet<number>> {
+    const queue = await this.client.getJson<RawQueueRecord[]>('/queue/details')
+    return new Set(queue.flatMap(({ episodeId }) => (episodeId === undefined ? [] : [episodeId])))
   }
 
   private async readAllMissing(): Promise<RawMissingEpisode[]> {

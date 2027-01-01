@@ -1,5 +1,6 @@
 import type { AddSeriesChoices } from '../languageMode/addSeriesWithMode.js'
 import { LANGUAGE_MODES, RESOLUTIONS } from '../languageMode/languageMode.js'
+import type { MissingOptions, MissingSort } from './missingEpisodes.js'
 import { InvalidInputError, invalidBody, isPositiveInteger } from './sonarrInput.js'
 import { MONITOR_OPTIONS, SERIES_TYPES } from './seriesLookup.js'
 
@@ -19,10 +20,38 @@ export function parseMissingPage(raw: unknown): number {
 }
 
 /** Absent or blank means no filter. @example parseMissingName(' inazuma ') // 'inazuma' */
-export function parseMissingName(raw: unknown): string {
+function parseMissingName(raw: unknown): string {
   if (raw === undefined) return ''
   if (typeof raw === 'string') return raw.trim()
   throw new InvalidInputError(`nome inválido: esperado um só texto, recebido ${JSON.stringify(raw)}`)
+}
+
+const MISSING_SORTS: Record<string, MissingSort> = { 'busca-recente': 'searchedLast', 'busca-antiga': 'searchedFirst' }
+
+function parseMissingSort(raw: unknown): MissingSort | undefined {
+  if (raw === undefined) return undefined
+  if (typeof raw === 'string' && Object.hasOwn(MISSING_SORTS, raw)) return MISSING_SORTS[raw]
+  throw new InvalidInputError(`ordem inválida: esperado ${Object.keys(MISSING_SORTS).join('|')}, recebido ${JSON.stringify(raw)}`)
+}
+
+function parseOnlyWithoutRelease(raw: unknown): boolean {
+  if (raw === undefined) return false
+  if (raw === '1') return true
+  throw new InvalidInputError(`filtro semLancamento inválido: esperado "1", recebido ${JSON.stringify(raw)}`)
+}
+
+/**
+ * The filters and the sort of the missing screen; what was not asked stays out.
+ * @example parseMissingOptions({ nome: 'inazuma', semLancamento: '1' }) // { seriesName: 'inazuma', onlyWithoutRelease: true }
+ */
+export function parseMissingOptions(query: Record<string, unknown>): MissingOptions {
+  const seriesName = parseMissingName(query.nome)
+  const sort = parseMissingSort(query.ordem)
+  return {
+    ...(seriesName && { seriesName }),
+    ...(parseOnlyWithoutRelease(query.semLancamento) && { onlyWithoutRelease: true }),
+    ...(sort && { sort }),
+  }
 }
 
 const isOneOf = <T extends string>(options: readonly T[], value: unknown): value is T => options.includes(value as T)

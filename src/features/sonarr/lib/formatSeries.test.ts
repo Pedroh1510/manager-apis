@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { episodeStateLabel, formatAge, formatBytes, formatEpisodeCode, healthTypeLabel, initialsOf, missingSubject, seasonLabel, seriesStatusLabel } from './formatSeries';
+import { episodeStateLabel, formatAge, formatBytes, formatEpisodeCode, healthTypeLabel, initialsOf, missingSubject, seasonLabel, seriesStatusLabel, formatLastSearch } from './formatSeries';
 
 describe('formatSeries', () => {
 	it('formats bytes in GB from 1 GiB and MB below', () => {
@@ -35,7 +35,7 @@ describe('formatSeries', () => {
 	});
 
 	it('names a missing episode with its series', () => {
-		const episode = { episodeId: 60, seriesId: 1, seriesTitle: 'The Wire', seasonNumber: 5, episodeNumber: 10, title: '-30-', airDateUtc: null };
+		const episode = { episodeId: 60, seriesId: 1, seriesTitle: 'The Wire', seasonNumber: 5, episodeNumber: 10, title: '-30-', airDateUtc: null, lastSearchTime: null, isWithoutRelease: false };
 		expect(missingSubject(episode)).toBe('The Wire S05E10');
 	});
 
@@ -44,3 +44,16 @@ describe('formatSeries', () => {
 		expect(seasonLabel(2)).toBe('Temporada 2');
 	});
 });
+
+describe('formatLastSearch', () => {
+  const now = new Date(2027, 0, 10, 1, 0)
+  it.each([
+    [new Date(2027, 0, 10, 0, 30), 'buscado hoje'],
+    [new Date(2027, 0, 9, 23, 30), 'buscado há 1 dia'],
+    [new Date(2026, 11, 31, 12, 0), 'buscado há 10 dias'],
+    // A server clock a little ahead is still today.
+    [new Date(2027, 0, 10, 1, 1), 'buscado hoje'],
+  ])('%s -> %s', (date, label) => {
+    expect(formatLastSearch(date.toISOString(), now)).toBe(label)
+  })
+})

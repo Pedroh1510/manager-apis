@@ -69,6 +69,20 @@ export function initialsOf(title: string): string {
 	return title.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => word[0].toUpperCase()).join('');
 }
 
+const MS_PER_DAY = 86_400_000;
+
+/**
+ * Calendar days in the viewer's timezone, so a search late yesterday is not "hoje".
+ * @example formatLastSearch('2026-12-29T12:00:00Z', new Date('2027-01-01T12:00:00Z')) // 'buscado há 3 dias'
+ */
+export function formatLastSearch(iso: string, now: Date): string {
+	const midnightOf = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+	// Rounded, because a day with a clock change does not have 24 h.
+	const days = Math.round((midnightOf(now) - midnightOf(new Date(iso))) / MS_PER_DAY);
+	if (days <= 0) return 'buscado hoje';
+	return `buscado há ${days} ${days === 1 ? 'dia' : 'dias'}`;
+}
+
 const HOURS_PER_DAY = 24;
 const DAYS_FROM_HOURS = 48;
 
