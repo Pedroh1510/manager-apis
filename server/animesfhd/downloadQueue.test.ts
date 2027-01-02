@@ -132,6 +132,24 @@ describe('DownloadQueue', () => {
     expect([started, states()]).toEqual([[1], []])
   })
 
+  it('reads the whole server in queue order, with the series that stopped', async () => {
+    const { queue, end } = controlled()
+    queue.enqueue(7, [1])
+    queue.enqueue(8, [20, 21])
+    queue.enqueue(7, [2])
+    const waiting = { state: 'queued', progress: null, message: null }
+    expect(queue.readAll()).toEqual({
+      items: [{ seriesId: 7, episodeId: 1, state: 'downloading', progress: 0, message: null }, { seriesId: 8, episodeId: 20, ...waiting }, { seriesId: 8, episodeId: 21, ...waiting }, { seriesId: 7, episodeId: 2, ...waiting }],
+      stoppedSeries: [],
+    })
+    await end(1, ofRequest(new AnimesFhdRefusedError('HTTP 403'), { step: 'video', status: 403 }))
+    const reason = 'AnimesFHD recusou o download (HTTP 403)'
+    expect(queue.readAll()).toEqual({
+      items: [{ seriesId: 7, episodeId: 1, state: 'refused', progress: null, message: reason }],
+      stoppedSeries: [{ seriesId: 7, reason, remaining: 1 }, { seriesId: 8, reason, remaining: 2 }],
+    })
+  })
+
   it('does not repeat what is already waiting or running', () => {
     const { queue, states } = controlled()
     queue.enqueue(7, [1, 2])

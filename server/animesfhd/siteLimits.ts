@@ -13,6 +13,12 @@ export interface SiteBlock {
   blocksSearch: boolean
 }
 
+/** Videos asked today (Brasília), out of how many. */
+export interface DailyUse {
+  used: number
+  limit: number
+}
+
 export interface SiteLimitsOptions {
   logger: JsonLogger
   /** Only the tests change it. */
@@ -96,10 +102,15 @@ export class SiteLimits {
   /** Null when downloads are free. */
   readBlock(): SiteBlock | null {
     const now = this.options.now()
-    const { pausedUntil, isAddonPaused, day, downloads } = this.record
+    const { pausedUntil, isAddonPaused } = this.record
     if (pausedUntil > now) return { reason: 'refused', until: new Date(pausedUntil).toISOString(), blocksSearch: isAddonPaused }
-    if (day === dayOf(now) && downloads >= MAX_DAILY_DOWNLOADS) return { reason: 'dailyLimit', until: new Date(endOfDay(now)).toISOString(), blocksSearch: false }
+    if (this.readDaily().used >= MAX_DAILY_DOWNLOADS) return { reason: 'dailyLimit', until: new Date(endOfDay(now)).toISOString(), blocksSearch: false }
     return null
+  }
+
+  readDaily(): DailyUse {
+    const { day, downloads } = this.record
+    return { used: day === dayOf(this.options.now()) ? downloads : 0, limit: MAX_DAILY_DOWNLOADS }
   }
 
   /** Throws SiteBlockedError when a request of this step must not go out now. */
@@ -127,8 +138,7 @@ export class SiteLimits {
 
   /** Called before the video is asked, so one that fails or dies midway counts too. */
   countDownload(): Promise<void> {
-    const today = dayOf(this.options.now())
-    return this.save({ day: today, downloads: this.record.day === today ? this.record.downloads + 1 : 1 })
+    return this.save({ day: dayOf(this.options.now()), downloads: this.readDaily().used + 1 })
   }
 
   /** In memory at once; the file follows, one write at a time. A failed write is logged: the limit still holds here. */

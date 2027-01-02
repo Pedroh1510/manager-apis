@@ -59,3 +59,29 @@ export interface SiteDownloads {
 }
 
 export type DownloadRequest = { episodeId: number } | { allMissing: true };
+
+/** An episode of the queue of the whole server. */
+export interface OverviewItem extends SiteDownload {
+	seriesId: number;
+	/** null, like `episode`, when Sonarr does not answer. */
+	seriesTitle: string | null;
+	episode: { seasonNumber: number; episodeNumber: number; title: string } | null;
+}
+
+export interface StoppedSeries {
+	seriesId: number;
+	seriesTitle: string | null;
+	reason: string;
+	/** Episodes that were not asked. */
+	remaining: number;
+}
+
+/** `GET /api/animesfhd/downloads`, in the order of the queue. */
+export interface DownloadsOverview {
+	/** `until` (ISO date) and `reason` are null when the site may be asked. */
+	site: { state: 'normal' | 'paused' | 'dailyLimit'; until: string | null; reason: string | null };
+	/** Videos asked today. */
+	daily: { used: number; limit: number };
+	items: OverviewItem[];
+	stoppedSeries: StoppedSeries[];
+}

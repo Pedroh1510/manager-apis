@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { serverHttp } from '../../../lib/http'
-import { deleteSeriesLink, fetchLinkPreview, fetchSeriesLink, fetchSiteDownloads, requestDownload, saveSeriesLink, searchEntries, SITE_TIMEOUT_MS, stopDownloads } from './api'
+import { deleteSeriesLink, fetchDownloadsOverview, fetchLinkPreview, fetchSeriesLink, fetchSiteDownloads, requestDownload, saveSeriesLink, searchEntries, SITE_TIMEOUT_MS, stopDownloads } from './api'
 
 vi.mock('../../../lib/http', () => ({ serverHttp: { get: vi.fn(), put: vi.fn(), post: vi.fn(), delete: vi.fn() } }))
 
@@ -14,11 +14,13 @@ describe('animesfhd api', () => {
     await fetchLinkPreview(7, 'afhd:1')
     await fetchSeriesLink(7)
     await fetchSiteDownloads(7)
+    await fetchDownloadsOverview()
     expect(vi.mocked(serverHttp.get).mock.calls).toEqual([
       ['/animesfhd/search', { params: { q: 'duke' }, timeout: SITE_TIMEOUT_MS }],
       ['/animesfhd/series/7/preview', { params: { entryId: 'afhd:1' }, timeout: SITE_TIMEOUT_MS }],
       ['/animesfhd/series/7/link'],
       ['/animesfhd/series/7/downloads'],
+      ['/animesfhd/downloads'],
     ])
   })
 

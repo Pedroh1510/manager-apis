@@ -7,7 +7,7 @@ import { useServerConfig } from '../../server-config/hooks/useServerConfig';
 import { describeBlock } from '../lib/describeBlock';
 import { fetchSiteDownloads, requestDownload, stopDownloads } from '../services/api';
 import type { DownloadRequest, SiteDownload, SiteDownloads } from '../services/types';
-import { siteDownloadsKey } from './queryKeys';
+import { downloadsOverviewKey, siteDownloadsKey } from './queryKeys';
 import { useSeriesLink } from './useSeriesLink';
 
 const REFRESH_MS = 2000;
@@ -47,7 +47,11 @@ export function useSiteDownloadActions(seriesId: number) {
 	const toast = useToast();
 	const options = {
 		onError: (error: unknown) => toast.error(getApiErrorMessage(error)),
-		onSettled: () => queryClient.invalidateQueries({ queryKey: siteDownloadsKey(seriesId) })
+		onSettled: () =>
+			Promise.all([
+				queryClient.invalidateQueries({ queryKey: siteDownloadsKey(seriesId) }),
+				queryClient.invalidateQueries({ queryKey: downloadsOverviewKey })
+			])
 	};
 	const request = useMutation({ mutationFn: (wanted: DownloadRequest) => requestDownload(seriesId, wanted), ...options });
 	const stop = useMutation({ mutationFn: () => stopDownloads(seriesId), ...options });

@@ -5,12 +5,8 @@ import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import { useDeleteSeriesLink, useRefreshEntry } from '../hooks/useSeriesLink';
 import { isInProgress, useSiteDownloadActions, useSiteDownloads } from '../hooks/useSiteDownloads';
 import { describeBlock } from '../lib/describeBlock';
-import type { SeriesLink, SiteDownloads } from '../services/types';
-
-function describeStop({ reason, remaining }: NonNullable<SiteDownloads['stopped']>): string {
-	if (remaining === 0) return `${reason}.`;
-	return `${reason}. A fila parou: ${remaining === 1 ? '1 episódio não foi pedido' : `${remaining} episódios não foram pedidos`}.`;
-}
+import { describeStop } from '../lib/describeStop';
+import type { SeriesLink } from '../services/types';
 
 /**
  * The saved entry, the download of all the missing episodes, why it stopped and until when the site is not asked.

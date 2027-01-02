@@ -130,6 +130,16 @@ describe('SiteLimits daily limit', () => {
 })
 
 describe('describeBlock', () => {
+  it('tells how many videos were asked today, and starts again at midnight of Brasília', async () => {
+    const { limits, clock } = await scenario()
+    expect(limits.readDaily()).toEqual({ used: 0, limit: MAX_DAILY_DOWNLOADS })
+    await limits.countDownload()
+    await limits.countDownload()
+    expect(limits.readDaily()).toEqual({ used: 2, limit: MAX_DAILY_DOWNLOADS })
+    clock.now = Date.parse('2027-01-03T03:00:00Z')
+    expect(limits.readDaily()).toEqual({ used: 0, limit: MAX_DAILY_DOWNLOADS })
+  })
+
   it('tells the time in Brasília, and the day when it is another one', () => {
     const block = (until: string) => describeBlock({ reason: 'refused', until, blocksSearch: true }, START)
     expect(block('2027-01-02T17:55:00Z')).toBe('AnimesFHD recusou; tente depois de 14:55')

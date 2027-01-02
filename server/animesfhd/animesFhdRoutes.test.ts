@@ -23,7 +23,7 @@ async function appWith(site: FakeAnimesFhdOptions = {}, sonarrData: FakeSonarrDa
   const animesFhd = await createAnimesFhd({ gapMs: 0, config: { downloadDir, accessToken: TOKEN }, dataDir, sonarr, logger: createJsonLogger((line) => queueLog.push(line)), addonUrl: fake.addonUrl, policy: LOCAL_POLICY })
   const app = await startTestApp({ sonarr, animesFhd })
   opened.push(fake, app)
-  return { app, fake, downloadDir, queueLog, limits: animesFhd.limits }
+  return { app, fake, downloadDir, queueLog, sonarr, limits: animesFhd.limits }
 }
 const call = async (app: TestApp, method: string, path: string, body?: unknown) => {
   const answer = await callApp(app, method, `/api/animesfhd${path}`, body)
@@ -171,11 +171,66 @@ describe('/api/animesfhd downloads', () => {
   })
 })
 
+describe('GET /api/animesfhd/downloads', () => {
+  const hangingVideo: FakeAnimesFhdOptions = { answerVideo: (_req, res) => void res.writeHead(200, { 'Content-Type': 'video/mp4' }).write('x') }
+  const label = (seasonNumber: number, episodeNumber: number, title: string) => ({ seasonNumber, episodeNumber, title })
+
+  it('an idle server is normal and empty, without asking anyone', async () => {
+    const { app, fake, sonarr } = await appWith()
+    expect(await call(app, 'GET', '/downloads')).toEqual({ status: 200, body: { site: { state: 'normal', until: null, reason: null }, daily: { used: 0, limit: 50 }, items: [], stoppedSeries: [] } })
+    expect([fake.requests, sonarr.calls]).toEqual([[], []])
+  })
+
+  it('names the episodes of the queue, reading Sonarr once and the site never', async () => {
+    const { app, fake, sonarr } = await appWith(hangingVideo)
+    await link(app)
+    await call(app, 'POST', '/series/7/downloads', { episodeId: 113 })
+    await call(app, 'POST', '/series/7/downloads', { episodeId: 999 })
+    await vi.waitFor(async () => expect((await call(app, 'GET', '/downloads')).body.daily.used).toBe(1))
+    const [siteRequests, sonarrCalls] = [fake.requests.length, sonarr.calls.length]
+    const title = 'The Duke of Death and His Maid'
+    expect((await call(app, 'GET', '/downloads')).body.items).toEqual([
+      { seriesId: 7, seriesTitle: title, episodeId: 113, episode: label(2, 1, 'Title 13'), state: 'downloading', progress: expect.any(Number), message: null },
+      { seriesId: 7, seriesTitle: title, episodeId: 999, episode: null, state: 'queued', progress: null, message: null },
+    ])
+    expect([fake.requests.length, sonarr.calls.length]).toEqual([siteRequests, sonarrCalls])
+    await call(app, 'DELETE', '/series/7/downloads')
+  })
+
+  it('shows the pause with its reason and the series that stopped', async () => {
+    const { app } = await appWith({ answerVideo: refuseDirectAccess })
+    await link(app)
+    await call(app, 'POST', '/series/7/downloads', { allMissing: true })
+    const reason = 'AnimesFHD recusou o download (HTTP 403, DIRECT_ACCESS)'
+    await vi.waitFor(async () => expect((await call(app, 'GET', '/downloads')).body).toEqual({
+      site: { state: 'paused', until: expect.stringMatching(/^\d{4}-.*Z$/), reason: 'o site recusou um vídeo' },
+      daily: { used: 1, limit: 50 },
+      items: [{ seriesId: 7, seriesTitle: 'The Duke of Death and His Maid', episodeId: 103, episode: label(1, 3, 'Title 3'), state: 'refused', progress: null, message: reason }],
+      stoppedSeries: [{ seriesId: 7, seriesTitle: 'The Duke of Death and His Maid', reason, remaining: 33 }],
+    }))
+  })
+
+  it('tells a refusal of the addon and the daily limit apart', async () => {
+    const { app, limits } = await appWith()
+    for (let count = 0; count < 50; count += 1) await limits.countDownload()
+    expect((await call(app, 'GET', '/downloads')).body).toMatchObject({ site: { state: 'dailyLimit', until: expect.any(String), reason: 'teto de 50 vídeos por dia' }, daily: { used: 50, limit: 50 } })
+    await limits.refused('catalogo', null)
+    expect((await call(app, 'GET', '/downloads')).body.site).toMatchObject({ state: 'paused', reason: 'o site recusou uma consulta; a busca também espera' })
+  })
+
+  it('still shows the queue, without names, when Sonarr does not answer', async () => {
+    const { app } = await appWith(hangingVideo, { failWith: 'Sonarr fora do ar' })
+    await call(app, 'POST', '/series/7/downloads', { episodeId: 113 })
+    expect(await call(app, 'GET', '/downloads')).toMatchObject({ status: 200, body: { items: [{ seriesId: 7, seriesTitle: null, episodeId: 113, episode: null }] } })
+  })
+})
+
 describe('/api/animesfhd off', () => {
   it('answers 503 and the config says so', async () => {
     const app = await startTestApp()
     opened.push(app)
     expect(await call(app, 'GET', '/search?q=x')).toEqual({ status: 503, body: { error: 'AnimesFHD desligado (ANIMESFHD_DOWNLOAD_DIR ausente)' } })
+    expect((await call(app, 'GET', '/downloads')).status).toBe(503)
     expect(JSON.parse((await callApp(app, 'GET', '/api/config')).body).animesfhd).toBe(false)
   })
 })

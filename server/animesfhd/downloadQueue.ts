@@ -23,6 +23,12 @@ export interface SeriesDownloads {
   stopped: { reason: string; remaining: number } | null
 }
 
+/** Every series at once, in the order of the queue. */
+export interface ServerDownloads {
+  items: (EpisodeDownloadStatus & { seriesId: number })[]
+  stoppedSeries: { seriesId: number; reason: string; remaining: number }[]
+}
+
 export type RunImport = (job: EpisodeJob, signal: AbortSignal, onStage: (stage: ImportStage) => void) => Promise<void>
 
 export interface DownloadQueueOptions {
@@ -96,6 +102,10 @@ export class DownloadQueue {
       .filter((item) => item.seriesId === seriesId)
       .map(({ episodeId, state, progress, message }) => ({ episodeId, state, progress, message }))
     return { episodes, stopped: this.stoppedSeries.get(seriesId) ?? null }
+  }
+
+  readAll(): ServerDownloads {
+    return { items: [...this.items.values()], stoppedSeries: [...this.stoppedSeries].map(([seriesId, stopped]) => ({ seriesId, ...stopped })) }
   }
 
   /** Does nothing while an episode runs or the gap after it lasts: both end here again. */
