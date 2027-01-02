@@ -42,7 +42,7 @@ export async function fetchSiteDownloads(seriesId: number): Promise<SiteDownload
 	return data;
 }
 
-/** The queue of every series and the limits of the site. */
+/** The queue of every series and the limits of each source. */
 export async function fetchDownloadsOverview(): Promise<DownloadsOverview> {
 	const { data } = await serverHttp.get<DownloadsOverview>('/animesfhd/downloads');
 	return data;

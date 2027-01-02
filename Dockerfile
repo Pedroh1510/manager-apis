@@ -14,7 +14,7 @@ FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee8
 WORKDIR /app
 ENV NODE_ENV=production
 ENV HUSKY=0
-# Puts the episodes downloaded from AnimesFHD in an MKV, without re-encoding.
+# Puts the episodes downloaded from the dubbed sources in an MKV, without re-encoding.
 RUN apk add --no-cache ffmpeg
 COPY package*.json .npmrc ./
 RUN npm ci --omit=dev

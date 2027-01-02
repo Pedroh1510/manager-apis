@@ -1,4 +1,5 @@
-import type { SiteBlock } from '../services/types';
+import type { DubbedSource, SiteBlock } from '../services/types';
+import { SOURCE_NAMES } from './sources';
 
 const CLOCK = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' });
 const DAY = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit' });
@@ -14,10 +15,10 @@ export function formatBlockEnd(until: string): string {
 }
 
 /**
- * The notice of a block.
- * @example describeBlock(block) // 'AnimesFHD recusou; tente depois de 14:55'
+ * The notice of a block of one source.
+ * @example describeBlock('animesfhd', block) // 'AnimesFHD recusou; tente depois de 14:55'
  */
-export function describeBlock({ reason, until }: SiteBlock): string {
-	if (reason === 'dailyLimit') return 'Teto diário do AnimesFHD atingido';
-	return `AnimesFHD recusou; tente depois de ${formatBlockEnd(until)}`;
+export function describeBlock(source: DubbedSource, { reason, until }: SiteBlock): string {
+	if (reason === 'dailyLimit') return `Teto diário do ${SOURCE_NAMES[source]} atingido`;
+	return `${SOURCE_NAMES[source]} recusou; tente depois de ${formatBlockEnd(until)}`;
 }

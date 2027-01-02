@@ -28,17 +28,19 @@ function StoppedSeriesList({ series }: { series: StoppedSeries[] }) {
 	);
 }
 
-function Overview({ site, daily, items, stoppedSeries }: DownloadsOverview) {
+function Overview({ sources, items, stoppedSeries }: DownloadsOverview) {
 	const cancelIds = new Set(items.filter(canStop).filter((item, index, all) => all.findIndex(({ seriesId }) => seriesId === item.seriesId) === index).map(({ episodeId }) => episodeId));
 	return (
 		<>
-			<SiteStateCard site={site} daily={daily} />
+			<ul aria-label='Fontes' className='space-y-2'>
+				{sources.map((state) => <li key={state.source}><SiteStateCard state={state} /></li>)}
+			</ul>
 			{items.length === 0 ? (
 				<p className='text-sm text-text-muted'>Nenhum download na fila.</p>
 			) : (
-				<Table aria-label='Downloads do AnimesFHD'>
+				<Table aria-label='Downloads dublados'>
 					<thead>
-						<tr><Th>Série</Th><Th>Episódio</Th><Th>Etapa</Th><Th><span className='sr-only'>Ações</span></Th></tr>
+						<tr><Th>Série</Th><Th>Episódio</Th><Th>Fonte</Th><Th>Etapa</Th><Th><span className='sr-only'>Ações</span></Th></tr>
 					</thead>
 					<tbody>
 						{items.map((item) => <DownloadRow key={item.episodeId} item={item} canCancel={cancelIds.has(item.episodeId)} />)}
@@ -51,7 +53,7 @@ function Overview({ site, daily, items, stoppedSeries }: DownloadsOverview) {
 }
 
 /**
- * The AnimesFHD downloads of the whole server: the state of the site, the queue and the series that stopped.
+ * The dubbed downloads of the whole server: the state of each source, the queue and the series that stopped.
  * @example <DownloadsPanel />
  */
 export function DownloadsPanel() {
@@ -59,7 +61,7 @@ export function DownloadsPanel() {
 	return (
 		<div className='space-y-4'>
 			<div className='flex items-center justify-between'>
-				<p className='text-xs text-text-muted'>Downloads do AnimesFHD de todas as séries, um de cada vez</p>
+				<p className='text-xs text-text-muted'>Episódios dublados de todas as séries, um de cada vez</p>
 				<Button size='sm' variant='ghost' disabled={isPending && isFetching} onClick={() => void refetch()}>Atualizar</Button>
 			</div>
 			{isPending && <p className='text-sm text-text-muted'>Carregando downloads…</p>}

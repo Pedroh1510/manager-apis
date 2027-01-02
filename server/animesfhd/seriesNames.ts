@@ -38,7 +38,7 @@ export class SeriesNames {
         const { title, episodes } = await this.sonarr.getSeriesNumbering(seriesId)
         return { title, episodes: new Map(episodes.map((episode) => [episode.id, { seasonNumber: episode.seasonNumber, episodeNumber: episode.episodeNumber, title: episode.title }])) }
       } catch (error: unknown) {
-        this.logger.error('animesfhd series names unavailable', { seriesId, reason: error instanceof Error ? error.message : String(error) })
+        this.logger.error('dubbed series names unavailable', { seriesId, reason: error instanceof Error ? error.message : String(error) })
         ttlMs = RETRY_MS
         return { title: null, episodes: new Map() }
       }

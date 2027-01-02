@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { testSite } from '../test/animesFhdFixtures.js'
 import { fakeMp4, FakeAnimesFhd, refuseDirectAccess, type FakeAnimesFhdOptions, type VideoAnswer } from '../test/FakeAnimesFhd.js'
-import { AnimesFhdError, AnimesFhdRefusedError } from './animesFhdErrors.js'
+import { DubbedSiteError, SiteRefusedError } from './siteErrors.js'
 import { downloadVideo, VIDEO_LIMITS, type VideoDownloadOptions } from './videoDownload.js'
 
 const sites: FakeAnimesFhd[] = []
@@ -45,7 +45,7 @@ describe('downloadVideo', () => {
     for (const [answerVideo, reason] of refusals) {
       const { fake, result } = await download({ answerVideo })
       const error = await result.catch((failure: unknown) => failure)
-      expect(error, reason).toBeInstanceOf(AnimesFhdRefusedError)
+      expect(error, reason).toBeInstanceOf(SiteRefusedError)
       expect((error as Error).message).toBe(`AnimesFHD recusou o download (${reason})`)
       expect(fake.videoRequests).toBe(1)
     }
@@ -61,8 +61,8 @@ describe('downloadVideo', () => {
     ]
     for (const [answerVideo, message] of failures) {
       const error = await (await download({ answerVideo })).result.catch((failure: unknown) => failure as Error)
-      expect(error).toBeInstanceOf(AnimesFhdError)
-      expect(error).not.toBeInstanceOf(AnimesFhdRefusedError)
+      expect(error).toBeInstanceOf(DubbedSiteError)
+      expect(error).not.toBeInstanceOf(SiteRefusedError)
       expect((error as Error).message).toContain(message)
     }
   })
@@ -130,7 +130,7 @@ describe('downloadVideo', () => {
         res.write(Buffer.alloc(500), () => res.destroy())
       },
     })
-    await expect(result).rejects.toBeInstanceOf(AnimesFhdError)
+    await expect(result).rejects.toBeInstanceOf(DubbedSiteError)
   })
 
   it('a stalled download ends by itself', async () => {

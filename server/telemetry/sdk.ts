@@ -1,4 +1,5 @@
-import { metrics } from '@opentelemetry/api'
+import type { RequestOptions } from 'node:http'
+import { metrics, type Attributes } from '@opentelemetry/api'
 import { OTLPMetricExporter } from '@opentelemetry/exporter-metrics-otlp-http'
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http'
 import { ExpressInstrumentation } from '@opentelemetry/instrumentation-express'
@@ -14,6 +15,9 @@ const EXPORT_INTERVAL_MS = 30_000
 // the request path (AC 19)
 const EXPORT_TIMEOUT_MS = 5_000
 
+/** node:http(s) only carries the requests to the dubbed sources, whose signed links have a token in the query. */
+export const hideQuery = ({ protocol, hostname, path }: RequestOptions): Attributes => ({ 'url.full': `${protocol ?? 'http:'}//${hostname ?? ''}${path?.split('?')[0] ?? ''}` })
+
 /**
  * HTTP in, and out through fetch (the Sonarr, Tdarr and qBittorrent gateways
  * all use it), plus Express routes (plan doors 4 and 4b). No database, no queue.
@@ -21,7 +25,7 @@ const EXPORT_TIMEOUT_MS = 5_000
 export function createInstrumentations() {
   // stable HTTP semconv: http.server/client.request.duration, server.address
   process.env.OTEL_SEMCONV_STABILITY_OPT_IN ??= 'http'
-  return [new HttpInstrumentation(), new UndiciInstrumentation(), new ExpressInstrumentation()]
+  return [new HttpInstrumentation({ startOutgoingSpanHook: hideQuery }), new UndiciInstrumentation(), new ExpressInstrumentation()]
 }
 
 function registerHeartbeat(): void {

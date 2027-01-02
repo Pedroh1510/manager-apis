@@ -3,43 +3,42 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useToast } from '../../../components/ui/useToast';
 import { getApiErrorMessage } from '../../../lib/apiError';
 import { seriesSubtitlesKey } from '../../sonarr/lib/queryKeys';
-import { useServerConfig } from '../../server-config/hooks/useServerConfig';
 import { describeBlock } from '../lib/describeBlock';
 import { fetchSiteDownloads, requestDownload, stopDownloads } from '../services/api';
-import type { DownloadRequest, SiteDownload, SiteDownloads } from '../services/types';
+import type { DownloadRequest, DubbedSource, SiteDownload, SiteDownloads } from '../services/types';
 import { downloadsOverviewKey, siteDownloadsKey } from './queryKeys';
+import { useIsDubbedSourceOn } from './useIsDubbedSourceOn';
 import { useSeriesLink } from './useSeriesLink';
 
 const REFRESH_MS = 2000;
-const NO_DOWNLOADS: SiteDownloads = { episodes: [], stopped: null, blocked: null };
+const NO_DOWNLOADS: SiteDownloads = { episodes: [], stopped: null, blocked: { fenixflix: null, animesfhd: null } };
 /** Longest wait a browser timer takes. */
 const MAX_TIMER_MS = 2 ** 31 - 1;
 
 /** @example downloads.episodes.filter(isInProgress).length */
-export const isInProgress = ({ state }: SiteDownload) => state !== 'refused' && state !== 'failed';
+export const isInProgress = ({ state }: SiteDownload) => state !== 'refused' && state !== 'failed' && state !== 'unavailable';
 
-/** While a download goes on, every 2s; during a block, once it ends; else never. */
+/** While a download goes on, every 2s; during a block, once the first one ends; else never. */
 function refreshDelay({ episodes, blocked }: SiteDownloads): number | false {
 	if (episodes.some(isInProgress)) return REFRESH_MS;
-	return blocked ? Math.min(Math.max(Date.parse(blocked.until) - Date.now(), REFRESH_MS), MAX_TIMER_MS) : false;
+	const ends = Object.values(blocked).flatMap((block) => (block ? [Date.parse(block.until)] : []));
+	return ends.length > 0 ? Math.min(Math.max(Math.min(...ends) - Date.now(), REFRESH_MS), MAX_TIMER_MS) : false;
 }
 
 /**
- * The AnimesFHD downloads of a linked series, every 2s while there is one going on. The queue lives in the server, so
- * it goes on with the page closed. Without a link there are no downloads, but `blocked` still tells whether the site
- * may be asked.
+ * The dubbed downloads of a series, every 2s while there is one going on. The queue lives in the server, so it goes on
+ * with the page closed. `blocked` tells whether each source may be asked.
  * @example const { episodes, stopped, blocked } = useSiteDownloads(series.id)
  */
 export function useSiteDownloads(seriesId: number): SiteDownloads {
-	const isOn = useServerConfig().data?.animesfhd === true;
-	const isLinked = Boolean(useSeriesLink(seriesId).data);
+	const isOn = useIsDubbedSourceOn(seriesId);
 	const { data = NO_DOWNLOADS } = useQuery({
 		queryKey: siteDownloadsKey(seriesId),
 		queryFn: () => fetchSiteDownloads(seriesId),
 		enabled: isOn,
 		refetchInterval: ({ state }) => (state.data ? refreshDelay(state.data) : false)
 	});
-	return isLinked ? data : { ...NO_DOWNLOADS, blocked: data.blocked };
+	return isOn ? data : NO_DOWNLOADS;
 }
 
 export function useSiteDownloadActions(seriesId: number) {
@@ -58,7 +57,26 @@ export function useSiteDownloadActions(seriesId: number) {
 	return { download: request.mutate, isAsking: request.isPending, stop: () => stop.mutate(), isStopping: stop.isPending };
 }
 
-/** What the episode rows need of AnimesFHD. */
+/** What tells where the downloads of a series start. */
+export interface DubbedSeries {
+	id: number;
+	/** Without one, only AnimesFHD serves it. */
+	imdbId: string | null;
+}
+
+/**
+ * Where the downloads of a series start and why that source cannot be asked now; `source` is null when it has none.
+ * @example const { source, blockedReason } = useFirstSource(series)
+ */
+export function useFirstSource({ id, imdbId }: DubbedSeries): { source: DubbedSource | null; blockedReason?: string } {
+	const isLinked = Boolean(useSeriesLink(id).data);
+	const { blocked } = useSiteDownloads(id);
+	const source = imdbId !== null ? 'fenixflix' : isLinked ? 'animesfhd' : null;
+	const block = source && blocked[source];
+	return { source, blockedReason: source && block ? describeBlock(source, block) : undefined };
+}
+
+/** What the episode rows need of the "Fonte dublada". */
 export interface SiteRows {
 	/** By episode id. */
 	downloads: ReadonlyMap<number, SiteDownload>;
@@ -69,13 +87,15 @@ export interface SiteRows {
 }
 
 /**
- * Null when the series is not linked. An episode that leaves the downloads refreshes the series: its file has arrived.
- * @example const site = useSiteRows(series.id)
+ * Null when the series has no source to download from. An episode that leaves the downloads refreshes the series: its file has arrived.
+ * @example const site = useSiteRows(series)
  */
-export function useSiteRows(seriesId: number): SiteRows | null {
+export function useSiteRows(series: DubbedSeries): SiteRows | null {
+	const seriesId = series.id;
 	const queryClient = useQueryClient();
-	const isLinked = Boolean(useSeriesLink(seriesId).data);
-	const { episodes, blocked } = useSiteDownloads(seriesId);
+	const isOn = useIsDubbedSourceOn(seriesId);
+	const { source, blockedReason } = useFirstSource(series);
+	const { episodes } = useSiteDownloads(seriesId);
 	const { download, isAsking } = useSiteDownloadActions(seriesId);
 
 	const previous = useRef({ seriesId, episodes });
@@ -88,6 +108,6 @@ export function useSiteRows(seriesId: number): SiteRows | null {
 		void queryClient.invalidateQueries({ queryKey: seriesSubtitlesKey(seriesId) });
 	}, [episodes, queryClient, seriesId]);
 
-	if (!isLinked) return null;
-	return { downloads: new Map(episodes.map((item) => [item.episodeId, item])), download: (episodeId) => download({ episodeId }), isAsking, blockedReason: blocked ? describeBlock(blocked) : undefined };
+	if (!isOn || !source) return null;
+	return { downloads: new Map(episodes.map((item) => [item.episodeId, item])), download: (episodeId) => download({ episodeId }), isAsking, blockedReason };
 }

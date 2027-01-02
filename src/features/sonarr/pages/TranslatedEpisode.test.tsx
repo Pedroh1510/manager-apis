@@ -24,7 +24,7 @@ const episode = (episodeNumber: number, state: EpisodeState): EpisodeDetail => (
   id: 30 + episodeNumber, episodeNumber, title: `E${episodeNumber}`, airDateUtc: null, state, monitored: true, file: state === 'downloaded' ? { id: episodeNumber, size: 1 } : null,
 })
 const ryddel: SeriesDetail = {
-  id: 7, tvdbId: null, title: 'Ryddel', alternateTitles: [], year: 2026, status: 'ended', network: '', overview: '', sizeOnDisk: 0, episodeFileCount: 0, episodeCount: 0,
+  id: 7, tvdbId: null, imdbId: null, title: 'Ryddel', alternateTitles: [], year: 2026, status: 'ended', network: '', overview: '', sizeOnDisk: 0, episodeFileCount: 0, episodeCount: 0,
   seasons: [{ seasonNumber: 1, monitored: true, episodeFileCount: 0, episodeCount: 0, episodes: [episode(1, 'missing'), episode(2, 'unaired'), episode(3, 'tba'), episode(4, 'downloaded')] }],
 }
 const SCORE = 'Custom Formats Legenda EN have score -10000 below Series profile minimum 0'

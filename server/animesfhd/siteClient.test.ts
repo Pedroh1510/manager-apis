@@ -2,7 +2,8 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { testSite } from '../test/animesFhdFixtures.js'
 import { FakeAnimesFhd, type VideoAnswer } from '../test/FakeAnimesFhd.js'
-import { AnimesFhdError, AnimesFhdRefusedError, describeRequest, SiteBlockedError, type SiteStep } from './animesFhdErrors.js'
+import { DubbedSiteError, SiteRefusedError, describeRequest, SiteBlockedError, type SiteStep } from './siteErrors.js'
+import { ANIMESFHD } from './dubbedSources.js'
 import { assertAccepted } from './siteAnswer.js'
 import type { SiteLimits } from './siteLimits.js'
 
@@ -17,7 +18,7 @@ async function ask(answer: VideoAnswer, step: SiteStep = 'link', idleTimeoutMs?:
   const fake = await FakeAnimesFhd.start({ answerAddon: answer })
   sites.push(fake)
   const { site, limits } = await testSite()
-  const request = () => site.request(`${fake.addonUrl}/x?_v=secret`, { step, idleTimeoutMs }, (res) => assertAccepted(res, () => true, '')).catch((error: unknown) => error)
+  const request = () => site.request(`${fake.addonUrl}/x?_v=secret`, { step, idleTimeoutMs }, (res) => assertAccepted(res, ANIMESFHD, () => true, '')).catch((error: unknown) => error)
   return { fake, limits, request, error: await request() }
 }
 const answer = (status: number, headers: Record<string, string> = {}, body = ''): VideoAnswer => (_req, res) => void res.writeHead(status, headers).end(body)
@@ -26,8 +27,8 @@ describe('SiteClient', () => {
   it('403, 429 and 503 are a refusal in every step, and nothing else is asked', async () => {
     for (const step of STEPS) for (const status of [403, 429, 503]) {
       const { fake, limits, request, error } = await ask(answer(status), step)
-      expect(error, `${step} ${status}`).toBeInstanceOf(AnimesFhdRefusedError)
-      expect(describeRequest(error)).toEqual({ step, host: '127.0.0.1', status, cloudflare: false })
+      expect(error, `${step} ${status}`).toBeInstanceOf(SiteRefusedError)
+      expect(describeRequest(error)).toEqual({ source: 'animesfhd', step, host: '127.0.0.1', status, cloudflare: false })
       expect(limits.readBlock()).toMatchObject({ reason: 'refused', blocksSearch: step !== 'video' })
       expect(await request()).toBeInstanceOf(SiteBlockedError)
       expect(fake.requests).toHaveLength(1)
@@ -38,9 +39,9 @@ describe('SiteClient', () => {
     const failures: [VideoAnswer, number | undefined, number | undefined][] = [[answer(500), undefined, 500], [() => {}, 50, undefined], [(_req, res) => void res.destroy(), undefined, undefined]]
     for (const [failure, idleTimeoutMs, status] of failures) {
       const { limits, error } = await ask(failure, 'episodios', idleTimeoutMs)
-      expect(error).toBeInstanceOf(AnimesFhdError)
-      expect(error).not.toBeInstanceOf(AnimesFhdRefusedError)
-      expect(describeRequest(error)).toEqual({ step: 'episodios', host: '127.0.0.1', ...(status && { status }), cloudflare: false })
+      expect(error).toBeInstanceOf(DubbedSiteError)
+      expect(error).not.toBeInstanceOf(SiteRefusedError)
+      expect(describeRequest(error)).toEqual({ source: 'animesfhd', step: 'episodios', host: '127.0.0.1', ...(status && { status }), cloudflare: false })
       expect(limits.readBlock()).toBeNull()
     }
   })

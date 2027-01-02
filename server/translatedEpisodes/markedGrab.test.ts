@@ -11,7 +11,7 @@ import { SonarrReleaseExpiredError } from '../sonarr/sonarrGateway.js'
 const episode = (id: number, episodeNumber: number, file: { id: number; size: number } | null) =>
   ({ id, episodeNumber, title: 'T', airDateUtc: null, state: file ? 'downloaded' as const : 'missing' as const, monitored: true, file })
 const ryddel: SeriesDetail = {
-  id: 7, tvdbId: null, title: 'Ryddel', alternateTitles: [], year: 2026, status: 'ended', network: '', overview: '', sizeOnDisk: 0, episodeFileCount: 1, episodeCount: 2,
+  id: 7, tvdbId: null, imdbId: null, title: 'Ryddel', alternateTitles: [], year: 2026, status: 'ended', network: '', overview: '', sizeOnDisk: 0, episodeFileCount: 1, episodeCount: 2,
   seasons: [{ seasonNumber: 1, monitored: true, episodeFileCount: 1, episodeCount: 2, episodes: [episode(30, 12, null), episode(31, 11, { id: 900, size: 1 })] }],
 }
 const BODY = { guid: 'g1', indexerId: 3 }

@@ -1,5 +1,6 @@
 import type { IncomingMessage } from 'node:http'
-import { AnimesFhdError, AnimesFhdRefusedError, UnfitVideoError } from './animesFhdErrors.js'
+import type { DubbedSource } from './dubbedSources.js'
+import { DubbedSiteError, SiteRefusedError, UnfitVideoError } from './siteErrors.js'
 
 const HTTP_OK = 200
 /** Not allowed, or asked to slow down: both mean "stop asking". */
@@ -38,11 +39,11 @@ function readRetryAfter(res: IncomingMessage): number | null {
 }
 
 /**
- * Lets only a 200 through. A refusal becomes AnimesFhdRefusedError, whatever its shape; `isExpected` says whether the
+ * Lets only a 200 through. A refusal becomes SiteRefusedError, whatever its shape; `isExpected` says whether the
  * type of a 200 is the right one, since the refusal page may come as 200 too.
- * @example await assertAccepted(res, (type) => type.startsWith('video/'), 'o link não é um vídeo')
+ * @example await assertAccepted(res, ANIMESFHD, (type) => type.startsWith('video/'), 'o link não é um vídeo')
  */
-export async function assertAccepted(res: IncomingMessage, isExpected: (contentType: string) => boolean, unexpected: string): Promise<void> {
+export async function assertAccepted(res: IncomingMessage, source: DubbedSource, isExpected: (contentType: string) => boolean, unexpected: string): Promise<void> {
   const status = res.statusCode ?? 0
   if (status === HTTP_OK && isExpected(res.headers['content-type'] ?? '')) return
   const isMitigated = res.headers[CLOUDFLARE_HEADER] !== undefined
@@ -51,11 +52,11 @@ export async function assertAccepted(res: IncomingMessage, isExpected: (contentT
   const isCloudflare = isMitigated || CLOUDFLARE_PAGE.test(page)
   res.destroy()
   if (REFUSAL_STATUSES.includes(status) || isMitigated || isDirectAccess) {
-    throw new AnimesFhdRefusedError([`HTTP ${status}`, isDirectAccess && DIRECT_ACCESS, isCloudflare && 'Cloudflare'].filter(Boolean).join(', '), {
+    throw new SiteRefusedError(source, [`HTTP ${status}`, isDirectAccess && DIRECT_ACCESS, isCloudflare && 'Cloudflare'].filter(Boolean).join(', '), {
       retryAfterMs: RETRY_AFTER_STATUSES.includes(status) ? readRetryAfter(res) : null,
       isCloudflare,
     })
   }
   if (status === HTTP_OK) throw new UnfitVideoError(unexpected)
-  throw new AnimesFhdError(`AnimesFHD respondeu HTTP ${status}`, { isCloudflare })
+  throw new DubbedSiteError(`${source.name} respondeu HTTP ${status}`, { isCloudflare })
 }

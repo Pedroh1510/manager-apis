@@ -30,18 +30,24 @@ export interface SeriesLink {
 	name: string;
 }
 
-export type SiteDownloadState = 'queued' | 'downloading' | 'converting' | 'importing' | 'refused' | 'failed';
+/** FenixFlix first; AnimesFHD is its reserve. */
+export type DubbedSource = 'fenixflix' | 'animesfhd';
+
+/** `unavailable`: no source has the episode dubbed. */
+export type SiteDownloadState = 'queued' | 'downloading' | 'converting' | 'importing' | 'refused' | 'failed' | 'unavailable';
 
 export interface SiteDownload {
 	episodeId: number;
 	state: SiteDownloadState;
 	/** 0-100 while downloading */
 	progress: number | null;
-	/** Why it was refused or failed. */
+	/** Why it was refused, failed or is not available. */
 	message: string | null;
+	/** Where it comes from, or will be asked first. */
+	source: DubbedSource;
 }
 
-/** Why nothing is downloaded now, for every series; `until` is an ISO date. */
+/** Why nothing is downloaded from a source now, for every series; `until` is an ISO date. */
 export interface SiteBlock {
 	reason: 'refused' | 'dailyLimit';
 	until: string;
@@ -55,7 +61,7 @@ export interface SiteDownloads {
 	episodes: SiteDownload[];
 	/** A failure of the site or a limit stopped the queue; `remaining` were not asked. */
 	stopped: { reason: string; remaining: number } | null;
-	blocked: SiteBlock | null;
+	blocked: Record<DubbedSource, SiteBlock | null>;
 }
 
 export type DownloadRequest = { episodeId: number } | { allMissing: true };
@@ -76,12 +82,19 @@ export interface StoppedSeries {
 	remaining: number;
 }
 
-/** `GET /api/animesfhd/downloads`, in the order of the queue. */
-export interface DownloadsOverview {
-	/** `until` (ISO date) and `reason` are null when the site may be asked. */
-	site: { state: 'normal' | 'paused' | 'dailyLimit'; until: string | null; reason: string | null };
+/** Whether a source may be asked; `until` (ISO date) and `reason` are null when it may. */
+export interface SourceState {
+	source: DubbedSource;
+	state: 'normal' | 'paused' | 'dailyLimit';
+	until: string | null;
+	reason: string | null;
 	/** Videos asked today. */
 	daily: { used: number; limit: number };
+}
+
+/** `GET /api/animesfhd/downloads`, in the order of the queue. */
+export interface DownloadsOverview {
+	sources: SourceState[];
 	items: OverviewItem[];
 	stoppedSeries: StoppedSeries[];
 }

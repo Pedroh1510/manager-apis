@@ -28,4 +28,5 @@
 - **Pendência**: algo que pede ação sua em outra tela: Sem legenda para traduzir, Falha de tradução, Torrent parado, Erro de transcode ou Capítulo bloqueado recente.
 - **Pendência ignorada**: Pendência que você tirou da lista e do contador; volta se mudar.
 - **Nome no Nyaa**: outro nome com que uma série da biblioteca aparece nos lançamentos (em geral o japonês), ligado à série do Sonarr; no Torznab vira o nome do Sonarr, e a busca pelo nome do Sonarr também traz os lançamentos com esse nome.
-- **Série no AnimesFHD**: ligação de uma série da biblioteca à entrada dela no AnimesFHD (em geral a Dublado), de onde o manager-apis baixa os episódios para importar no Sonarr.
+- **Fonte dublada**: de onde o manager-apis baixa, por link direto, um episódio dublado para importar no Sonarr: o FenixFlix, e o AnimesFHD de reserva, só quando o FenixFlix não tem o episódio dublado. Só em séries no Modo de idioma Dublado pt-BR.
+- **Série no AnimesFHD**: ligação opcional de uma série da biblioteca à entrada dela no AnimesFHD (em geral a Dublado), para ele servir de reserva na Fonte dublada. Sem id do IMDb no Sonarr, é a única fonte da série.

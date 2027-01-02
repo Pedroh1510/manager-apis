@@ -31,7 +31,7 @@ describe('SeriesNames', () => {
     expect(await names.read(7)).toEqual({ title: null, episodes: new Map() })
     await names.read(7)
     expect(sonarr.calls).toHaveLength(1)
-    expect(lines.map((line) => JSON.parse(line))).toEqual([expect.objectContaining({ level: 'error', msg: 'animesfhd series names unavailable', seriesId: 7, reason: 'Sonarr fora do ar' })])
+    expect(lines.map((line) => JSON.parse(line))).toEqual([expect.objectContaining({ level: 'error', msg: 'dubbed series names unavailable', seriesId: 7, reason: 'Sonarr fora do ar' })])
     clock.now = RETRY_MS
     await names.read(7)
     expect(sonarr.calls).toHaveLength(2)

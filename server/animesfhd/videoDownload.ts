@@ -3,7 +3,7 @@ import type { IncomingMessage } from 'node:http'
 import { Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { accessHeaders } from './accessToken.js'
-import { UnfitVideoError } from './animesFhdErrors.js'
+import { UnfitVideoError } from './siteErrors.js'
 import { assertAccepted } from './siteAnswer.js'
 import type { SiteClient } from './siteClient.js'
 
@@ -19,7 +19,7 @@ export const VIDEO_LIMITS: VideoLimits = { minBytes: 20 * MB, maxBytes: 3 * 1024
 export interface VideoDownloadOptions {
   signal: AbortSignal
   site: SiteClient
-  /** ANIMESFHD_ACCESS_TOKEN, or null. */
+  /** ANIMESFHD_ACCESS_TOKEN, or null; always null for another source. */
   accessToken: string | null
   /** 0-100, whole, only when it changes; silent when the server does not declare the size. */
   onProgress?: (percent: number) => void
@@ -32,7 +32,7 @@ const isVideo = (contentType: string) => /^video\//i.test(contentType)
 const inMb = (bytes: number) => `${Math.round(bytes / MB)} MB`
 const tooLarge = (maxBytes: number) => new UnfitVideoError(`vídeo maior que o limite de ${inMb(maxBytes)}`)
 const tooSmall = (minBytes: number) => new UnfitVideoError(`vídeo menor que o mínimo de ${inMb(minBytes)}`)
-const notMp4 = () => new UnfitVideoError('o arquivo do AnimesFHD não é um MP4')
+const notMp4 = (siteName: string) => new UnfitVideoError(`o arquivo do ${siteName} não é um MP4`)
 
 function declaredSize(res: IncomingMessage): number | null {
   const size = Number(res.headers['content-length'])
@@ -62,19 +62,19 @@ const MP4_MARK_OFFSET = 4
 const MP4_START_BYTES = MP4_MARK_OFFSET + MP4_MARK.length
 
 /** Holds the first bytes until they say it is an MP4, so nothing else is written or downloaded to the end. */
-function onlyMp4(): Transform {
+function onlyMp4(siteName: string): Transform {
   let start: Buffer | null = Buffer.alloc(0)
   return new Transform({
     transform(chunk: Buffer, _encoding, done) {
       if (start === null) return done(null, chunk)
       start = Buffer.concat([start, chunk])
       if (start.length < MP4_START_BYTES) return done()
-      if (!start.subarray(MP4_MARK_OFFSET, MP4_START_BYTES).equals(MP4_MARK)) return done(notMp4())
+      if (!start.subarray(MP4_MARK_OFFSET, MP4_START_BYTES).equals(MP4_MARK)) return done(notMp4(siteName))
       const held = start
       start = null
       done(null, held)
     },
-    flush: (done) => done(start === null ? null : notMp4()),
+    flush: (done) => done(start === null ? null : notMp4(siteName)),
   })
 }
 
@@ -84,11 +84,12 @@ function onlyMp4(): Transform {
  */
 export async function downloadVideo(url: string, path: string, options: VideoDownloadOptions): Promise<void> {
   const { signal: stop, site, accessToken, idleTimeoutMs, limits = VIDEO_LIMITS, onProgress = () => {} } = options
+  const { name } = site.source
   await site.request(url, { step: 'video', signal: stop, idleTimeoutMs, headers: accessHeaders(accessToken) }, async (res, signal) => {
-    await assertAccepted(res, isVideo, 'o link do AnimesFHD não é um vídeo')
+    await assertAccepted(res, site.source, isVideo, `o link do ${name} não é um vídeo`)
     const total = declaredSize(res)
     if (total !== null && total > limits.maxBytes) throw tooLarge(limits.maxBytes)
     if (total !== null && total < limits.minBytes) throw tooSmall(limits.minBytes)
-    await pipeline(res, onlyMp4(), meter(limits, total, onProgress), createWriteStream(path, { flags: 'wx' }), { signal })
+    await pipeline(res, onlyMp4(name), meter(limits, total, onProgress), createWriteStream(path, { flags: 'wx' }), { signal })
   })
 }

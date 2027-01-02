@@ -4,7 +4,7 @@ import { useToast } from '../../../components/ui/useToast';
 import { getApiErrorMessage } from '../../../lib/apiError';
 import { TRANSLATIONS_QUERY_KEY } from '../../translations/hooks/useTranslations';
 import { LANGUAGE_MODE_LABELS } from '../lib/languageMode';
-import { seriesSubtitlesKey } from '../lib/queryKeys';
+import { languageModeKey, seriesSubtitlesKey } from '../lib/queryKeys';
 import { fetchLanguageMode, setLanguageMode } from '../services/api';
 import type { LanguageMode } from '../services/types';
 
@@ -15,7 +15,7 @@ import type { LanguageMode } from '../services/types';
 export function useLanguageMode(seriesId: number) {
 	const queryClient = useQueryClient();
 	const toast = useToast();
-	const queryKey = ['language-mode', seriesId];
+	const queryKey = languageModeKey(seriesId);
 	const { data, error } = useQuery({ queryKey, queryFn: () => fetchLanguageMode(seriesId) });
 	useErrorToast(error);
 

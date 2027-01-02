@@ -58,8 +58,8 @@ export function LinkForm({ seriesId, seriesTitle }: { seriesId: number; seriesTi
 	const search = useSearchEntries(seriesId);
 	const preview = usePreviewLink(seriesId);
 	const save = useSaveSeriesLink(seriesId);
-	const { blocked } = useSiteDownloads(seriesId);
-	const searchBlock = blocked?.blocksSearch ? blocked : null;
+	const block = useSiteDownloads(seriesId).blocked.animesfhd;
+	const searchBlock = block?.blocksSearch ? block : null;
 	const isReading = search.isPending || preview.isPending;
 	const error = search.error ?? preview.error ?? save.error;
 
@@ -90,7 +90,7 @@ export function LinkForm({ seriesId, seriesTitle }: { seriesId: number; seriesTi
 				<Button type='submit' disabled={!text.trim() || search.isPending || searchBlock !== null}>{search.isPending ? 'Buscando…' : 'Buscar no AnimesFHD'}</Button>
 				{search.data && <Button type='button' variant='ghost' disabled={isReading || searchBlock !== null} onClick={refresh}>Atualizar</Button>}
 			</form>
-			{searchBlock && <Alert variant='warning'>{describeBlock(searchBlock)}</Alert>}
+			{searchBlock && <Alert variant='warning'>{describeBlock('animesfhd', searchBlock)}</Alert>}
 			{search.data && <Results entries={search.data} isBusy={preview.isPending || save.isPending || searchBlock !== null} onPreview={showPreview} />}
 			{preview.data && (
 				<>

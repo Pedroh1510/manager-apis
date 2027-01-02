@@ -1,7 +1,7 @@
-import { deriveEpisodeState, type EpisodeState, type RawEpisode, type RawSeries } from './seriesDetail.js'
+import { deriveEpisodeState, toImdbId, type EpisodeState, type RawEpisode, type RawSeries } from './seriesDetail.js'
 
 /** What `/series` and `/episode` say about the numbering of a series, besides what the other screens read; `runtime` in minutes, 0 when unknown. */
-export type RawNumberedSeries = Pick<RawSeries, 'title'> & { seriesType?: string; runtime?: number }
+export type RawNumberedSeries = Pick<RawSeries, 'title' | 'imdbId'> & { seriesType?: string; runtime?: number }
 export type RawNumberedEpisode = RawEpisode & { absoluteEpisodeNumber?: number; runtime?: number }
 
 export interface NumberedEpisode {
@@ -19,6 +19,8 @@ export interface NumberedEpisode {
 
 export interface SeriesNumbering {
   title: string
+  /** `tt<number>`; null when Sonarr does not know it. */
+  imdbId: string | null
   /** "Série anime": Sonarr also numbers it by the absolute episode. */
   isAnime: boolean
   episodes: NumberedEpisode[]
@@ -31,6 +33,7 @@ const SECONDS_PER_MINUTE = 60
 export function toSeriesNumbering(series: RawNumberedSeries, episodes: RawNumberedEpisode[], now: Date): SeriesNumbering {
   return {
     title: series.title,
+    imdbId: toImdbId(series),
     isAnime: series.seriesType === ANIME_TYPE,
     episodes: episodes.map((episode) => ({
       id: episode.id,

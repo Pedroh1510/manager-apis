@@ -59,6 +59,11 @@ describe('buildSeriesDetail TheTVDB id', () => {
     expect(buildSeriesDetail({ ...series, tvdbId: 79126 }, [], [], NOW).tvdbId).toBe(79126)
     expect(buildSeriesDetail(series, [], [], NOW).tvdbId).toBeNull()
   })
+
+  it('gives the IMDb id only in its known shape', () => {
+    expect(buildSeriesDetail({ ...series, imdbId: 'tt13971512' }, [], [], NOW).imdbId).toBe('tt13971512')
+    for (const imdbId of [undefined, '', 'tt', 'tt1/../x', '13971512']) expect(buildSeriesDetail({ ...series, imdbId }, [], [], NOW).imdbId).toBeNull()
+  })
 })
 
 describe('buildSeriesDetail episode files', () => {

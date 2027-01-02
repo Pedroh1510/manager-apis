@@ -5,24 +5,22 @@ import { parseSeriesId } from '../sonarr/sonarrInput.js'
 import { respondSonarr } from '../sonarr/sonarrRespond.js'
 import type { AnimesFhd } from './animesFhd.js'
 import type { ReadOptions } from './animesFhdCatalog.js'
-import { AnimesFhdEntryNotFoundError, AnimesFhdError, describeRequest, SiteBlockedError } from './animesFhdErrors.js'
+import { AnimesFhdEntryNotFoundError, DubbedSiteError, describeRequest, SiteBlockedError } from './siteErrors.js'
 import { parseDownloadBody, parseEntryId, parseSearchText } from './animesFhdInput.js'
+import { chooseDownloads, NothingToDownloadError } from './downloadRequest.js'
 import { readDownloadsOverview } from './downloadsOverview.js'
 import { matchEpisodes, type EpisodeMatch } from './episodeMatch.js'
 import { SeriesLinksFileError, type SeriesLink } from './seriesLinks.js'
 import { SeriesNames } from './seriesNames.js'
 
-const DISABLED = 'AnimesFHD desligado (ANIMESFHD_DOWNLOAD_DIR ausente)'
-
-/** The series has no link, or nothing to download (409). */
-class NothingToDownloadError extends Error {}
+const DISABLED = 'Fonte dublada desligada (ANIMESFHD_DOWNLOAD_DIR ausente)'
 
 const ERROR_STATUSES: [new (...args: never[]) => Error, number][] = [
   [AnimesFhdEntryNotFoundError, 404],
   [NothingToDownloadError, 409],
   [SiteBlockedError, 409],
   [SeriesLinksFileError, 500],
-  [AnimesFhdError, 502],
+  [DubbedSiteError, 502],
 ]
 
 export interface AnimesFhdRoutesDeps {
@@ -43,21 +41,13 @@ const toMatchAnswer = ({ number, video, episode }: EpisodeMatch) => ({
   episode: episode && { id: episode.id, seasonNumber: episode.seasonNumber, episodeNumber: episode.episodeNumber, title: episode.title },
 })
 
-/** The monitored missing episodes the site has, in the order of the entry. */
-async function missingEpisodeIds({ catalog, links }: AnimesFhd, sonarr: SonarrGateway, seriesId: number): Promise<number[]> {
-  const link = await links.find(seriesId)
-  if (!link) throw new NothingToDownloadError(`a série ${seriesId} não está ligada ao AnimesFHD`)
-  const [entry, numbering] = await Promise.all([catalog.readEntry(link.entryId), sonarr.getSeriesNumbering(seriesId)])
-  const ids = matchEpisodes(entry.videos, numbering).flatMap(({ episode }) => (episode?.state === 'missing' && episode.monitored ? [episode.id] : []))
-  if (ids.length === 0) throw new NothingToDownloadError(`nenhum episódio faltando e monitorado está no AnimesFHD (${entry.videos.length} episódios em ${entry.name})`)
-  return ids
-}
-
 /**
- * `/api/animesfhd/*`: the search, the "Série no AnimesFHD" (preview, save, remove) and the download queue, of a series or
- * of the whole server (`GET /downloads`, which never asks the site).
+ * `/api/animesfhd/*`: the search, the "Série no AnimesFHD" (preview, save, remove) and the download queue of the "Fonte
+ * dublada" (FenixFlix, with AnimesFHD in reserve), of a series or of the whole server (`GET /downloads`, which never asks
+ * a site).
  * `refresh=true` in the search and the preview leaves the copy of the last hours aside. During a pause or after the daily
  * limit, what would ask the site answers 409.
+ * `POST /series/:id/downloads` answers 409 outside the dubbed language mode.
  * A refused download is not an error of these routes: it is the state of the episode in `GET /series/:id/downloads`.
  * @example app.use('/api/animesfhd', createAnimesFhdRoutes({ sonarr, animesFhd, logger }))
  */
@@ -86,16 +76,16 @@ export function createAnimesFhdRoutes({ sonarr, animesFhd, logger }: AnimesFhdRo
   router.delete('/series/:id/link', (req, res) => run(req, res, async () => {
     const seriesId = parseSeriesId(req.params.id)
     await links.remove(seriesId)
-    queue.stop(seriesId)
+    // What comes from FenixFlix does not need the link.
+    queue.stop(seriesId, 'animesfhd')
     res.status(204).end()
   }))
   router.get('/downloads', (req, res) => run(req, res, async () => void res.json(await readDownloadsOverview({ queue, limits, names }))))
-  router.get('/series/:id/downloads', (req, res) => run(req, res, async () => void res.json({ ...queue.read(parseSeriesId(req.params.id)), blocked: limits.readBlock() })))
+  router.get('/series/:id/downloads', (req, res) => run(req, res, async () => void res.json({ ...queue.read(parseSeriesId(req.params.id)), blocked: { fenixflix: limits.fenixflix.readBlock(), animesfhd: limits.animesfhd.readBlock() } })))
   router.post('/series/:id/downloads', (req, res) => run(req, res, async () => {
     const [seriesId, request] = [parseSeriesId(req.params.id), parseDownloadBody(req.body)]
-    limits.assertOpen('video')
-    const episodeIds = 'episodeId' in request ? [request.episodeId] : await missingEpisodeIds(animesFhd, sonarr, seriesId)
-    queue.enqueue(seriesId, episodeIds)
+    const { source, episodeIds } = await chooseDownloads(animesFhd, sonarr, seriesId, request)
+    queue.enqueue(seriesId, episodeIds, source)
     res.status(202).json({ queued: episodeIds.length })
   }))
   router.delete('/series/:id/downloads', (req, res) => run(req, res, async () => {
@@ -114,7 +104,7 @@ async function respondAnimesFhd(req: Request, res: Response, logger: JsonLogger,
     if (!mapped) throw error
     const message = (error as Error).message
     const request = describeRequest(error)
-    if (mapped[1] >= 500 || 'step' in request) logger.error('animesfhd request failed', { path: req.originalUrl.split('?')[0], reason: message, ...request })
+    if (mapped[1] >= 500 || 'step' in request) logger.error('dubbed source request failed', { path: req.originalUrl.split('?')[0], reason: message, ...request })
     res.status(mapped[1]).json({ error: message })
   }
 }

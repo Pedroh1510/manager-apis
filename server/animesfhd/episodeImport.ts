@@ -1,27 +1,19 @@
 import { chmod, mkdir, mkdtemp, readdir, rm } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
-import type { NumberedEpisode } from '../sonarr/seriesNumbering.js'
 import { SonarrImportFileNotFoundError, type SonarrGateway } from '../sonarr/sonarrGateway.js'
 import { countOutcome } from '../telemetry/business.js'
-import type { AnimesFhdCatalog } from './animesFhdCatalog.js'
-import { AnimesFhdError } from './animesFhdErrors.js'
-import { matchEpisodes, type EntryVideo } from './episodeMatch.js'
+import { findDubbedVideo, type DubbedSearchDeps, type WantedEpisode } from './dubbedSearch.js'
+import type { DubbedSourceId } from './dubbedSources.js'
 import { remuxDubbed } from './remux.js'
-import type { SeriesLinks } from './seriesLinks.js'
-import type { SiteClient } from './siteClient.js'
-import { assertEpisodeVideo } from './videoCheck.js'
+import { DubbedSiteError } from './siteErrors.js'
+import { checkEpisodeVideo } from './videoCheck.js'
 import { downloadVideo, type VideoLimits } from './videoDownload.js'
 
-export interface EpisodeImportDeps {
-  catalog: AnimesFhdCatalog
-  links: SeriesLinks
+export interface EpisodeImportDeps extends DubbedSearchDeps {
   sonarr: SonarrGateway
   /** ANIMESFHD_DOWNLOAD_DIR: this server and Sonarr see it at the same path. */
   downloadDir: string
-  /** ANIMESFHD_ACCESS_TOKEN, or null. */
-  accessToken: string | null
-  site: SiteClient
   /** Only the tests change it. */
   pollMs?: number
   /** Only the tests change it. */
@@ -32,12 +24,15 @@ export interface EpisodeJob {
   seriesId: number
   /** Sonarr's episode id */
   episodeId: number
+  /** Where to start: AnimesFHD only for a series without an IMDb id. */
+  source: DubbedSourceId
 }
 
-export type ImportStage = { state: 'downloading'; progress: number } | { state: 'converting' } | { state: 'importing' }
+/** `source` comes only when it changes. */
+export type ImportStage = { state: 'downloading'; progress: number; source?: DubbedSourceId } | { state: 'converting' } | { state: 'importing' }
 
-/** What the site serves: 720p without re-encoding, dubbed in Brazil. Sonarr's own names. */
-const DECLARED_MEDIA = { quality: 'WEBDL-720p', language: 'Portuguese (Brazil)' }
+/** Sonarr's own name. */
+const DUBBED_LANGUAGE = 'Portuguese (Brazil)'
 const JOB_PREFIX = 'job-'
 /** Sonarr moves the file out as another user of the same group. */
 const SHARED_FOLDER_MODE = 0o775
@@ -49,17 +44,16 @@ const POLL_MS = 2000
 
 const isErrorCode = (error: unknown, code: string) => (error as NodeJS.ErrnoException | null)?.code === code
 
-/** Both the match and the state are read now: the queue may have waited for hours. */
-async function findMatch({ catalog, links, sonarr }: EpisodeImportDeps, { seriesId, episodeId }: EpisodeJob): Promise<{ video: EntryVideo; episode: NumberedEpisode; runtimeSeconds: number }> {
-  const link = await links.find(seriesId)
-  if (!link) throw new AnimesFhdError(`a série ${seriesId} não está ligada ao AnimesFHD`)
-  const [entry, numbering] = await Promise.all([catalog.readEntry(link.entryId), sonarr.getSeriesNumbering(seriesId)])
-  const match = matchEpisodes(entry.videos, numbering).find(({ episode }) => episode?.id === episodeId)
-  if (!match?.episode) throw new AnimesFhdError(`o AnimesFHD não tem este episódio (id ${episodeId})`)
-  if (match.episode.state === 'downloaded') throw new AnimesFhdError(`o episódio já tem arquivo (id ${episodeId})`)
-  const { runtimeSeconds } = match.episode
-  if (runtimeSeconds === null) throw new AnimesFhdError('o Sonarr não informa a duração do episódio nem a da série: não dá para conferir o vídeo')
-  return { video: match.video, episode: match.episode, runtimeSeconds }
+/** Read now: the queue may have waited for hours. */
+async function readWanted(sonarr: SonarrGateway, { seriesId, episodeId, source }: EpisodeJob): Promise<WantedEpisode & { runtimeSeconds: number }> {
+  const numbering = await sonarr.getSeriesNumbering(seriesId)
+  const episode = numbering.episodes.find(({ id }) => id === episodeId)
+  if (!episode) throw new DubbedSiteError(`o episódio não existe mais na série (id ${episodeId})`)
+  if (episode.state === 'downloaded') throw new DubbedSiteError(`o episódio já tem arquivo (id ${episodeId})`)
+  if (!episode.monitored) throw new DubbedSiteError(`o episódio não está monitorado (id ${episodeId})`)
+  const { runtimeSeconds } = episode
+  if (runtimeSeconds === null) throw new DubbedSiteError('o Sonarr não informa a duração do episódio nem a da série: não dá para conferir o vídeo')
+  return { seriesId, numbering, episode, source, runtimeSeconds }
 }
 
 async function createJobFolder(downloadDir: string): Promise<string> {
@@ -72,7 +66,7 @@ async function createJobFolder(downloadDir: string): Promise<string> {
     await chmod(folder, SHARED_FOLDER_MODE)
     return folder
   } catch (error: unknown) {
-    throw new AnimesFhdError(`não consigo escrever em ${downloadDir}: confira o volume e as permissões`, { cause: error })
+    throw new DubbedSiteError(`não consigo escrever em ${downloadDir}: confira o volume e as permissões`, { cause: error })
   }
 }
 
@@ -80,16 +74,16 @@ const removeFolder = (folder: string) => rm(folder, { recursive: true, force: tr
 
 const pad = (value: number) => String(value).padStart(2, '0')
 /** Only numbers from Sonarr, never a name from the site. */
-const fileNameOf = ({ seasonNumber, episodeNumber }: { seasonNumber: number; episodeNumber: number }) =>
-  `S${pad(seasonNumber)}E${pad(episodeNumber)}.${DECLARED_MEDIA.quality}.mkv`
+const fileNameOf = ({ seasonNumber, episodeNumber }: { seasonNumber: number; episodeNumber: number }, quality: string) =>
+  `S${pad(seasonNumber)}E${pad(episodeNumber)}.${quality}.mkv`
 
-async function startImport(sonarr: SonarrGateway, { seriesId, episodeId }: EpisodeJob, folder: string, path: string): Promise<number> {
-  const file = { path, seriesId, episodeIds: [episodeId], declared: DECLARED_MEDIA }
+async function startImport(sonarr: SonarrGateway, { seriesId, episodeId }: EpisodeJob, folder: string, file: { path: string; quality: string }): Promise<number> {
+  const choice = { path: file.path, seriesId, episodeIds: [episodeId], declared: { quality: file.quality, language: DUBBED_LANGUAGE } }
   try {
-    return await countOutcome('apis.imports.started', 'sonarr', () => sonarr.startManualImport({ kind: 'folder', folder }, [file]))
+    return await countOutcome('apis.imports.started', 'sonarr', () => sonarr.startManualImport({ kind: 'folder', folder }, [choice]))
   } catch (error: unknown) {
     if (!(error instanceof SonarrImportFileNotFoundError)) throw error
-    throw new AnimesFhdError(`o Sonarr não vê a pasta de download: monte ${dirname(folder)} no mesmo caminho no container dele`)
+    throw new DubbedSiteError(`o Sonarr não vê a pasta de download: monte ${dirname(folder)} no mesmo caminho no container dele`)
   }
 }
 
@@ -99,34 +93,35 @@ async function waitForImport(sonarr: SonarrGateway, commandId: number, pollMs: n
     // nosemgrep: own-await-in-loop — waits for one command, one question at a time
     const { state, message } = await sonarr.readCommand(commandId)
     if (state === 'completed') return
-    if (state === 'failed') throw new AnimesFhdError(`o Sonarr não importou o arquivo: ${message ?? 'sem motivo'}`)
+    if (state === 'failed') throw new DubbedSiteError(`o Sonarr não importou o arquivo: ${message ?? 'sem motivo'}`)
     // nosemgrep: own-await-in-loop — the pause between two questions
     await sleep(pollMs)
   }
-  throw new AnimesFhdError('tempo esgotado esperando o Sonarr importar')
+  throw new DubbedSiteError('tempo esgotado esperando o Sonarr importar')
 }
 
 /**
- * One episode, from the site to Sonarr: link, MP4, check of the file, MKV with the audio in Portuguese, manual import. Its folder is
- * always removed. `signal` stops it until the import starts; from then on Sonarr owns the file.
- * @example await importEpisode(deps, { seriesId: 7, episodeId: 113 }, signal, (stage) => show(stage))
+ * One episode, from a dubbed source to Sonarr: link, MP4, check of the file, MKV with the audio in Portuguese, manual
+ * import with the measured resolution. Its folder is always removed. `signal` stops it until the import starts; from then on Sonarr owns the file.
+ * @example await importEpisode(deps, { seriesId: 7, episodeId: 113, source: 'fenixflix' }, signal, (stage) => show(stage))
  */
 export async function importEpisode(deps: EpisodeImportDeps, job: EpisodeJob, signal: AbortSignal, onStage: (stage: ImportStage) => void): Promise<void> {
-  const { catalog, sonarr, downloadDir, accessToken, site, pollMs = POLL_MS, limits } = deps
-  const { video, episode, runtimeSeconds } = await findMatch(deps, job)
-  const url = await catalog.readVideoUrl(video.id, signal)
+  const { sonarr, downloadDir, pollMs = POLL_MS, limits } = deps
+  const wanted = await readWanted(sonarr, job)
+  const { url, site, accessToken } = await findDubbedVideo(deps, wanted, signal, (source) => onStage({ state: 'downloading', progress: 0, source }))
   const folder = await createJobFolder(downloadDir)
   try {
-    const [mp4, mkv] = [join(folder, 'video.mp4'), join(folder, fileNameOf(episode))]
+    const mp4 = join(folder, 'video.mp4')
     const downloadSignal = AbortSignal.any([signal, AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS)])
     await downloadVideo(url, mp4, { signal: downloadSignal, site, accessToken, limits, onProgress: (progress) => onStage({ state: 'downloading', progress }) })
     onStage({ state: 'converting' })
-    await assertEpisodeVideo(mp4, runtimeSeconds, AbortSignal.any([signal, AbortSignal.timeout(CHECK_TIMEOUT_MS)]))
+    const quality = await checkEpisodeVideo(mp4, wanted.runtimeSeconds, AbortSignal.any([signal, AbortSignal.timeout(CHECK_TIMEOUT_MS)]))
+    const mkv = join(folder, fileNameOf(wanted.episode, quality))
     await remuxDubbed(mp4, mkv, AbortSignal.any([signal, AbortSignal.timeout(REMUX_TIMEOUT_MS)]))
     await rm(mp4)
     signal.throwIfAborted()
     onStage({ state: 'importing' })
-    await waitForImport(sonarr, await startImport(sonarr, job, folder, mkv), pollMs)
+    await waitForImport(sonarr, await startImport(sonarr, job, folder, { path: mkv, quality }), pollMs)
   } finally {
     await removeFolder(folder)
   }
@@ -137,7 +132,7 @@ export async function importEpisode(deps: EpisodeImportDeps, job: EpisodeJob, si
 async function assertImported(sonarr: SonarrGateway, { seriesId, episodeId }: EpisodeJob): Promise<void> {
   const { episodes } = await sonarr.getSeriesNumbering(seriesId)
   if (episodes.find(({ id }) => id === episodeId)?.state === 'downloaded') return
-  throw new AnimesFhdError('o Sonarr terminou a importação, mas o episódio continua sem arquivo')
+  throw new DubbedSiteError('o Sonarr terminou a importação, mas o episódio continua sem arquivo')
 }
 
 /**
