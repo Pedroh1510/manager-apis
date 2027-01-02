@@ -26,7 +26,8 @@ import { useSeriesSubtitles } from '../hooks/useSeriesSubtitles';
 import { useSeriesActions, type ActionTarget } from '../hooks/useSeriesActions';
 import { describeDeletion, type DeleteTarget } from '../lib/deletion';
 import { formatBytes } from '../lib/formatSeries';
-import type { ReleaseQuery, SeriesDetail } from '../services/types';
+import { episodesWithoutPortuguese } from '../lib/subtitles';
+import type { ReleaseQuery, ReleaseSearch, SeriesDetail } from '../services/types';
 
 const HTTP_NOT_FOUND = 404;
 
@@ -111,6 +112,7 @@ function SeasonList({ series, actions }: { series: SeriesDetail; actions: Series
 	const downloads = useSeriesDownloads(series.id);
 	const { data: subtitles } = useSeriesSubtitles(series);
 	const subtitlesByEpisode = new Map(subtitles?.episodes.map((item) => [item.episodeId, item]));
+	const withoutPortuguese = episodesWithoutPortuguese(subtitles);
 	const [openSeasons, setOpenSeasons] = useState(() => new Set(series.seasons.slice(0, 1).map((s) => s.seasonNumber)));
 	const toggle = (seasonNumber: number) =>
 		setOpenSeasons((current) => {
@@ -130,6 +132,7 @@ function SeasonList({ series, actions }: { series: SeriesDetail; actions: Series
 					onToggle={() => toggle(season.seasonNumber)}
 					downloads={downloads}
 					subtitles={subtitlesByEpisode}
+					withoutPortuguese={withoutPortuguese}
 					actions={actions}
 				/>
 			))}
@@ -157,7 +160,8 @@ function toReleaseQuery(seriesId: number, target: ActionTarget): ReleaseQuery {
 
 function SeriesDetailContent({ series }: { series: SeriesDetail }) {
 	const { toggleMonitored, search, busyMonitorKey, busySearchKey } = useSeriesActions(series.id);
-	const [releaseSearch, setReleaseSearch] = useState<{ query: ReleaseQuery; subject: string } | null>(null);
+	const [releaseSearch, setReleaseSearch] = useState<ReleaseSearch | null>(null);
+	const isLingarrOn = useServerConfig().data?.lingarr === true;
 	const { remove, isDeleting } = useDeleteFromDisk(series);
 	const [pendingDelete, setPendingDelete] = useState<DeleteTarget | null>(null);
 	const actions: SeriesRowActions = {
@@ -167,7 +171,10 @@ function SeriesDetailContent({ series }: { series: SeriesDetail }) {
 		busySearchKey,
 		requestDelete: setPendingDelete,
 		isDeleting,
-		openReleases: (target, subject) => setReleaseSearch({ query: toReleaseQuery(series.id, target), subject })
+		openReleases: (target, subject) => setReleaseSearch({ query: toReleaseQuery(series.id, target), subject }),
+		openEnglishReleases: isLingarrOn
+			? (episodeId, subject) => setReleaseSearch({ query: { episodeId }, subject, translate: { seriesId: series.id, episodeId } })
+			: null
 	};
 	return (
 		<>

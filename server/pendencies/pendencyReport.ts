@@ -5,6 +5,7 @@ import type { HandledImports } from '../nothingToTranslate/handledImports.js'
 import type { ImportedFilesGateway } from '../nothingToTranslate/importedFilesGateway.js'
 import type { QbittorrentGateway } from '../qbittorrent/qbittorrentGateway.js'
 import type { TdarrGateway } from '../tdarr/tdarrGateway.js'
+import type { TranslatedEpisodes } from '../translatedEpisodes/translatedEpisodes.js'
 import { findFilesWithoutEnglish } from './filesWithoutEnglish.js'
 import type { IgnoredPendencies } from './ignoredPendencies.js'
 import {
@@ -14,6 +15,7 @@ import {
   nothingToTranslatePendencies,
   stalledTorrentPendencies,
   transcodeErrorPendencies,
+  translatedEpisodePendencies,
   type Pendency,
   type PendencyType,
 } from './pendencySources.js'
@@ -22,6 +24,8 @@ import {
 export interface PendencyDeps {
   handledImports: HandledImports
   importedFiles: ImportedFilesGateway | null
+  /** null without Lingarr, without the series folder or when no round runs in this server. */
+  translatedEpisodes: TranslatedEpisodes | null
   lingarr: LingarrGateway | null
   qbittorrent: QbittorrentGateway | null
   tdarr: TdarrGateway | null
@@ -60,10 +64,13 @@ function required<T>(gateway: T | null, service: string, variable: string): T {
 }
 
 const SOURCES: Record<PendencyType, (deps: PendencyDeps, now: Date) => Promise<Pendency[]>> = {
-  nothing_to_translate: async ({ handledImports, importedFiles }, now) => {
+  nothing_to_translate: async ({ handledImports, importedFiles, translatedEpisodes }, now) => {
     const files = required(importedFiles, 'Sonarr', 'SONARR_URL')
     const entries = await handledImports.read()
-    return nothingToTranslatePendencies(entries, await findFilesWithoutEnglish(files, entries.filter(({ action }) => action === 'kept')), now)
+    const withoutEnglish = await findFilesWithoutEnglish(files, entries.filter(({ action }) => action === 'kept'))
+    const kept = nothingToTranslatePendencies(entries, withoutEnglish, now)
+    const keptKeys = new Set(kept.map(({ key }) => key))
+    return [...kept, ...translatedEpisodePendencies((await translatedEpisodes?.list()) ?? []).filter(({ key }) => !keptKeys.has(key))]
   },
   failed_translation: async ({ lingarr }) => failedTranslationPendencies(await required(lingarr, 'Lingarr', 'LINGARR_URL').listTranslations()),
   stalled_torrent: async ({ qbittorrent }, now) => stalledTorrentPendencies(await required(qbittorrent, 'qBittorrent', 'QBITTORRENT_URL').listTorrents(), now),

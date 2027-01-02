@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express'
 import { MissingProfileError } from '../languageMode/languageMode.js'
 import type { JsonLogger } from '../logger.js'
+import { TranslatedEpisodesFileError, TranslationOffError } from '../translatedEpisodes/markedGrab.js'
 import {
   SonarrCommandNotFoundError,
   SonarrEpisodeNotFoundError,
@@ -31,6 +32,8 @@ const ERROR_STATUSES: [new (...args: never[]) => Error, number][] = [
   [MissingProfileError, 409],
   [SonarrRejectedError, 422],
   [UploadDisabledError, 503],
+  [TranslationOffError, 503],
+  [TranslatedEpisodesFileError, 500],
 ]
 
 /**

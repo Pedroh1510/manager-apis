@@ -4,7 +4,7 @@ import type { TranslationRequest } from '../lingarr/translationRequests.js'
 import type { BlockedChapter } from '../mangas/blockedChaptersGateway.js'
 import type { HandledImport } from '../nothingToTranslate/handledImports.js'
 import type { RawTorrent } from '../qbittorrent/summarizeTorrents.js'
-import { blockedChapterPendencies, failedTranslationPendencies, nothingToTranslatePendencies, stalledTorrentPendencies, transcodeErrorPendencies } from './pendencySources.js'
+import { blockedChapterPendencies, failedTranslationPendencies, nothingToTranslatePendencies, stalledTorrentPendencies, transcodeErrorPendencies, translatedEpisodePendencies } from './pendencySources.js'
 
 const NOW = new Date('2027-01-01T12:00:00.000Z')
 const hoursAgo = (hours: number) => new Date(NOW.getTime() - hours * 60 * 60 * 1000)
@@ -19,7 +19,7 @@ describe('nothingToTranslatePendencies', () => {
 
   it('a kept file leads to its series', () => {
     const [item] = nothingToTranslatePendencies([kept], new Set([900]), NOW)
-    expect(item).toMatchObject({ title: kept.title, detail: kept.reason, date: kept.checkedAt, href: '/sonarr/217' })
+    expect(item).toMatchObject({ title: kept.title, detail: kept.reason, date: kept.checkedAt, href: '/sonarr/217', releaseSearch: { seriesId: 217, episodeId: 5 } })
   })
 
   it('leaves out what was replaced and a kept file that no longer lacks English', () => {
@@ -36,6 +36,18 @@ describe('nothingToTranslatePendencies', () => {
   it('another file for the same episode is another pendency', () => {
     const [before, after] = nothingToTranslatePendencies([kept, { ...kept, fileId: 950 }], new Set([900, 950]), NOW)
     expect(before.key).not.toBe(after.key)
+  })
+})
+
+describe('translatedEpisodePendencies', () => {
+  const marked = { seriesId: 7, episodeId: 30, title: 'Ryddel - S01E12', replacedFileId: null, markedAt: hoursAgo(5).toISOString(), request: null, withoutEnglish: null }
+  const withoutEnglish = { fileId: 901, reason: 'O arquivo baixado não tem legenda em inglês', since: hoursAgo(1).toISOString() }
+
+  it('only an episode whose file has no English is pending, with the search for another release', () => {
+    expect(translatedEpisodePendencies([marked])).toEqual([])
+    expect(translatedEpisodePendencies([{ ...marked, withoutEnglish }])).toEqual([
+      { key: expect.any(String), title: marked.title, detail: withoutEnglish.reason, date: withoutEnglish.since, href: '/sonarr/7', releaseSearch: { seriesId: 7, episodeId: 30 } },
+    ])
   })
 })
 

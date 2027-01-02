@@ -29,8 +29,8 @@ describe('FetchSeriesFilesGateway', () => {
     expect(await gateway.readSeriesFiles(217)).toEqual({
       id: 217, title: 'Monster Eater', path: '/tv/Monster Eater',
       files: [
-        { path: file.path, size: 5, subtitles: ['eng', 'chi', 'chi'], episode: 'S01E05E06', episodeIds: [30, 31] },
-        { path: file.path, size: 5, subtitles: null, episode: 'S01E07', episodeIds: [32] },
+        { id: 900, path: file.path, size: 5, subtitles: ['eng', 'chi', 'chi'], episode: 'S01E05E06', episodeIds: [30, 31] },
+        { id: 901, path: file.path, size: 5, subtitles: null, episode: 'S01E07', episodeIds: [32] },
       ],
     })
   })

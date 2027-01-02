@@ -37,6 +37,11 @@ export interface LingarrGateway {
   cancelTranslation(id: number): Promise<void>
   /** Sonarr episode id -> Lingarr episode id, for one series. */
   listSeriesEpisodes(series: SeriesRef): Promise<Map<number, number>>
+  /**
+   * The video Lingarr has for an episode, without extension; null when it does not have the episode yet.
+   * It only changes when Lingarr copies the series again, so after a replacement it is still the old one.
+   */
+  readEpisodeFileName(series: SeriesRef, sonarrEpisodeId: number): Promise<string | null>
   /** Queues the translation of an English subtitle file; `episodeId` is Lingarr's. */
   translateFile(episodeId: number, subtitlePath: string): Promise<void>
   /**
@@ -79,7 +84,7 @@ interface RawLingarrShow {
   id: number
   sonarrId: number
   includeInTranslation: boolean
-  seasons?: { episodes?: { id: number; sonarrId: number }[] }[]
+  seasons?: { episodes?: { id: number; sonarrId: number; fileName?: string | null }[] }[]
 }
 
 interface RawPage<T> {
@@ -152,6 +157,12 @@ export class FetchLingarrGateway implements LingarrGateway {
   async listSeriesEpisodes(series: SeriesRef): Promise<Map<number, number>> {
     const { seasons = [] } = await this.findShow(series)
     return new Map(seasons.flatMap(({ episodes = [] }) => episodes).map(({ id, sonarrId }) => [sonarrId, id]))
+  }
+
+  async readEpisodeFileName({ sonarrId, title }: SeriesRef, sonarrEpisodeId: number): Promise<string | null> {
+    const show = (await this.searchShows(sonarrId, title)) ?? (await this.searchShows(sonarrId))
+    const episodes = (show?.seasons ?? []).flatMap(({ episodes = [] }) => episodes)
+    return episodes.find((episode) => episode.sonarrId === sonarrEpisodeId)?.fileName ?? null
   }
 
   async translateFile(episodeId: number, subtitlePath: string): Promise<void> {

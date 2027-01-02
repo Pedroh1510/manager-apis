@@ -65,6 +65,20 @@ export function DeleteAction({ subject, isDisabled, onDelete }: { subject: strin
 	);
 }
 
+/**
+ * "Baixar com Legenda EN + tradução": it only opens the search filtered by Legenda EN.
+ * @example <TranslatedDownloadAction subject='S01E03' onOpen={...} />
+ */
+export function TranslatedDownloadAction({ subject, onOpen, blockedReason }: { subject: string; onOpen: () => void; blockedReason?: string }) {
+	return (
+		<IconButton label={`Baixar com Legenda EN + tradução ${subject}`} onClick={onOpen} blockedReason={blockedReason}>
+			<span aria-hidden='true' className='font-mono text-[11px] font-semibold leading-none'>
+				EN
+			</span>
+		</IconButton>
+	);
+}
+
 interface SearchActionsProps {
 	/** `S01E03` or `Temporada 1`: completes each button's accessible name. */
 	subject: string;

@@ -5,7 +5,8 @@ export const KEPT: Pendency = {
 	title: 'Chuhai Lips: Canned Flavor of Married Women - S01E03',
 	detail: 'Nenhum outro lançamento aprovado',
 	date: '2026-12-31T12:00:00.000Z',
-	href: '/sonarr/217'
+	href: '/sonarr/217',
+	releaseSearch: { seriesId: 217, episodeId: 5 }
 };
 
 export const STALLED: Pendency[] = [

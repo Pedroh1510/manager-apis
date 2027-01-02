@@ -23,6 +23,8 @@ import { CtrlQbittorrentGateway } from './qbittorrent/qbittorrentGateway.js'
 import { repeatEvery } from './repeatEvery.js'
 import { FetchSonarrGateway } from './sonarr/sonarrGateway.js'
 import { FetchTdarrGateway } from './tdarr/tdarrGateway.js'
+import { translateMarkedEpisodes } from './translatedEpisodes/translatedEpisodeRound.js'
+import { FileTranslatedEpisodes } from './translatedEpisodes/translatedEpisodes.js'
 import { OllamaTranslator } from './translations/translator.js'
 import { FsUploadStore } from './uploads/uploadStore.js'
 
@@ -64,9 +66,11 @@ export async function startServer(env: ServerEnv, write?: LineWriter, { firstChe
   const blockedChapters = config.mangas ? new FetchBlockedChaptersGateway(config.mangas) : null
   const ignoredPendencies = new FileIgnoredPendencies(config.nothingToTranslate.dataDir, logger)
   const handledImports = new FileHandledImports(config.nothingToTranslate.dataDir)
+  // Only the round asks Lingarr for them, and it reads the subtitles in the series folder.
+  const translatedEpisodes = lingarr && seriesFolder && config.nothingToTranslate.isCheckOn ? new FileTranslatedEpisodes(config.nothingToTranslate.dataDir) : null
   // Only the round retries them, so without it nothing is recorded or promised.
   const pendingMarks = lingarr && config.nothingToTranslate.isCheckOn ? new FilePendingMarks(config.nothingToTranslate.dataDir) : null
-  const app = createApp({ staticDir: STATIC_DIR, qbittorrent, sonarr, seriesFiles, seriesFolder, uploads, tdarr, animeSeasons, animeIds, lingarr, translator, handledImports, importedFiles, blockedChapters, ignoredPendencies, pendingMarks, logger })
+  const app = createApp({ staticDir: STATIC_DIR, qbittorrent, sonarr, seriesFiles, seriesFolder, uploads, tdarr, animeSeasons, animeIds, lingarr, translator, handledImports, importedFiles, blockedChapters, ignoredPendencies, pendingMarks, translatedEpisodes, logger })
   const server: Server = await new Promise((resolve) => {
     const listening = app.listen(config.port, () => resolve(listening))
   })
@@ -76,12 +80,15 @@ export async function startServer(env: ServerEnv, write?: LineWriter, { firstChe
   const markPending = async () => {
     if (sonarr && lingarr && pendingMarks) await markPendingSeries({ sonarr, lingarr, pending: pendingMarks, logger })
   }
+  const translateMarked = async () => {
+    if (sonarr && lingarr && seriesFiles && translatedEpisodes) await translateMarkedEpisodes({ sonarr, library: seriesFiles, folder: seriesFolder, lingarr, episodes: translatedEpisodes, logger })
+  }
   const cleanSubtitles = async () => {
     if (!sonarr || !seriesFiles || !seriesFolder) return
     await cleanExtractedSubtitles({ sonarr, library: seriesFiles, files: seriesFolder, logger })
   }
   const stopRounds = sonarr && importedFiles && config.nothingToTranslate.isCheckOn
-    ? startRounds({ sonarr, files: importedFiles, handled: handledImports, logger }, [markPending, cleanSubtitles], firstCheckDelayMs)
+    ? startRounds({ sonarr, files: importedFiles, handled: handledImports, logger }, [markPending, translateMarked, cleanSubtitles], firstCheckDelayMs)
     : () => {}
   const close = () => {
     stopRounds()

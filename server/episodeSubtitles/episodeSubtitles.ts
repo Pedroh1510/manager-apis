@@ -77,12 +77,19 @@ function onDisk(language: string, embedded: string[], external: string[]): 'embe
   return external.includes(language) ? 'external' : null
 }
 
-/** The requests of all the episodes in the file count, since a double episode has a single subtitle. */
-function translationState(episodeIds: number[], translations: SeriesTranslations | null): PortugueseState {
-  if (!translations) return 'none'
+/**
+ * The pt requests of a file. Those of all its episodes count, since a double episode has a single subtitle.
+ * @example requestsOf([30, 31], translations).length // 1
+ */
+export function requestsOf(episodeIds: number[], translations: SeriesTranslations | null): TranslationRequest[] {
+  if (!translations) return []
   const lingarrIds = episodeIds.map((id) => translations.episodeIds.get(id))
-  const own = translations.requests.filter(({ episodeId, targetLanguage }) =>
+  return translations.requests.filter(({ episodeId, targetLanguage }) =>
     episodeId !== null && lingarrIds.includes(episodeId) && languageOfTrack(targetLanguage) === PORTUGUESE)
+}
+
+function translationState(episodeIds: number[], translations: SeriesTranslations | null): PortugueseState {
+  const own = requestsOf(episodeIds, translations)
   if (own.some(({ status }) => status === 'translating')) return 'translating'
   if (own.some(({ status }) => status === 'queued')) return 'queued'
   return currentFailures(own).length > 0 ? 'failed' : 'none'

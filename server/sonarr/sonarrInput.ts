@@ -57,13 +57,23 @@ export function parseEpisodesMonitorBody(body: unknown): { episodeIds: number[];
   return { episodeIds, monitored: parseMonitoredBody(body) }
 }
 
-/** @example parseGrabBody({ guid: 'g1', indexerId: 3 }) */
-export function parseGrabBody(body: unknown): { guid: string; indexerId: number } {
-  const { guid, indexerId } = (body ?? {}) as { guid?: unknown; indexerId?: unknown }
+export interface GrabInput {
+  guid: string
+  indexerId: number
+  /** The episode to translate once it is imported ("Episódio com tradução"). */
+  translate?: { seriesId: number; episodeId: number }
+}
+
+/** @example parseGrabBody({ guid: 'g1', indexerId: 3, translate: { seriesId: 7, episodeId: 30 } }) */
+export function parseGrabBody(body: unknown): GrabInput {
+  const { guid, indexerId, translate } = (body ?? {}) as { guid?: unknown; indexerId?: unknown; translate?: unknown }
   if (typeof guid !== 'string' || guid === '' || !isPositiveInteger(indexerId)) {
     throw invalidBody('esperado { guid: texto não vazio, indexerId: inteiro positivo }', body)
   }
-  return { guid, indexerId }
+  if (translate === undefined) return { guid, indexerId }
+  const { seriesId, episodeId } = (translate ?? {}) as { seriesId?: unknown; episodeId?: unknown }
+  if (!isPositiveInteger(seriesId) || !isPositiveInteger(episodeId)) throw invalidBody('esperado translate { seriesId, episodeId: inteiros positivos }', body)
+  return { guid, indexerId, translate: { seriesId, episodeId } }
 }
 
 /**

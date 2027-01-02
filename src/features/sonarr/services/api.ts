@@ -9,6 +9,7 @@ import type {
 	EpisodeDownload,
 	ImportCandidate,
 	ImportChoice,
+	EpisodeToTranslate,
 	ImportFileSource,
 	LanguageMode,
 	MissingFilters,
@@ -106,7 +107,8 @@ export async function fetchReleases(query: ReleaseQuery): Promise<ReleaseSummary
 	return data;
 }
 
-export async function grabRelease(release: { guid: string; indexerId: number }): Promise<void> {
+/** With `translate` the episode becomes an "Episódio com tradução". */
+export async function grabRelease(release: { guid: string; indexerId: number; translate?: EpisodeToTranslate }): Promise<void> {
 	await serverHttp.post('/sonarr/releases', release);
 }
 

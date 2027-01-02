@@ -5,7 +5,7 @@ import { formatDate } from '../../../lib/formatDate';
 import { targetKey, type ActionTarget } from '../hooks/useSeriesActions';
 import { downloadLabel, episodeStateLabel, formatEpisodeCode } from '../lib/formatSeries';
 import type { EpisodeDownload, EpisodeState, EpisodeSubtitles, SeasonDetail } from '../services/types';
-import { DeleteAction, SearchActions } from './ActionIcons';
+import { DeleteAction, SearchActions, TranslatedDownloadAction } from './ActionIcons';
 import { SubtitlesLine } from './SubtitlesLine';
 
 const STATE_TONE: Record<EpisodeState, string> = {
@@ -22,6 +22,8 @@ export interface SeriesRowActions {
 	toggleMonitored: (target: ActionTarget, monitored: boolean) => void;
 	search: (target: ActionTarget) => void;
 	openReleases: (target: ActionTarget, subject: string) => void;
+	/** Opens the search filtered by Legenda EN; null without Lingarr, which would translate it. */
+	openEnglishReleases: ((episodeId: number, subject: string) => void) | null;
 	/** Opens the "Apagar do disco" confirmation. */
 	requestDelete: (target: ActionTarget) => void;
 	isDeleting: boolean;
@@ -36,14 +38,16 @@ interface EpisodesTableProps {
 	downloads: ReadonlyMap<number, EpisodeDownload>;
 	/** By episode id; only episodes with a file have them. */
 	subtitles: ReadonlyMap<number, EpisodeSubtitles>;
+	/** Episodes whose file has no pt-BR subtitle. */
+	withoutPortuguese: ReadonlySet<number>;
 	actions: SeriesRowActions;
 }
 
 /**
  * Episodes of one season with their state or download, their subtitles, a monitor switch, the two search actions and delete when there is a file.
- * @example <EpisodesTable seriesId={1} season={season} downloads={downloads} subtitles={subtitles} actions={actions} />
+ * @example <EpisodesTable seriesId={1} season={season} downloads={downloads} subtitles={subtitles} withoutPortuguese={ids} actions={actions} />
  */
-export function EpisodesTable({ seriesId, season, downloads, subtitles, actions }: EpisodesTableProps) {
+export function EpisodesTable({ seriesId, season, downloads, subtitles, withoutPortuguese, actions }: EpisodesTableProps) {
 	return (
 		<Table>
 			<thead>
@@ -53,7 +57,7 @@ export function EpisodesTable({ seriesId, season, downloads, subtitles, actions 
 					<Th>Exibição</Th>
 					<Th>Situação</Th>
 					<Th>Monitorado</Th>
-					<Th className='w-28'>Ações</Th>
+					<Th className='w-36'>Ações</Th>
 				</tr>
 			</thead>
 			<tbody>
@@ -61,6 +65,7 @@ export function EpisodesTable({ seriesId, season, downloads, subtitles, actions 
 					const code = formatEpisodeCode(season.seasonNumber, episode.episodeNumber);
 					const download = downloads.get(episode.id);
 					const episodeSubtitles = episode.file && subtitles.get(episode.id);
+					const needsTranslation = episode.state === 'missing' || withoutPortuguese.has(episode.id);
 					const target: ActionTarget = { kind: 'episode', episodeId: episode.id };
 					return (
 						<tr key={episode.id}>
@@ -94,6 +99,13 @@ export function EpisodesTable({ seriesId, season, downloads, subtitles, actions 
 										onInteractive={() => actions.openReleases(target, code)}
 										blockedReason={download && ALREADY_DOWNLOADING}
 									/>
+									{needsTranslation && actions.openEnglishReleases && (
+										<TranslatedDownloadAction
+											subject={code}
+											onOpen={() => actions.openEnglishReleases?.(episode.id, code)}
+											blockedReason={download && ALREADY_DOWNLOADING}
+										/>
+									)}
 									{episode.file && <DeleteAction subject={code} isDisabled={actions.isDeleting} onDelete={() => actions.requestDelete(target)} />}
 								</span>
 							</Td>

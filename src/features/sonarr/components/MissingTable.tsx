@@ -4,7 +4,7 @@ import { FOCUS_RING } from '../../../components/ui/focusRing';
 import { formatDate } from '../../../lib/formatDate';
 import { formatEpisodeCode, missingSubject } from '../lib/formatSeries';
 import type { MissingEpisode } from '../services/types';
-import { SearchActions } from './ActionIcons';
+import { SearchActions, TranslatedDownloadAction } from './ActionIcons';
 import { WithoutReleaseLine } from './WithoutReleaseLine';
 
 const CHECKBOX = `h-4 w-4 rounded border-border accent-accent ${FOCUS_RING}`;
@@ -16,6 +16,8 @@ interface MissingTableProps {
 	busyEpisodeId: number | undefined;
 	onSearch: (episode: MissingEpisode) => void;
 	onInteractive: (episode: MissingEpisode) => void;
+	/** Opens the search filtered by Legenda EN; null without Lingarr, which would translate it. */
+	onEnglish: ((episode: MissingEpisode) => void) | null;
 }
 
 /**
@@ -23,7 +25,7 @@ interface MissingTableProps {
  * "Sem lançamento" mark takes a second row.
  * @example <MissingTable records={page.records} selected={ids} onSelectionChange={setIds} ... />
  */
-export function MissingTable({ records, selected, onSelectionChange, busyEpisodeId, onSearch, onInteractive }: MissingTableProps) {
+export function MissingTable({ records, selected, onSelectionChange, busyEpisodeId, onSearch, onInteractive, onEnglish }: MissingTableProps) {
 	const isAllSelected = records.length > 0 && records.every((episode) => selected.has(episode.episodeId));
 	const toggle = (episodeId: number) => {
 		const next = new Set(selected);
@@ -47,7 +49,7 @@ export function MissingTable({ records, selected, onSelectionChange, busyEpisode
 					<Th>Episódio</Th>
 					<Th>Título</Th>
 					<Th>Exibição</Th>
-					<Th className='w-20'>Ações</Th>
+					<Th className='w-28'>Ações</Th>
 				</tr>
 			</thead>
 			{records.map((episode) => {
@@ -67,12 +69,15 @@ export function MissingTable({ records, selected, onSelectionChange, busyEpisode
 							<Td>{episode.title}</Td>
 							<Td className='font-mono'>{episode.airDateUtc ? formatDate(episode.airDateUtc) : '—'}</Td>
 							<Td>
-								<SearchActions
-									subject={subject}
-									isSearching={busyEpisodeId === episode.episodeId}
-									onSearch={() => onSearch(episode)}
-									onInteractive={() => onInteractive(episode)}
-								/>
+								<span className='inline-flex gap-1'>
+									<SearchActions
+										subject={subject}
+										isSearching={busyEpisodeId === episode.episodeId}
+										onSearch={() => onSearch(episode)}
+										onInteractive={() => onInteractive(episode)}
+									/>
+									{onEnglish && <TranslatedDownloadAction subject={subject} onOpen={() => onEnglish(episode)} />}
+								</span>
 							</Td>
 						</tr>
 						{episode.isWithoutRelease && episode.lastSearchTime && (

@@ -5,9 +5,10 @@
 - **Modo de idioma**: o que uma série aceita baixar: Legenda pt-BR (padrão), Legenda EN + tradução (o Lingarr traduz e o Sonarr troca pelo pt-BR quando sair) ou Dublado pt-BR (só áudio em português).
 - **Série com tradução**: série cujos episódios recebem legenda pt-BR traduzida automaticamente quando só têm legenda em inglês.
   _Avoid_: tag, include
+- **Episódio com tradução**: episódio de uma série que não é de tradução, baixado com Legenda EN só para ele e traduzido pelo Lingarr. O Sonarr não troca o arquivo pelo pt-BR quando sair: a troca é manual, pela busca do episódio.
 - **Série anime**: série que o Sonarr numera também pelo episódio absoluto, como os fansubs ("Título - 02"), e casa com os títulos de cena de cada temporada.
 - **Fila de tradução**: os episódios que o Lingarr tem para traduzir a legenda para pt-BR, com status Na fila, Traduzindo, Concluída, Falhou ou Cancelada.
-- **Sem legenda para traduzir**: episódio de uma Série com tradução cujo arquivo não traz legenda em inglês, então o Lingarr não tem o que traduzir.
+- **Sem legenda para traduzir**: episódio de uma Série com tradução, ou Episódio com tradução, cujo arquivo não traz legenda em inglês, então o Lingarr não tem o que traduzir.
 - **Legenda extraída**: arquivo `.srt` que o Lingarr cria ao lado do vídeo com uma legenda que já está dentro dele; só a em inglês e a em português têm uso.
 - **Legendas do episódio**: para cada episódio com arquivo, o estado da legenda em pt (Embutida, Externa, Traduzindo, Na fila, Falhou ou Nenhuma) e em en (Embutida, Externa ou Nenhuma).
 - **Tradutor**: o modelo local (Ollama no PC) que o Lingarr usa; fora do ar, a Fila de tradução fica parada.

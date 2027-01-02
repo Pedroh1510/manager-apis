@@ -14,7 +14,7 @@ const E05 = '/tv/Monster Eater/Season 1/S01E05'
 const E06 = '/tv/Monster Eater/Season 1/S01E06'
 const PRIMAL = '/tv/Primal/Season 1/S01E01'
 
-const videoFile = (stem: string, subtitles: string[] | null) => ({ path: `${stem}.mkv`, size: 5, subtitles, episode: stem.slice(-6), episodeIds: [1] })
+const videoFile = (stem: string, subtitles: string[] | null) => ({ id: 900, path: `${stem}.mkv`, size: 5, subtitles, episode: stem.slice(-6), episodeIds: [1] })
 const monster = (subtitles: string[] | null = ['eng', 'chi', 'tha']): SeriesFiles => ({
   id: 217, title: 'Monster Eater', path: '/tv/Monster Eater', files: [videoFile(E05, subtitles), videoFile(E06, subtitles)],
 })

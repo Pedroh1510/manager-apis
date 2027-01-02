@@ -13,6 +13,7 @@ import { FakeLingarrGateway } from '../test/FakeLingarrGateway.js'
 import { FakeQbittorrentGateway } from '../test/FakeQbittorrentGateway.js'
 import { FakeTdarrGateway } from '../test/FakeTdarrGateway.js'
 import { InMemoryHandledImports } from '../test/InMemoryHandledImports.js'
+import { InMemoryTranslatedEpisodes } from '../test/InMemoryTranslatedEpisodes.js'
 import { startTestApp, type TestApp } from '../test/startTestApp.js'
 import { FileIgnoredPendencies } from './ignoredPendencies.js'
 import type { PendencyReport } from './pendencyReport.js'
@@ -76,6 +77,18 @@ describe('/api/pendencies', () => {
       ['blocked_chapter', 'ok', ['Frieren - Capítulo 1']],
     ])
     expect(report.count).toBe(6)
+  })
+
+  it('an Episódio com tradução without English shows once, next to the kept files', async () => {
+    const withoutEnglish = { fileId: 901, reason: 'sem inglês', since: new Date().toISOString() }
+    const marked = { seriesId: 7, episodeId: 30, title: 'Ryddel - S01E12', replacedFileId: null, markedAt: '', request: null, withoutEnglish }
+    const sameAsKept = { ...marked, seriesId: 217, episodeId: 5, title: kept.title, withoutEnglish: { ...withoutEnglish, fileId: 900 } }
+    await boot({
+      handledImports: new InMemoryHandledImports([kept]), importedFiles: new FakeImportedFilesGateway({ files: [keptFile] }), translatedEpisodes: new InMemoryTranslatedEpisodes([marked, sameAsKept]),
+    })
+    const report = await read()
+    expect(groupOf(report, 'nothing_to_translate').items.map(({ title }) => title)).toEqual([kept.title, 'Ryddel - S01E12'])
+    expect(report.count).toBe(2)
   })
 
   it('a service that is down only makes its own group unavailable', async () => {

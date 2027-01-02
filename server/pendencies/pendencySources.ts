@@ -4,6 +4,7 @@ import type { BlockedChapter } from '../mangas/blockedChaptersGateway.js'
 import type { HandledImport } from '../nothingToTranslate/handledImports.js'
 import type { RawTorrent } from '../qbittorrent/summarizeTorrents.js'
 import type { TdarrErrorFile } from '../tdarr/tdarrStats.js'
+import type { TranslatedEpisode } from '../translatedEpisodes/translatedEpisodes.js'
 import { currentFailures } from '../translations/translationQueue.js'
 
 export const PENDENCY_TYPES = ['nothing_to_translate', 'failed_translation', 'stalled_torrent', 'transcode_error', 'blocked_chapter'] as const
@@ -19,6 +20,8 @@ export interface Pendency {
   date: string | null
   /** The screen where it is solved. */
   href: string
+  /** The episode that needs another release; only in "Sem legenda para traduzir". */
+  releaseSearch?: { seriesId: number; episodeId: number }
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -42,7 +45,19 @@ export function nothingToTranslatePendencies(entries: HandledImport[], withoutEn
     action === 'kept' ? withoutEnglish.has(fileId) : action === 'half_done' && ageOf(checkedAt, now) > HALF_DONE_GIVEN_UP_MS
   return entries.filter(isPending).map(({ episodeIds, fileId, title, reason, checkedAt, seriesId }) => ({
     key: keyOf('nothing_to_translate', episodeIds.join(','), fileId), title, detail: reason, date: checkedAt, href: `/sonarr/${seriesId}`,
+    releaseSearch: { seriesId, episodeId: episodeIds[0] },
   }))
+}
+
+/**
+ * "Episódios com tradução" whose file has no English subtitle. Same key as a kept file, so both never show together.
+ * @example translatedEpisodePendencies(await translatedEpisodes.list())
+ */
+export function translatedEpisodePendencies(entries: TranslatedEpisode[]): Pendency[] {
+  return entries.flatMap(({ seriesId, episodeId, title, withoutEnglish }) => withoutEnglish ? [{
+    key: keyOf('nothing_to_translate', String(episodeId), withoutEnglish.fileId), title, detail: withoutEnglish.reason, date: withoutEnglish.since,
+    href: `/sonarr/${seriesId}`, releaseSearch: { seriesId, episodeId },
+  }] : [])
 }
 
 /**

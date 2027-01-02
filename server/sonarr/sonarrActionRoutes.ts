@@ -1,5 +1,7 @@
 import type { Request, Response, Router } from 'express'
 import { countOutcome } from '../telemetry/business.js'
+import { grabForTranslation } from '../translatedEpisodes/markedGrab.js'
+import type { TranslatedEpisodes } from '../translatedEpisodes/translatedEpisodes.js'
 import type { SonarrGateway } from './sonarrGateway.js'
 import {
   parseEpisodeId,
@@ -16,9 +18,10 @@ type Run = (req: Request, res: Response, send: () => Promise<void>) => Promise<v
 
 /**
  * Writes and interactive search on top of the read routes; same 400/404/502 mapping.
- * @example registerSonarrActionRoutes(router, gateway, run)
+ * `translatedEpisodes` is null when nothing would translate a marked episode.
+ * @example registerSonarrActionRoutes(router, gateway, run, translatedEpisodes)
  */
-export function registerSonarrActionRoutes(router: Router, gateway: SonarrGateway, run: Run): void {
+export function registerSonarrActionRoutes(router: Router, gateway: SonarrGateway, run: Run, translatedEpisodes: TranslatedEpisodes | null): void {
   router.put('/episodes/monitor', (req, res) => run(req, res, async () => {
     const { episodeIds, monitored } = parseEpisodesMonitorBody(req.body)
     await gateway.setEpisodesMonitored(episodeIds, monitored)
@@ -43,8 +46,9 @@ export function registerSonarrActionRoutes(router: Router, gateway: SonarrGatewa
     res.json(await gateway.listReleases(parseReleaseQuery(req.query as Record<string, unknown>)))
   }))
   router.post('/releases', (req, res) => run(req, res, async () => {
-    const { guid, indexerId } = parseGrabBody(req.body)
-    await countOutcome('apis.releases.grabbed', 'sonarr', () => gateway.grabRelease(guid, indexerId))
+    const { guid, indexerId, translate } = parseGrabBody(req.body)
+    const grab = () => countOutcome('apis.releases.grabbed', 'sonarr', () => gateway.grabRelease(guid, indexerId))
+    await (translate ? grabForTranslation({ sonarr: gateway, translatedEpisodes }, translate, grab) : grab())
     res.status(204).end()
   }))
   router.delete('/episodes/:episodeId/file', (req, res) => run(req, res, async () => {

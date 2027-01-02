@@ -36,9 +36,11 @@ export class EpisodeNotTranslatableError extends Error {
 export const LINGARR_DOWN = 'Lingarr indisponível'
 export const FOLDER_NOT_READ = 'Pasta da série não lida: só as legendas embutidas aparecem'
 
-interface Snapshot extends SeriesSubtitles {
+/** Everything read about the subtitles of a series at one moment. */
+export interface SubtitleSnapshot extends SeriesSubtitles {
   series: SeriesRef
   files: SeriesFile[]
+  /** Empty when the folder was not read; `warnings` says so. */
   paths: string[]
   translations: SeriesTranslations | null
   lingarrError: LingarrGatewayError | null
@@ -70,13 +72,20 @@ export async function translateEpisode(deps: SeriesSubtitlesDeps, seriesId: numb
   await deps.lingarr.extractAndTranslate(series, episodeId)
 }
 
-/** The full subtitle before the one for the hearing impaired. */
-function findEnglishFile(file: SeriesFile, paths: string[]): string | undefined {
+/**
+ * The English subtitle beside the video: the full one before the one for the hearing impaired.
+ * @example findEnglishFile(file, paths) // '/tv/Primal/S01E01.en.srt'
+ */
+export function findEnglishFile(file: SeriesFile, paths: string[]): string | undefined {
   const english = externalSubtitlesOf(file.path, paths).filter(({ language }) => language === 'en')
   return (english.find(({ isHearingImpaired }) => !isHearingImpaired) ?? english[0])?.path
 }
 
-async function takeSnapshot(deps: SeriesSubtitlesDeps, seriesId: number): Promise<Snapshot> {
+/**
+ * Reads Sonarr, the folder and Lingarr; only Sonarr is required.
+ * @example const { files, warnings } = await takeSnapshot(deps, 217)
+ */
+export async function takeSnapshot(deps: SeriesSubtitlesDeps, seriesId: number): Promise<SubtitleSnapshot> {
   const [{ path, files }, profile] = await Promise.all([deps.library.readSeriesFiles(seriesId), deps.sonarr.readSeriesProfile(seriesId)])
   const series = { sonarrId: seriesId, title: profile.title }
   const isTranslated = isTranslatedMode(profileNameIn(profile))
