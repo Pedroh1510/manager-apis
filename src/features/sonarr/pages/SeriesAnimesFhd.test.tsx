@@ -24,7 +24,7 @@ const episode = (episodeNumber: number, state: EpisodeDetail['state']): EpisodeD
   id: 110 + episodeNumber, episodeNumber, title: `E${episodeNumber}`, airDateUtc: null, state, monitored: true, file: state === 'downloaded' ? { id: 1, size: 1 } : null,
 })
 const SERIES: SeriesDetail = {
-  id: 7, tvdbId: null, title: 'Duke', alternateTitles: [], year: 2021, status: 'ended', network: '', overview: '', sizeOnDisk: 0, episodeFileCount: 1, episodeCount: 3,
+  id: 7, tvdbId: null, imdbId: null, title: 'Duke', alternateTitles: [], year: 2021, status: 'ended', network: '', overview: '', sizeOnDisk: 0, episodeFileCount: 1, episodeCount: 3,
   seasons: [{ seasonNumber: 2, monitored: true, episodeFileCount: 1, episodeCount: 3, episodes: [episode(1, 'missing'), episode(2, 'missing'), episode(3, 'downloaded')] }],
 }
 const LINK = { entryId: 'afhd:15', name: 'Shinigami Bocchan (Dublado)' }
@@ -35,12 +35,13 @@ const PREVIEW: LinkPreview = {
     { number: 37, siteTitle: 'Episódio 37', episode: null },
   ],
 }
-const status = (episodeId: number, overrides: Partial<SiteDownload> = {}): SiteDownload => ({ episodeId, state: 'queued', progress: null, message: null, ...overrides })
-const downloads = (...episodes: SiteDownload[]): SiteDownloads => ({ episodes, stopped: null, blocked: null })
+const FREE = { fenixflix: null, animesfhd: null }
+const status = (episodeId: number, overrides: Partial<SiteDownload> = {}): SiteDownload => ({ episodeId, state: 'queued', progress: null, message: null, source: 'animesfhd', ...overrides })
+const downloads = (...episodes: SiteDownload[]): SiteDownloads => ({ episodes, stopped: null, blocked: FREE })
 const httpError = (code: number, error: string) => ({ isAxiosError: true, response: { status: code, data: { error } }, message: 'x' })
 
 const renderDetail = () => renderWithProviders(<SeriesDetailPage />, { route: '/sonarr/7', path: '/sonarr/:seriesId' })
-const section = async () => within(await screen.findByRole('region', { name: 'Série no AnimesFHD' }))
+const section = async () => within(await screen.findByRole('region', { name: 'Fonte dublada' }))
 const rowOf = async (code: string) => within((await screen.findByText(code)).closest('tr') as HTMLElement)
 const click = async (name: string) => fireEvent.click(await screen.findByRole('button', { name }))
 
@@ -62,7 +63,7 @@ describe('Série no AnimesFHD', () => {
     vi.mocked(fetchServerConfig).mockResolvedValue({ ...CONFIG, animesfhd: false })
     renderDetail()
     await screen.findByText('S02E01')
-    expect(screen.queryByRole('region', { name: 'Série no AnimesFHD' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Fonte dublada' })).not.toBeInTheDocument()
     expect(siteApi.fetchSeriesLink).not.toHaveBeenCalled()
   })
 
@@ -115,26 +116,26 @@ describe('Série no AnimesFHD', () => {
   })
 })
 
-describe('Baixar do AnimesFHD', () => {
+describe('Baixar sem id do IMDb, só do AnimesFHD', () => {
   it('offers it only for missing episodes of a linked series', async () => {
     renderDetail()
-    expect(await screen.findByRole('button', { name: 'Baixar do AnimesFHD S02E01' })).toBeEnabled()
-    expect(screen.queryByRole('button', { name: 'Baixar do AnimesFHD S02E03' })).not.toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Baixar dublado S02E01' })).toBeEnabled()
+    expect(screen.queryByRole('button', { name: 'Baixar dublado S02E03' })).not.toBeInTheDocument()
   })
 
   it('has no button without a link', async () => {
     vi.mocked(siteApi.fetchSeriesLink).mockResolvedValue(null)
     renderDetail()
     await screen.findByRole('textbox', { name: 'Nome no AnimesFHD' })
-    expect(screen.queryByRole('button', { name: 'Baixar do AnimesFHD S02E01' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Baixar dublado S02E01' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Baixar todos os faltantes' })).not.toBeInTheDocument()
   })
 
   it('asks for the episode, and the refusal stays on it with a retry', async () => {
     renderDetail()
-    await screen.findByRole('button', { name: 'Baixar do AnimesFHD S02E01' })
-    vi.mocked(siteApi.fetchSiteDownloads).mockResolvedValue({ episodes: [status(111, { state: 'refused', message: REASON })], stopped: { reason: REASON, remaining: 0 }, blocked: null })
-    await click('Baixar do AnimesFHD S02E01')
+    await screen.findByRole('button', { name: 'Baixar dublado S02E01' })
+    vi.mocked(siteApi.fetchSiteDownloads).mockResolvedValue({ episodes: [status(111, { state: 'refused', message: REASON })], stopped: { reason: REASON, remaining: 0 }, blocked: FREE })
+    await click('Baixar dublado S02E01')
     expect(await (await rowOf('S02E01')).findByText('AnimesFHD recusou o download')).toBeInTheDocument()
     expect(siteApi.requestDownload).toHaveBeenLastCalledWith(7, { episodeId: 111 })
     await click('Tentar de novo S02E01')
@@ -142,7 +143,7 @@ describe('Baixar do AnimesFHD', () => {
   })
 
   it('shows why the queue stopped and how many were not asked', async () => {
-    vi.mocked(siteApi.fetchSiteDownloads).mockResolvedValue({ episodes: [status(111, { state: 'refused', message: REASON })], stopped: { reason: REASON, remaining: 11 }, blocked: null })
+    vi.mocked(siteApi.fetchSiteDownloads).mockResolvedValue({ episodes: [status(111, { state: 'refused', message: REASON })], stopped: { reason: REASON, remaining: 11 }, blocked: FREE })
     renderDetail()
     const text = await (await section()).findByText(/A fila parou/)
     expect(text).toHaveTextContent(`${REASON}. A fila parou: 11 episódios não foram pedidos.`)
@@ -152,7 +153,7 @@ describe('Baixar do AnimesFHD', () => {
     vi.mocked(siteApi.fetchSiteDownloads).mockResolvedValue(downloads(status(111, { state: 'downloading', progress: 42 }), status(112, { state: 'failed', message: 'conversão para MKV falhou' })))
     renderDetail()
     expect(await (await rowOf('S02E01')).findByText('AnimesFHD: baixando 42%')).toBeInTheDocument()
-    expect((await rowOf('S02E01')).getByRole('button', { name: 'Baixar do AnimesFHD S02E01' })).toBeDisabled()
+    expect((await rowOf('S02E01')).getByRole('button', { name: 'Baixar dublado S02E01' })).toBeDisabled()
     expect(await (await rowOf('S02E02')).findByText('conversão para MKV falhou')).toBeInTheDocument()
   })
 
@@ -192,7 +193,7 @@ describe('AnimesFHD block', () => {
   const NOW = Date.parse('2027-01-02T16:55:00Z')
   const REFUSED: SiteBlock = { reason: 'refused', until: '2027-01-02T17:55:00Z', blocksSearch: true }
   const NOTICE = 'AnimesFHD recusou; tente depois de 14:55'
-  const blockedBy = (blocked: SiteBlock | null, ...episodes: SiteDownload[]) => vi.mocked(siteApi.fetchSiteDownloads).mockResolvedValue({ ...downloads(...episodes), blocked })
+  const blockedBy = (blocked: SiteBlock | null, ...episodes: SiteDownload[]) => vi.mocked(siteApi.fetchSiteDownloads).mockResolvedValue({ ...downloads(...episodes), blocked: { fenixflix: null, animesfhd: blocked } })
   beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'], now: NOW }))
   afterEach(() => void vi.useRealTimers())
 
@@ -200,8 +201,8 @@ describe('AnimesFHD block', () => {
     blockedBy(REFUSED, status(111, { state: 'refused', message: REASON }))
     renderDetail()
     expect(await (await section()).findByText(NOTICE)).toBeInTheDocument()
-    for (const name of ['Baixar todos os faltantes', 'Atualizar', 'Tentar de novo S02E01', 'Baixar do AnimesFHD S02E02']) expect(screen.getByRole('button', { name })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Baixar do AnimesFHD S02E02' })).toHaveAttribute('title', `Baixar do AnimesFHD S02E02: ${NOTICE}`)
+    for (const name of ['Baixar todos os faltantes', 'Atualizar', 'Tentar de novo S02E01', 'Baixar dublado S02E02']) expect(screen.getByRole('button', { name })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Baixar dublado S02E02' })).toHaveAttribute('title', `Baixar dublado S02E02: ${NOTICE}`)
   })
 
   it('says the day when the pause ends in another one', async () => {
@@ -271,5 +272,76 @@ describe('Atualizar do AnimesFHD', () => {
     await click('Atualizar')
     await waitFor(() => expect(siteApi.fetchLinkPreview).toHaveBeenLastCalledWith(7, 'afhd:15', { refresh: true }))
     expect(siteApi.searchEntries).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('Fonte dublada com id do IMDb', () => {
+  const withImdb = (overrides: Partial<SeriesDetail> = {}) => vi.mocked(api.fetchSeriesDetail).mockResolvedValue({ ...SERIES, imdbId: 'tt13971512', ...overrides })
+  const FENIX_BLOCK: SiteBlock = { reason: 'refused', until: '2099-01-02T17:55:00Z', blocksSearch: true }
+  beforeEach(() => void withImdb())
+
+  it('downloads without a link, which is only an optional reserve', async () => {
+    vi.mocked(siteApi.fetchSeriesLink).mockResolvedValue(null)
+    renderDetail()
+    await click('Baixar dublado S02E01')
+    await waitFor(() => expect(siteApi.requestDownload).toHaveBeenCalledWith(7, { episodeId: 111 }))
+    expect(screen.getByRole('heading', { name: 'Série no AnimesFHD (reserva, opcional)' })).toBeInTheDocument()
+    expect(screen.queryByText(/não informa o id do IMDb/)).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Baixar todos os faltantes' })).toBeEnabled())
+  })
+
+  it('shows the source of each episode, and that nobody has one dubbed', async () => {
+    vi.mocked(siteApi.fetchSiteDownloads).mockResolvedValue(downloads(status(111, { state: 'downloading', progress: 42, source: 'fenixflix' }), status(112, { state: 'unavailable', message: 'o FenixFlix não tem', source: 'fenixflix' })))
+    renderDetail()
+    expect(await (await rowOf('S02E01')).findByText('FenixFlix: baixando 42%')).toBeInTheDocument()
+    expect(await (await rowOf('S02E02')).findByText('Sem dublado: o FenixFlix não tem')).toBeInTheDocument()
+    expect((await section()).getByText('1 episódio na fila')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Tentar de novo S02E02' })).toBeEnabled()
+  })
+
+  it('a pause of FenixFlix turns the downloads off; one of AnimesFHD does not', async () => {
+    vi.mocked(siteApi.fetchSiteDownloads).mockResolvedValue({ ...downloads(), blocked: { fenixflix: null, animesfhd: FENIX_BLOCK } })
+    const { unmount } = renderDetail()
+    expect(await (await section()).findByText(/^Ligação sem uso agora: AnimesFHD recusou/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Baixar todos os faltantes' })).toBeEnabled()
+    unmount()
+    vi.mocked(siteApi.fetchSiteDownloads).mockResolvedValue({ ...downloads(), blocked: { fenixflix: FENIX_BLOCK, animesfhd: null } })
+    renderDetail()
+    expect(await (await section()).findByText(/^FenixFlix recusou; tente depois de/)).toBeInTheDocument()
+    for (const name of ['Baixar todos os faltantes', 'Baixar dublado S02E01']) expect(screen.getByRole('button', { name })).toBeDisabled()
+  })
+
+  it('does not offer an episode that is not monitored', async () => {
+    withImdb({ seasons: [{ ...SERIES.seasons[0], episodes: [{ ...episode(1, 'missing'), monitored: false }] }] })
+    renderDetail()
+    const button = await screen.findByRole('button', { name: 'Baixar dublado S02E01' })
+    expect(button).toBeDisabled()
+    expect(button).toHaveAttribute('title', 'Baixar dublado S02E01: episódio não monitorado')
+  })
+})
+
+describe('Fonte dublada fora do caso comum', () => {
+  it('has no button for a special', async () => {
+    vi.mocked(api.fetchSeriesDetail).mockResolvedValue({ ...SERIES, imdbId: 'tt13971512', seasons: [{ ...SERIES.seasons[0], seasonNumber: 0 }] })
+    renderDetail()
+    await screen.findByRole('button', { name: 'Baixar todos os faltantes' })
+    expect(await screen.findByText('S00E01')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Baixar dublado/ })).not.toBeInTheDocument()
+  })
+
+  it('does not show outside the dubbed mode, and asks nothing', async () => {
+    vi.mocked(api.fetchLanguageMode).mockResolvedValueOnce({ mode: 'subtitled', warning: null, canRetry: false })
+    renderDetail()
+    expect(await screen.findByRole('combobox', { name: 'Modo de idioma' })).toHaveValue('subtitled')
+    expect(screen.queryByRole('region', { name: 'Fonte dublada' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Baixar dublado/ })).not.toBeInTheDocument()
+    expect(siteApi.fetchSeriesLink).not.toHaveBeenCalled()
+    expect(siteApi.fetchSiteDownloads).not.toHaveBeenCalled()
+  })
+
+  it('warns when Sonarr has no IMDb id', async () => {
+    renderDetail()
+    expect(await (await section()).findByText(/não informa o id do IMDb/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Série no AnimesFHD (necessária)' })).toBeInTheDocument()
   })
 })

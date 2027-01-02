@@ -28,7 +28,7 @@ describe('getSeriesNumbering', () => {
       ],
     })
     expect(await gateway.getSeriesNumbering(7)).toEqual({
-      title: 'Duke', isAnime: true,
+      title: 'Duke', imdbId: null, isAnime: true,
       episodes: [
         { id: 113, seasonNumber: 2, episodeNumber: 1, absoluteNumber: 13, title: 'Piscina', state: 'missing', monitored: true, runtimeSeconds: 1500 },
         { id: 99, seasonNumber: 0, episodeNumber: 1, absoluteNumber: null, title: 'Extra', state: 'downloaded', monitored: false, runtimeSeconds: 1440 },

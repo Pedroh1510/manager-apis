@@ -5,6 +5,7 @@ import { formatEpisodeCode } from '../../sonarr/lib/formatSeries';
 import { useSiteDownloadActions } from '../hooks/useSiteDownloads';
 import { describeStage } from '../lib/describeStage';
 import { seriesName } from '../lib/seriesName';
+import { SOURCE_NAMES } from '../lib/sources';
 import type { OverviewItem } from '../services/types';
 import { SeriesTitleLink } from './SeriesTitleLink';
 
@@ -15,6 +16,13 @@ function Stage({ item }: { item: OverviewItem }) {
 			<div className='flex flex-wrap items-center gap-x-2 gap-y-1 py-1.5'>
 				<Badge variant='danger'>{state === 'refused' ? 'Recusado' : 'Falhou'}</Badge>
 				<span className='text-xs text-danger'>{message}</span>
+			</div>
+		);
+	if (state === 'unavailable')
+		return (
+			<div className='flex flex-wrap items-center gap-x-2 gap-y-1 py-1.5'>
+				<Badge variant='neutral'>Sem dublado</Badge>
+				<span className='text-xs text-text-muted'>{message}</span>
 			</div>
 		);
 	const stage = describeStage(item);
@@ -47,6 +55,7 @@ export function DownloadRow({ item, canCancel }: { item: OverviewItem; canCancel
 					</>
 				) : `Episódio de id ${episodeId}`}
 			</Td>
+			<Td className='text-text-muted'>{SOURCE_NAMES[item.source]}</Td>
 			<Td><Stage item={item} /></Td>
 			<Td className='whitespace-nowrap text-right'>{canCancel && <CancelButton item={item} />}</Td>
 		</tr>

@@ -18,7 +18,7 @@ interface SeasonSectionProps {
 	subtitles: ReadonlyMap<number, EpisodeSubtitles>;
 	/** Episodes of the whole series whose file has no pt-BR subtitle. */
 	withoutPortuguese: ReadonlySet<number>;
-	/** Null when the series is not linked to AnimesFHD. */
+	/** Null when the series has no "Fonte dublada". */
 	site: SiteRows | null;
 	actions: SeriesRowActions;
 }

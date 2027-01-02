@@ -4,6 +4,7 @@ import { normalizeText } from '../normalizeText.js'
 export interface RawSeries {
   id: number
   tvdbId?: number
+  imdbId?: string
   title: string
   /** Folder of the series, as Sonarr sees it. */
   path?: string
@@ -101,6 +102,8 @@ export interface AlternateTitle {
 export interface SeriesDetail extends Omit<SeriesSummary, 'alternateTitles' | 'added'> {
   /** null when Sonarr omits it */
   tvdbId: number | null
+  /** `tt<number>`; null when Sonarr does not know it */
+  imdbId: string | null
   alternateTitles: AlternateTitle[]
   overview: string
   seasons: SeasonDetail[]
@@ -117,6 +120,11 @@ export function deriveEpisodeState(episode: RawEpisode, now: Date): EpisodeState
   if (!episode.airDateUtc) return 'tba'
   return new Date(episode.airDateUtc) > now ? 'unaired' : 'missing'
 }
+
+const IMDB_ID = /^tt\d{1,15}$/
+
+/** Only the known shape passes, since it goes into an address. @example toImdbId({ imdbId: '' }) // null */
+export const toImdbId = ({ imdbId }: Pick<RawSeries, 'imdbId'>): string | null => (imdbId !== undefined && IMDB_ID.test(imdbId) ? imdbId : null)
 
 /**
  * @example toSeriesSummary(await sonarr.get('/series/1'))
@@ -165,6 +173,7 @@ export function buildSeriesDetail(series: RawSeries, episodes: RawEpisode[], fil
   return {
     id, title, year, status, network, episodeFileCount, episodeCount, sizeOnDisk,
     tvdbId: series.tvdbId ?? null,
+    imdbId: toImdbId(series),
     alternateTitles: groupAlternateTitles(title, series.alternateTitles ?? []),
     overview: series.overview ?? '',
     seasons,

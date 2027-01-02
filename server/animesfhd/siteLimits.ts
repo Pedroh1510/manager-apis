@@ -2,9 +2,10 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { JsonLogger } from '../logger.js'
 import { writeJsonFile } from '../writeJsonFile.js'
-import { SiteBlockedError, type SiteStep } from './animesFhdErrors.js'
+import type { DubbedSource } from './dubbedSources.js'
+import { SiteBlockedError, type SiteStep } from './siteErrors.js'
 
-/** Why nothing is downloaded from AnimesFHD now, and until when. */
+/** Why nothing is downloaded from a source now, and until when. */
 export interface SiteBlock {
   reason: 'refused' | 'dailyLimit'
   /** ISO date */
@@ -49,7 +50,6 @@ export const MAX_DAILY_DOWNLOADS = 50
 /** Brasília has had no daylight saving time since 2019. */
 const BRASILIA_OFFSET_MS = -3 * HOUR_MS
 const DAY_MS = 24 * HOUR_MS
-const FILE_NAME = 'limites-animesfhd.json'
 const EMPTY: LimitsRecord = { pausedUntil: 0, isAddonPaused: false, refusals: 0, day: '', downloads: 0 }
 
 const dayOf = (time: number) => new Date(time + BRASILIA_OFFSET_MS).toISOString().slice(0, 10)
@@ -60,11 +60,11 @@ const timeZone = 'America/Sao_Paulo'
 const CLOCK = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone })
 const DAY = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', timeZone })
 
-/** @example describeBlock(block) // 'AnimesFHD recusou; tente depois de 14:55' */
-export function describeBlock({ reason, until }: SiteBlock, now = Date.now()): string {
-  if (reason === 'dailyLimit') return 'Teto diário do AnimesFHD atingido'
+/** @example describeBlock(ANIMESFHD, block) // 'AnimesFHD recusou; tente depois de 14:55' */
+export function describeBlock({ name }: DubbedSource, { reason, until }: SiteBlock, now = Date.now()): string {
+  if (reason === 'dailyLimit') return `Teto diário do ${name} atingido`
   const end = Date.parse(until)
-  return `AnimesFHD recusou; tente depois de ${CLOCK.format(end)}${dayOf(end) === dayOf(now) ? '' : ` de ${DAY.format(end)}`}`
+  return `${name} recusou; tente depois de ${CLOCK.format(end)}${dayOf(end) === dayOf(now) ? '' : ` de ${DAY.format(end)}`}`
 }
 
 function parseRecord(text: string): LimitsRecord {
@@ -76,25 +76,25 @@ function parseRecord(text: string): LimitsRecord {
 }
 
 /**
- * When AnimesFHD may be asked, for the whole server: the pause after a refusal and the downloads of the day. Kept in
+ * When one source may be asked, for the whole server: the pause after a refusal and the downloads of the day. Kept in
  * DATA_DIR, so a deploy does not let everything through.
- * @example const limits = await SiteLimits.open('/app/data', { logger }); limits.assertOpen('link')
+ * @example const limits = await SiteLimits.open(ANIMESFHD, '/app/data', { logger }); limits.assertOpen('link')
  */
 export class SiteLimits {
   private lastSave: Promise<void> = Promise.resolve()
 
-  private constructor(private readonly path: string, private record: LimitsRecord, private readonly options: Required<SiteLimitsOptions>) {}
+  private constructor(readonly source: DubbedSource, private readonly path: string, private record: LimitsRecord, private readonly options: Required<SiteLimitsOptions>) {}
 
   /** Never rejects: with a record it cannot read, it starts paused, since guessing "free" could ask a site that refused. */
-  static async open(dataDir: string, { logger, now = Date.now, random = Math.random }: SiteLimitsOptions): Promise<SiteLimits> {
-    const path = join(dataDir, FILE_NAME)
-    const create = (record: LimitsRecord) => new SiteLimits(path, record, { logger, now, random })
+  static async open(source: DubbedSource, dataDir: string, { logger, now = Date.now, random = Math.random }: SiteLimitsOptions): Promise<SiteLimits> {
+    const path = join(dataDir, source.limitsFile)
+    const create = (record: LimitsRecord) => new SiteLimits(source, path, record, { logger, now, random })
     try {
       return create(parseRecord(await readFile(path, 'utf8')))
     } catch (error: unknown) {
       const { code, message } = error as NodeJS.ErrnoException
       if (code === 'ENOENT') return create(EMPTY)
-      logger.error('animesfhd limits unreadable', { path, reason: message })
+      logger.error('dubbed source limits unreadable', { source: source.id, path, reason: message })
       return create({ ...EMPTY, pausedUntil: now() + MIN_PAUSE_MS, isAddonPaused: true, refusals: 1 })
     }
   }
@@ -117,7 +117,7 @@ export class SiteLimits {
   assertOpen(step: SiteStep): void {
     const block = this.readBlock()
     if (!block || (isSearchStep(step) && !block.blocksSearch)) return
-    throw new SiteBlockedError(describeBlock(block, this.options.now()))
+    throw new SiteBlockedError(this.source.id, describeBlock(this.source, block, this.options.now()))
   }
 
   /** Starts the pause. One more refusal while already paused was in flight with the first: it does not raise the level. */
@@ -147,7 +147,7 @@ export class SiteLimits {
     const { record } = this
     this.lastSave = this.lastSave
       .then(() => writeJsonFile(this.path, record))
-      .catch((error: unknown) => this.options.logger.error('animesfhd limits not saved', { path: this.path, reason: (error as Error).message }))
+      .catch((error: unknown) => this.options.logger.error('dubbed source limits not saved', { source: this.source.id, path: this.path, reason: (error as Error).message }))
     return this.lastSave
   }
 }

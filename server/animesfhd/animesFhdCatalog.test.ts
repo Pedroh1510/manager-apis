@@ -2,8 +2,9 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { testSite } from '../test/animesFhdFixtures.js'
 import { DUKE_ENTRY, DUKE_SUBTITLED_ENTRY, dukeVideoId, FakeAnimesFhd, type FakeAnimesFhdOptions } from '../test/FakeAnimesFhd.js'
-import { AddonCatalog, MAX_ANSWER_BYTES } from './animesFhdCatalog.js'
-import { AnimesFhdEntryNotFoundError, AnimesFhdRefusedError, describeRequest } from './animesFhdErrors.js'
+import { MAX_ANSWER_BYTES } from './addonJson.js'
+import { AddonCatalog } from './animesFhdCatalog.js'
+import { AnimesFhdEntryNotFoundError, SiteRefusedError, describeRequest } from './siteErrors.js'
 
 const sites: FakeAnimesFhd[] = []
 afterEach(async () => void (await Promise.all(sites.splice(0).map((site) => site.close()))))
@@ -108,6 +109,6 @@ describe('AddonCatalog', () => {
 
   it('a refusal by the addon itself is a refusal', async () => {
     const { catalog } = await catalogOf({ answerAddon: (_req, res) => void res.writeHead(403).end() })
-    await expect(catalog.readVideoUrl('afhd:1:2', signal())).rejects.toBeInstanceOf(AnimesFhdRefusedError)
+    await expect(catalog.readVideoUrl('afhd:1:2', signal())).rejects.toBeInstanceOf(SiteRefusedError)
   })
 })

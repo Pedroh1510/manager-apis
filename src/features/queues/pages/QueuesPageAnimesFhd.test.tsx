@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { QueuesPage } from './QueuesPage'
 import * as queuesApi from '../services/api'
 import * as siteApi from '../../animesfhd/services/api'
-import type { DownloadsOverview, OverviewItem } from '../../animesfhd/services/types'
+import type { DownloadsOverview, OverviewItem, SourceState } from '../../animesfhd/services/types'
 import { fetchServerConfig } from '../../server-config/services/api'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 
@@ -15,10 +15,11 @@ vi.mock('../../server-config/services/api')
 const CONFIG = { qbittorrent: false, sonarr: true, sonarrUpload: false, tdarr: false, anilist: false, lingarr: false, animesfhd: true }
 const REASON = 'AnimesFHD recusou o download (HTTP 403)'
 const item = (episodeId: number, overrides: Partial<OverviewItem> = {}): OverviewItem => ({
-  seriesId: 7, seriesTitle: 'Duke', episodeId, episode: { seasonNumber: 2, episodeNumber: episodeId - 100, title: `Título ${episodeId}` }, state: 'queued', progress: null, message: null, ...overrides,
+  seriesId: 7, seriesTitle: 'Duke', episodeId, episode: { seasonNumber: 2, episodeNumber: episodeId - 100, title: `Título ${episodeId}` }, state: 'queued', progress: null, message: null, source: 'fenixflix', ...overrides,
 })
+const source = (overrides: Partial<SourceState> = {}): SourceState => ({ source: 'fenixflix', state: 'normal', until: null, reason: null, daily: { used: 12, limit: 50 }, ...overrides })
 const overview = (overrides: Partial<DownloadsOverview> = {}): DownloadsOverview => ({
-  site: { state: 'normal', until: null, reason: null }, daily: { used: 12, limit: 50 }, items: [], stoppedSeries: [], ...overrides,
+  sources: [source(), source({ source: 'animesfhd', daily: { used: 3, limit: 50 } })], items: [], stoppedSeries: [], ...overrides,
 })
 const answer = (overrides: Partial<DownloadsOverview> = {}) => vi.mocked(siteApi.fetchDownloadsOverview).mockResolvedValue(overview(overrides))
 const open = () => renderWithProviders(<QueuesPage />, { route: '/filas?api=animesfhd' })
@@ -34,10 +35,10 @@ beforeEach(() => {
 })
 afterEach(() => void vi.useRealTimers())
 
-describe('QueuesPage AnimesFHD tab', () => {
+describe('QueuesPage Dublados tab', () => {
   it('opens from the tab list, without a bull-board', async () => {
     renderWithProviders(<QueuesPage />, { route: '/filas' })
-    fireEvent.click(await screen.findByRole('tab', { name: 'AnimesFHD' }))
+    fireEvent.click(await screen.findByRole('tab', { name: 'Dublados' }))
     expect(screen.getByTestId('location')).toHaveTextContent('/filas?api=animesfhd')
     expect(await screen.findByText('Nenhum download na fila.')).toBeInTheDocument()
     expect(screen.queryByTitle(/Bull Board/)).not.toBeInTheDocument()
@@ -47,33 +48,34 @@ describe('QueuesPage AnimesFHD tab', () => {
     vi.mocked(fetchServerConfig).mockResolvedValue({ ...CONFIG, animesfhd: false })
     open()
     expect(await screen.findByTitle('Bull Board — Mangas')).toBeInTheDocument()
-    expect(screen.queryByRole('tab', { name: 'AnimesFHD' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: 'Dublados' })).not.toBeInTheDocument()
     expect(siteApi.fetchDownloadsOverview).not.toHaveBeenCalled()
   })
 
-  it('shows the site as normal with the use of the day', async () => {
+  it('shows the state and the use of the day of each source', async () => {
     open()
-    expect(await screen.findByText('Normal')).toBeInTheDocument()
-    expect(screen.getByText('12 de 50 vídeos hoje')).toBeInTheDocument()
+    const [fenix, animesFhd] = within(await screen.findByRole('list', { name: 'Fontes' })).getAllByRole('listitem')
+    for (const text of ['FenixFlix', 'Normal', '12 de 50 vídeos hoje']) expect(fenix).toHaveTextContent(text)
+    for (const text of ['AnimesFHD', 'reserva', 'Normal', '3 de 50 vídeos hoje']) expect(animesFhd).toHaveTextContent(text)
   })
 
   it('shows until when the site is paused and why', async () => {
     const until = new Date()
     until.setHours(23, 59, 30)
-    answer({ site: { state: 'paused', until: until.toISOString(), reason: 'o site recusou um vídeo' } })
+    answer({ sources: [source({ state: 'paused', until: until.toISOString(), reason: 'o site recusou um vídeo' })] })
     open()
     expect(await screen.findByText('Pausado até 23:59')).toBeInTheDocument()
     expect(screen.getByText('o site recusou um vídeo')).toBeInTheDocument()
   })
 
   it('shows the day when the pause ends on another one', async () => {
-    answer({ site: { state: 'paused', until: new Date(2099, 0, 2, 14, 55).toISOString(), reason: 'x' } })
+    answer({ sources: [source({ state: 'paused', until: new Date(2099, 0, 2, 14, 55).toISOString(), reason: 'x' })] })
     open()
     expect(await screen.findByText('Pausado até 14:55 de 02/01')).toBeInTheDocument()
   })
 
   it('shows that the daily limit was reached', async () => {
-    answer({ site: { state: 'dailyLimit', until: new Date(2099, 0, 3).toISOString(), reason: 'teto de 50 vídeos por dia' }, daily: { used: 50, limit: 50 } })
+    answer({ sources: [source({ state: 'dailyLimit', until: new Date(2099, 0, 3).toISOString(), reason: 'teto de 50 vídeos por dia', daily: { used: 50, limit: 50 } })] })
     open()
     expect(await screen.findByText('Teto diário atingido até 00:00 de 03/01')).toBeInTheDocument()
     expect(screen.getByText('50 de 50 vídeos hoje')).toBeInTheDocument()
@@ -83,15 +85,18 @@ describe('QueuesPage AnimesFHD tab', () => {
     answer({
       items: [
         item(101, { state: 'refused', message: REASON }), item(102, { state: 'failed', message: 'conversão para MKV falhou' }), item(103, { state: 'downloading', progress: 42 }),
-        item(104, { state: 'converting' }), item(105, { state: 'importing' }), item(106), item(900, { seriesId: 8, seriesTitle: null, episode: null }),
+        item(104, { state: 'converting' }), item(105, { state: 'importing' }), item(106, { state: 'unavailable', message: 'ninguém tem' }), item(900, { source: 'animesfhd', seriesId: 8, seriesTitle: null, episode: null }),
       ],
     })
     open()
     expect(await (await rowOf('S02E03')).findByText('Baixando 42%')).toBeInTheDocument()
     const rows = screen.getAllByRole('row').slice(1)
-    const stages = [REASON, 'conversão para MKV falhou', 'Baixando 42%', 'Convertendo', 'Importando', 'Na fila', 'Na fila']
+    const stages = [REASON, 'conversão para MKV falhou', 'Baixando 42%', 'Convertendo', 'Importando', 'Sem dublado', 'Na fila']
     expect(rows).toHaveLength(stages.length)
     stages.forEach((stage, index) => expect(rows[index]).toHaveTextContent(stage))
+    expect(rows[5]).toHaveTextContent('ninguém tem')
+    expect(within(rows[0]).getByRole('cell', { name: 'FenixFlix' })).toBeInTheDocument()
+    expect(within(rows[6]).getByRole('cell', { name: 'AnimesFHD' })).toBeInTheDocument()
     expect(rows[0]).toHaveTextContent('Recusado')
     expect(rows[1]).toHaveTextContent('Falhou')
     expect(within(rows[0]).getByRole('link', { name: 'Duke' })).toHaveAttribute('href', '/sonarr/7')
@@ -140,7 +145,7 @@ describe('QueuesPage AnimesFHD tab', () => {
   })
 })
 
-describe('QueuesPage AnimesFHD refresh', () => {
+describe('QueuesPage Dublados refresh', () => {
   const reads = () => vi.mocked(siteApi.fetchDownloadsOverview).mock.calls.length
   const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
 
@@ -162,7 +167,7 @@ describe('QueuesPage AnimesFHD refresh', () => {
 
   it('reads every 3 s during a pause', async () => {
     vi.useFakeTimers()
-    answer({ site: { state: 'paused', until: '2099-01-02T17:55:00Z', reason: 'x' } })
+    answer({ sources: [source({ state: 'paused', until: '2099-01-02T17:55:00Z', reason: 'x' })] })
     open()
     await pass(100)
     await pass(6000)

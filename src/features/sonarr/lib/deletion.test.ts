@@ -9,7 +9,7 @@ const episode = (id: number, episodeNumber: number, file: EpisodeDetail['file'])
 const season = (seasonNumber: number, episodes: EpisodeDetail[]) => ({ seasonNumber, monitored: true, episodeFileCount: 0, episodeCount: 0, episodes })
 const double = { id: 502, size: 700 * MIB }
 const wire: SeriesDetail = {
-  id: 1, tvdbId: null, title: 'The Wire', alternateTitles: [], year: 2002, status: 'ended', network: 'HBO', overview: '', sizeOnDisk: 0, episodeFileCount: 0, episodeCount: 0,
+  id: 1, tvdbId: null, imdbId: null, title: 'The Wire', alternateTitles: [], year: 2002, status: 'ended', network: 'HBO', overview: '', sizeOnDisk: 0, episodeFileCount: 0, episodeCount: 0,
   seasons: [
     season(2, [episode(21, 1, { id: 601, size: 100 * MIB })]),
     season(1, [episode(11, 1, { id: 501, size: 300 * MIB }), episode(12, 2, double), episode(13, 3, double), episode(14, 4, null)]),

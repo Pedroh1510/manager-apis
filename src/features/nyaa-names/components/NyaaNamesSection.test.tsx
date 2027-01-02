@@ -18,7 +18,7 @@ const episode = (id: number, state: EpisodeState, monitored = true): EpisodeDeta
 const season = (seasonNumber: number, episodes: EpisodeDetail[]) => ({ seasonNumber, monitored: true, episodeFileCount: 0, episodeCount: episodes.length, episodes })
 
 const chuhai: SeriesDetail = {
-  id: 217, tvdbId: 123, title: 'Chuhai Lips', alternateTitles: [], year: 2026, status: 'ended', network: '', overview: '', sizeOnDisk: 0, episodeFileCount: 0, episodeCount: 0,
+  id: 217, tvdbId: 123, imdbId: null, title: 'Chuhai Lips', alternateTitles: [], year: 2026, status: 'ended', network: '', overview: '', sizeOnDisk: 0, episodeFileCount: 0, episodeCount: 0,
   seasons: [
     season(2, [episode(21, 'missing'), episode(22, 'unaired'), episode(23, 'tba')]),
     season(1, [episode(11, 'downloaded'), episode(12, 'missing'), episode(13, 'missing', false)]),

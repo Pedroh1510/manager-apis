@@ -17,7 +17,7 @@ const episode = (episodeNumber: number, state: EpisodeState): EpisodeDetail => (
 })
 
 const wire: SeriesDetail = {
-  id: 1, tvdbId: null, title: 'The Wire', alternateTitles: [], year: 2002, status: 'ended', network: 'HBO', overview: '', sizeOnDisk: 0, episodeFileCount: 1, episodeCount: 5,
+  id: 1, tvdbId: null, imdbId: null, title: 'The Wire', alternateTitles: [], year: 2002, status: 'ended', network: 'HBO', overview: '', sizeOnDisk: 0, episodeFileCount: 1, episodeCount: 5,
   seasons: [
     { seasonNumber: 2, monitored: true, episodeFileCount: 1, episodeCount: 5, episodes: [episode(1, 'missing'), episode(2, 'missing'), episode(3, 'missing'), episode(4, 'downloaded'), episode(5, 'missing')] },
     { seasonNumber: 1, monitored: true, episodeFileCount: 0, episodeCount: 1, episodes: [{ ...episode(1, 'missing'), id: 99 }] },

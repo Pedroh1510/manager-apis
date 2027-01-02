@@ -1,19 +1,19 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mockApis } from './apiMocks';
 
-const REASON = 'AnimesFHD recusou o download (HTTP 403, DIRECT_ACCESS)';
+const REASON = 'FenixFlix recusou o download (HTTP 403)';
 const DUKE = { seriesId: 7, seriesTitle: 'The Duke of Death and His Maid' };
 const WIRE = { seriesId: 8, seriesTitle: 'Uma série de nome bem comprido, que ocupa mais de uma linha na tabela da fila' };
 const item = (series: typeof DUKE, episodeId: number, state: string, extra: object = {}) => ({
-	...series, episodeId, episode: { seasonNumber: 2, episodeNumber: episodeId % 100, title: `Episódio ${episodeId % 100}` }, state, progress: null, message: null, ...extra
+	...series, episodeId, episode: { seasonNumber: 2, episodeNumber: episodeId % 100, title: `Episódio ${episodeId % 100}` }, state, progress: null, message: null, source: 'fenixflix', ...extra
 });
-const NORMAL = { state: 'normal', until: null, reason: null };
+const source = (name: string, used: number, extra: object = {}) => ({ source: name, state: 'normal', until: null, reason: null, daily: { used, limit: 50 }, ...extra });
 const RUNNING = {
-	site: NORMAL, daily: { used: 12, limit: 50 }, stoppedSeries: [],
-	items: [item(DUKE, 201, 'failed', { message: 'vídeo menor que o mínimo de 20 MB' }), item(DUKE, 202, 'downloading', { progress: 42 }), item(DUKE, 203, 'queued'), item(WIRE, 301, 'queued')]
+	sources: [source('fenixflix', 12), source('animesfhd', 1)], stoppedSeries: [],
+	items: [item(DUKE, 201, 'failed', { message: 'vídeo menor que o mínimo de 20 MB' }), item(DUKE, 202, 'downloading', { progress: 42 }), item(DUKE, 203, 'queued'), item(WIRE, 301, 'unavailable', { message: 'o FenixFlix não tem este episódio dublado e a série não está ligada ao AnimesFHD' }), item(WIRE, 309, 'queued', { source: 'animesfhd' })]
 };
 const PAUSED = {
-	site: { state: 'paused', until: '2099-01-02T17:55:00Z', reason: 'o site recusou um vídeo' }, daily: { used: 13, limit: 50 },
+	sources: [source('fenixflix', 13, { state: 'paused', until: '2099-01-02T17:55:00Z', reason: 'o site recusou um vídeo' }), source('animesfhd', 1)],
 	items: [item(DUKE, 202, 'refused', { message: REASON })], stoppedSeries: [{ ...DUKE, reason: REASON, remaining: 1 }, { ...WIRE, reason: REASON, remaining: 4 }]
 };
 
@@ -23,7 +23,7 @@ async function openQueue(page: Page, overview: object, { isOn = true, theme = 'l
 	await page.addInitScript((value) => localStorage.setItem('manager-apis-theme', value), theme);
 	await mockApis(page);
 	// The browser never talks to the site: only the server does.
-	await page.route(/animesfhd\.(org|net)|wallpaper4k|hmr-cdn/, (route) => {
+	await page.route(/animesfhd\.(org|net)|fenixhub|wallpaper4k|hmr-cdn/, (route) => {
 		server.unexpected.push(route.request().url());
 		return route.abort();
 	});
@@ -51,7 +51,7 @@ test('follows the queue by itself and cancels a series', async ({ page }) => {
 
 	await page.getByRole('button', { name: `Cancelar série ${DUKE.seriesTitle}` }).click();
 	await expect(row(page, 'S02E02')).toHaveCount(0);
-	await expect(page.getByRole('link', { name: WIRE.seriesTitle })).toHaveAttribute('href', '/sonarr/8');
+	await expect(page.getByRole('link', { name: WIRE.seriesTitle }).first()).toHaveAttribute('href', '/sonarr/8');
 	expect(server.cancelled).toEqual(['/api/animesfhd/series/7/downloads']);
 	expect(server.unexpected).toEqual([]);
 });
@@ -59,7 +59,7 @@ test('follows the queue by itself and cancels a series', async ({ page }) => {
 test('has no tab with the integration off', async ({ page }) => {
 	await openQueue(page, RUNNING, { isOn: false });
 	await expect(page.getByTestId('queue-card-connector-mangeek')).toBeVisible();
-	await expect(page.getByRole('tab', { name: 'AnimesFHD' })).toHaveCount(0);
+	await expect(page.getByRole('tab', { name: 'Dublados' })).toHaveCount(0);
 });
 
 for (const theme of ['light', 'dark']) {

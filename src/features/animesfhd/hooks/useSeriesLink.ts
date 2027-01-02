@@ -1,17 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useToast } from '../../../components/ui/useToast';
 import { getApiErrorMessage } from '../../../lib/apiError';
-import { useServerConfig } from '../../server-config/hooks/useServerConfig';
 import { deleteSeriesLink, fetchLinkPreview, fetchSeriesLink, saveSeriesLink, searchEntries } from '../services/api';
 import { seriesLinkKey, siteDownloadsKey } from './queryKeys';
+import { useIsDubbedSourceOn } from './useIsDubbedSourceOn';
 
 /**
  * The "Série no AnimesFHD" of a series; `data` is null without a link and undefined while loading or when the
- * integration is off.
+ * "Fonte dublada" is off for it.
  * @example const { data: link } = useSeriesLink(series.id)
  */
 export function useSeriesLink(seriesId: number) {
-	const isOn = useServerConfig().data?.animesfhd === true;
+	const isOn = useIsDubbedSourceOn(seriesId);
 	return useQuery({ queryKey: seriesLinkKey(seriesId), queryFn: () => fetchSeriesLink(seriesId), enabled: isOn });
 }
 

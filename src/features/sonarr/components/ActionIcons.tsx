@@ -80,14 +80,14 @@ export function TranslatedDownloadAction({ subject, onOpen, blockedReason }: { s
 }
 
 /**
- * "Baixar do AnimesFHD": the server asks the site for this episode.
+ * "Baixar dublado": the server asks the "Fonte dublada" for this episode.
  * @example <SiteDownloadAction subject='S02E01' onDownload={...} />
  */
 export function SiteDownloadAction({ subject, onDownload, blockedReason }: { subject: string; onDownload: () => void; blockedReason?: string }) {
 	return (
-		<IconButton label={`Baixar do AnimesFHD ${subject}`} onClick={onDownload} blockedReason={blockedReason}>
+		<IconButton label={`Baixar dublado ${subject}`} onClick={onDownload} blockedReason={blockedReason}>
 			<span aria-hidden='true' className='font-mono text-[11px] font-semibold leading-none'>
-				FHD
+				DUB
 			</span>
 		</IconButton>
 	);

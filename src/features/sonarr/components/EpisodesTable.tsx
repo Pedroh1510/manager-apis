@@ -18,6 +18,9 @@ const STATE_TONE: Record<EpisodeState, string> = {
 };
 
 const ALREADY_DOWNLOADING = 'já está baixando';
+/** IMDb numbers the specials in another way, so the dubbed source could give the wrong video. */
+const SPECIALS_SEASON = 0;
+const NOT_MONITORED = 'episódio não monitorado';
 
 /** What a season or episode row can do; implemented by the detail page. */
 export interface SeriesRowActions {
@@ -42,7 +45,7 @@ interface EpisodesTableProps {
 	subtitles: ReadonlyMap<number, EpisodeSubtitles>;
 	/** Episodes whose file has no pt-BR subtitle. */
 	withoutPortuguese: ReadonlySet<number>;
-	/** Null when the series is not linked to AnimesFHD. */
+	/** Null when the series has no "Fonte dublada". */
 	site: SiteRows | null;
 	actions: SeriesRowActions;
 }
@@ -79,7 +82,7 @@ export function EpisodesTable({ seriesId, season, downloads, subtitles, withoutP
 							<Td>
 								{episode.title}
 								{episodeSubtitles && <SubtitlesLine seriesId={seriesId} code={code} subtitles={episodeSubtitles} />}
-								{site && siteDownload && <SiteDownloadLine code={code} download={siteDownload} isRetryDisabled={site.isAsking || site.blockedReason !== undefined} onRetry={() => site.download(episode.id)} />}
+								{site && siteDownload && <SiteDownloadLine code={code} download={siteDownload} isRetryDisabled={site.isAsking || site.blockedReason !== undefined || !episode.monitored} onRetry={() => site.download(episode.id)} />}
 							</Td>
 							<Td className='font-mono'>{episode.airDateUtc ? formatDate(episode.airDateUtc) : '—'}</Td>
 							<Td className={STATE_TONE[episode.state]}>
@@ -113,11 +116,11 @@ export function EpisodesTable({ seriesId, season, downloads, subtitles, withoutP
 											blockedReason={download && ALREADY_DOWNLOADING}
 										/>
 									)}
-									{site && episode.state === 'missing' && (
+									{site && episode.state === 'missing' && season.seasonNumber !== SPECIALS_SEASON && (
 										<SiteDownloadAction
 											subject={code}
 											onDownload={() => site.download(episode.id)}
-											blockedReason={download || isSiteBusy ? ALREADY_DOWNLOADING : site.blockedReason}
+											blockedReason={download || isSiteBusy ? ALREADY_DOWNLOADING : episode.monitored ? site.blockedReason : NOT_MONITORED}
 										/>
 									)}
 									{episode.file && <DeleteAction subject={code} isDisabled={actions.isDeleting} onDelete={() => actions.requestDelete(target)} />}

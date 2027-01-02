@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { FakeSonarrApi } from '../test/FakeSonarrApi.js'
 import { closedPort, listen } from '../test/ports.js'
 import { resolveTelemetryConfig } from './config.js'
+import { hideQuery } from './sdk.js'
 
 const root = join(import.meta.dirname, '..', '..')
 
@@ -16,6 +17,10 @@ describe('telemetry config', () => {
     expect(resolveTelemetryConfig({})).toEqual({ serviceName: 'manager-apis', endpoint: 'http://otel-collector:4318' })
     expect(resolveTelemetryConfig({ OTEL_SERVICE_NAME: 'x', OTEL_EXPORTER_OTLP_ENDPOINT: 'http://y:4318' }))
       .toEqual({ serviceName: 'x', endpoint: 'http://y:4318' })
+  })
+
+  it('the address of a request by node:http goes without its query, where the signed links have a token', () => {
+    expect(hideQuery({ protocol: 'https:', hostname: 'cdn.example', path: '/a/b.mp4?token=t0ken' })).toEqual({ 'url.full': 'https://cdn.example/a/b.mp4' })
   })
 
   it('the image starts node with the telemetry bootstrap', () => {

@@ -1,15 +1,12 @@
-import type { IncomingMessage } from 'node:http'
 import { TtlCache } from '../ttlCache.js'
-import { AnimesFhdEntryNotFoundError, AnimesFhdError, type SiteStep } from './animesFhdErrors.js'
+import { ANSWER_TIMEOUT_MS, asList, asRecord, readAddonJson } from './addonJson.js'
+import { ANIMESFHD } from './dubbedSources.js'
 import type { EntryVideo } from './episodeMatch.js'
-import { assertAccepted } from './siteAnswer.js'
 import type { SiteClient } from './siteClient.js'
+import { AnimesFhdEntryNotFoundError, NoDubbedEpisodeError, type SiteStep } from './siteErrors.js'
 
 export const ADDON_URL = 'https://animesfhd.org/stremio'
 export const ENTRY_ID = /^afhd:\d{1,30}$/
-/** A long entry has some hundred bytes per episode. */
-export const MAX_ANSWER_BYTES = 5 * 1024 * 1024
-const ANSWER_TIMEOUT_MS = 30 * 1000
 /** Of a search and of an entry: both change little, and a whole queue reads the same entry. */
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000
 const HTTP_NOT_FOUND = 404
@@ -37,12 +34,11 @@ export interface AnimesFhdCatalog {
   /** May be some hours old, like `readEntry`. */
   search(text: string, options?: ReadOptions): Promise<EntrySummary[]>
   readEntry(entryId: string, options?: ReadOptions): Promise<Entry>
-  /** The signed link of the dubbed player; it expires, so it is asked right before the download and never kept. */
+  /** The signed link of the dubbed player; it expires, so it is asked right before the download and never kept. Throws NoDubbedEpisodeError without one. */
   readVideoUrl(videoId: string, signal: AbortSignal): Promise<string>
 }
 
 const isDubbedText = (text: unknown): boolean => typeof text === 'string' && /dublado/i.test(text)
-const asRecord = (value: unknown): Record<string, unknown> => (typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {})
 
 function toSummary(raw: unknown): EntrySummary[] {
   const { id, name, releaseInfo } = asRecord(raw)
@@ -56,22 +52,6 @@ function toVideo(raw: unknown, entryId: string): EntryVideo[] {
   const isOfEntry = typeof id === 'string' && id.startsWith(`${entryId}:`) && /^\d{1,30}$/.test(id.slice(entryId.length + 1))
   if (!isOfEntry || !Number.isInteger(season) || !Number.isInteger(episode)) return []
   return [{ id, title: typeof title === 'string' ? title : '', season: season as number, episode: episode as number }]
-}
-
-function asList(value: unknown, subject: string): unknown[] {
-  if (Array.isArray(value)) return value
-  throw new AnimesFhdError(`${subject} do AnimesFHD em formato inesperado: recebido ${typeof value}, esperada uma lista`)
-}
-
-async function readLimited(res: IncomingMessage): Promise<string> {
-  const chunks: Buffer[] = []
-  let size = 0
-  for await (const chunk of res) {
-    size += (chunk as Buffer).length
-    if (size > MAX_ANSWER_BYTES) throw new AnimesFhdError(`resposta do AnimesFHD maior que o limite de ${MAX_ANSWER_BYTES} bytes`)
-    chunks.push(chunk as Buffer)
-  }
-  return Buffer.concat(chunks).toString()
 }
 
 /**
@@ -101,13 +81,13 @@ export class AddonCatalog implements AnimesFhdCatalog {
 
   private async fetchSearch(text: string): Promise<EntrySummary[]> {
     const { metas } = asRecord(await this.getJson('catalogo', `/catalog/series/afhd-populares/search=${encodeURIComponent(text)}.json`))
-    return asList(metas, 'busca').flatMap(toSummary).sort((a, b) => Number(b.isDubbed) - Number(a.isDubbed))
+    return asList(metas, ANIMESFHD, 'busca').flatMap(toSummary).sort((a, b) => Number(b.isDubbed) - Number(a.isDubbed))
   }
 
   async readVideoUrl(videoId: string, signal: AbortSignal): Promise<string> {
     const { streams } = asRecord(await this.getJson('link', `/stream/series/${videoId}.json`, { signal }))
-    const dubbed = asList(streams, 'lista de players').map(asRecord).find(({ title, url }) => isDubbedText(title) && typeof url === 'string')
-    if (!dubbed) throw new AnimesFhdError('o episódio não tem player dublado no AnimesFHD')
+    const dubbed = asList(streams, ANIMESFHD, 'lista de players').map(asRecord).find(({ title, url }) => isDubbedText(title) && typeof url === 'string')
+    if (!dubbed) throw new NoDubbedEpisodeError('o episódio não tem player dublado no AnimesFHD')
     return dubbed.url as string
   }
 
@@ -116,23 +96,13 @@ export class AddonCatalog implements AnimesFhdCatalog {
     const { meta } = asRecord(await this.getJson('episodios', `/meta/series/${entryId}.json`, { notFound }))
     const { name, videos } = asRecord(meta)
     if (typeof name !== 'string') throw notFound()
-    return { id: entryId, name, isDubbed: isDubbedText(name), videos: asList(videos, 'lista de episódios').flatMap((video) => toVideo(video, entryId)) }
+    return { id: entryId, name, isDubbed: isDubbedText(name), videos: asList(videos, ANIMESFHD, 'lista de episódios').flatMap((video) => toVideo(video, entryId)) }
   }
 
   private getJson(step: SiteStep, path: string, { signal, notFound }: { signal?: AbortSignal; notFound?: () => Error } = {}): Promise<unknown> {
     return this.site.request(`${this.url}${path}`, { step, signal, timeoutMs: ANSWER_TIMEOUT_MS }, async (res) => {
       if (res.statusCode === HTTP_NOT_FOUND && notFound) throw notFound()
-      await assertAccepted(res, () => true, '')
-      return parseJson(await readLimited(res))
+      return readAddonJson(res, ANIMESFHD)
     })
-  }
-}
-
-function parseJson(text: string): unknown {
-  try {
-    // nosemgrep: own-unvalidated-json-parse — typed as unknown; asRecord, asList, toSummary and toVideo check each field
-    return JSON.parse(text)
-  } catch {
-    throw new AnimesFhdError('resposta do AnimesFHD não é JSON')
   }
 }

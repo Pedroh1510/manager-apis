@@ -1,10 +1,11 @@
 // @vitest-environment node
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { createJsonLogger } from '../logger.js'
-import { SiteBlockedError } from './animesFhdErrors.js'
+import { ANIMESFHD, FENIXFLIX } from './dubbedSources.js'
+import { SiteBlockedError } from './siteErrors.js'
 import { describeBlock, MAX_DAILY_DOWNLOADS, SiteLimits } from './siteLimits.js'
 
 const HOUR = 3_600_000
@@ -15,7 +16,7 @@ const START = Date.parse('2027-01-02T16:55:00Z')
 async function scenario({ random = 0, dataDir = mkdtempSync(join(tmpdir(), 'afhd-limits-')) } = {}) {
   const clock = { now: START }
   const lines: string[] = []
-  const open = () => SiteLimits.open(dataDir, { logger: createJsonLogger((line) => lines.push(line)), now: () => clock.now, random: () => random })
+  const open = () => SiteLimits.open(ANIMESFHD, dataDir, { logger: createJsonLogger((line) => lines.push(line)), now: () => clock.now, random: () => random })
   return { clock, lines, dataDir, restart: open, limits: await open() }
 }
 const hoursPaused = (limits: SiteLimits, clock: { now: number }) => {
@@ -98,15 +99,25 @@ describe('SiteLimits pause', () => {
       writeFileSync(join(dataDir, 'limites-animesfhd.json'), text)
       const { limits, clock, lines } = await scenario({ dataDir })
       expect([hoursPaused(limits, clock), limits.readBlock()?.blocksSearch]).toEqual([1, true])
-      expect(lines.join()).toContain('animesfhd limits unreadable')
+      expect(lines.join()).toContain('dubbed source limits unreadable')
     }
+  })
+
+  it('each source has its own pause, count and file', async () => {
+    const { limits, dataDir } = await scenario()
+    const fenix = await SiteLimits.open(FENIXFLIX, dataDir, { logger: createJsonLogger(() => {}), now: () => START, random: () => 0 })
+    await fenix.refused('link', null)
+    await fenix.countDownload()
+    expect([limits.readBlock(), limits.readDaily().used, fenix.readDaily().used]).toEqual([null, 0, 1])
+    expect(() => fenix.assertOpen('link')).toThrow('FenixFlix recusou; tente depois de 14:55')
+    expect(readdirSync(dataDir)).toEqual(['limites-fenixflix.json'])
   })
 
   it('a record it cannot write is logged and still counts in memory', async () => {
     const { limits, lines } = await scenario({ dataDir: '/proc/nada' })
     await limits.refused('link', null)
     expect(limits.readBlock()).not.toBeNull()
-    expect(lines.join()).toContain('animesfhd limits not saved')
+    expect(lines.join()).toContain('dubbed source limits not saved')
   })
 })
 
@@ -141,7 +152,7 @@ describe('describeBlock', () => {
   })
 
   it('tells the time in Brasília, and the day when it is another one', () => {
-    const block = (until: string) => describeBlock({ reason: 'refused', until, blocksSearch: true }, START)
+    const block = (until: string) => describeBlock(ANIMESFHD, { reason: 'refused', until, blocksSearch: true }, START)
     expect(block('2027-01-02T17:55:00Z')).toBe('AnimesFHD recusou; tente depois de 14:55')
     expect(block('2027-01-03T04:10:00Z')).toBe('AnimesFHD recusou; tente depois de 01:10 de 03/01')
   })

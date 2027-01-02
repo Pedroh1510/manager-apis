@@ -6,10 +6,10 @@ import { isInProgress } from './useSiteDownloads';
 
 const REFRESH_MS = 3000;
 
-const isChanging = ({ site, items }: DownloadsOverview) => site.state !== 'normal' || items.some(isInProgress);
+const isChanging = ({ sources, items }: DownloadsOverview) => sources.some(({ state }) => state !== 'normal') || items.some(isInProgress);
 
 /**
- * The AnimesFHD queue of the whole server, every 3s while something is going on or the site is paused; idle, only
+ * The queue of dubbed episodes of the whole server, every 3s while something is going on or a source is blocked; idle, only
  * when the screen opens, gets the focus back or asks for it.
  * @example const { data, refetch } = useDownloadsOverview()
  */

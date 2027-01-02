@@ -23,7 +23,7 @@ const summary = (id: number, title: string): SeriesSummary => ({
   id, title, alternateTitles: [], year: 2002, status: 'ended', network: '', episodeFileCount: 1, episodeCount: 1, sizeOnDisk: 0, added: '',
 })
 const detail: SeriesDetail = {
-  id: 1, tvdbId: null, title: 'Primal', alternateTitles: [], year: 2019, status: 'ended', network: '', overview: '', sizeOnDisk: 0, episodeFileCount: 0, episodeCount: 0, seasons: [],
+  id: 1, tvdbId: null, imdbId: null, title: 'Primal', alternateTitles: [], year: 2019, status: 'ended', network: '', overview: '', sizeOnDisk: 0, episodeFileCount: 0, episodeCount: 0, seasons: [],
 }
 const config = (lingarr: boolean) => ({ qbittorrent: false, sonarr: true, sonarrUpload: false, tdarr: false, anilist: false, lingarr })
 const card = (name: string) => screen.getByText(name).closest('a') as HTMLElement

@@ -9,7 +9,7 @@ const sonarrEpisode = (id: number, seasonNumber: number, episodeNumber: number, 
 })
 /** Three seasons of 12, as Sonarr has Duke of Death. */
 const dukeEpisodes = Array.from({ length: 36 }, (_, index) => sonarrEpisode(100 + index, Math.floor(index / 12) + 1, (index % 12) + 1, index + 1))
-const numbering = (isAnime: boolean, episodes: NumberedEpisode[]): SeriesNumbering => ({ title: 'Duke', isAnime, episodes })
+const numbering = (isAnime: boolean, episodes: NumberedEpisode[]): SeriesNumbering => ({ title: 'Duke', imdbId: null, isAnime, episodes })
 const codes = (matches: ReturnType<typeof matchEpisodes>) =>
   matches.map(({ number, episode }) => `${number}→${episode ? `${episode.seasonNumber}x${episode.episodeNumber}` : 'nada'}`)
 

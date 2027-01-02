@@ -18,7 +18,7 @@ const API_TABS: readonly ApiTab[] = [
 ];
 
 /** Its queue lives in our own server, so it has no bull-board. */
-const ANIMESFHD_TAB = { api: 'animesfhd', label: 'AnimesFHD' } as const;
+const DUBBED_TAB = { api: 'animesfhd', label: 'Dublados' } as const;
 
 function ApiQueues({ tab }: { tab: ApiTab }) {
 	const boardUrl = `${tab.baseUrl}/queues`;
@@ -41,7 +41,7 @@ function ApiQueues({ tab }: { tab: ApiTab }) {
 
 /**
  * Native queue counts on top, each API's own bull-board below for retries,
- * payloads and cleanup; the AnimesFHD tab, only with the integration on, shows
+ * payloads and cleanup; the Dublados tab, only with the "Fonte dublada" on, shows
  * the downloads of our server. The selected tab lives in `?api=`.
  * @example <Route path='filas' element={<QueuesPage />} />
  */
@@ -49,10 +49,10 @@ export function QueuesPage() {
 	const [params, setParams] = useSearchParams();
 	const { data: config, isPending } = useServerConfig();
 	const wanted = params.get('api');
-	const tabs = config?.animesfhd === true ? [...API_TABS, ANIMESFHD_TAB] : API_TABS;
+	const tabs = config?.animesfhd === true ? [...API_TABS, DUBBED_TAB] : API_TABS;
 	const current = tabs.find((tab) => tab.api === wanted) ?? API_TABS[0];
 	// Until the config arrives, Mangas would load its bull-board for nothing.
-	const isUndecided = isPending && wanted === ANIMESFHD_TAB.api;
+	const isUndecided = isPending && wanted === DUBBED_TAB.api;
 
 	return (
 		<div className='mx-auto flex h-full max-w-7xl flex-col gap-4'>
@@ -78,7 +78,7 @@ export function QueuesPage() {
 				</div>
 			</header>
 
-			{isUndecided ? <LoadingSpinner /> : current.api === ANIMESFHD_TAB.api ? <DownloadsPanel /> : <ApiQueues tab={current} />}
+			{isUndecided ? <LoadingSpinner /> : current.api === DUBBED_TAB.api ? <DownloadsPanel /> : <ApiQueues tab={current} />}
 		</div>
 	);
 }

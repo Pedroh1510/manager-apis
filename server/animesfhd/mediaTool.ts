@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process'
-import { AnimesFhdError, toAnimesFhdError } from './animesFhdErrors.js'
+import { DubbedSiteError, toDubbedSiteError } from './siteErrors.js'
 
 const MAX_STDERR_CHARS = 2000
 const MAX_STDOUT_BYTES = 64 * 1024
@@ -37,13 +37,13 @@ export function runMediaTool({ name, program, args, signal, failure }: MediaTool
       size += chunk.length
       if (size <= MAX_STDOUT_BYTES) return void output.push(chunk)
       tool.kill('SIGKILL')
-      reject(new AnimesFhdError(`resposta do ${name} grande demais`))
+      reject(new DubbedSiteError(`resposta do ${name} grande demais`))
     })
     tool.stderr.on('data', (chunk: Buffer) => (stderr = (stderr + String(chunk)).slice(-MAX_STDERR_CHARS)))
-    tool.once('error', (error: NodeJS.ErrnoException) => reject(error.code === 'ENOENT' ? new AnimesFhdError(`${name} não encontrado no servidor`) : toAnimesFhdError(error, name, signal)))
+    tool.once('error', (error: NodeJS.ErrnoException) => reject(error.code === 'ENOENT' ? new DubbedSiteError(`${name} não encontrado no servidor`) : toDubbedSiteError(error, name, signal)))
     tool.once('close', (code) => {
       if (code === 0) return resolve(Buffer.concat(output).toString())
-      reject(new AnimesFhdError(`${failure} (${name} saiu com ${code})`, { cause: stderr }))
+      reject(new DubbedSiteError(`${failure} (${name} saiu com ${code})`, { cause: stderr }))
     })
   })
 }
