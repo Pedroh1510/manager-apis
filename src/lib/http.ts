@@ -17,6 +17,7 @@ function rejectHtmlResponse(response: AxiosResponse): AxiosResponse {
 function createJsonClient(baseURL: string | undefined): AxiosInstance {
 	const client = axios.create({
 		baseURL,
+		timeout: 60000,
 		headers: {
 			'Content-Type': 'application/json',
 			'User-Agent':
