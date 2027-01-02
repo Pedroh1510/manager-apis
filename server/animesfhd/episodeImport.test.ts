@@ -6,12 +6,13 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import type { CommandStatus, ImportChoice } from '../sonarr/manualImport.js'
 import { SonarrImportFileNotFoundError } from '../sonarr/sonarrGateway.js'
 import { dukeNumbering, DUKE_LINK, InMemorySeriesLinks } from '../test/animesFhdFixtures.js'
-import { FakeAnimesFhd, LOCAL_POLICY, refuseDirectAccess, type FakeAnimesFhdOptions } from '../test/FakeAnimesFhd.js'
+import { FakeAnimesFhd, fakeMp4, LOCAL_POLICY, refuseDirectAccess, type FakeAnimesFhdOptions } from '../test/FakeAnimesFhd.js'
 import { FakeSonarrGateway, type FakeSonarrData } from '../test/FakeSonarrGateway.js'
 import { makeMp4, probeStreams } from '../test/tinyVideo.js'
 import { AddonCatalog } from './animesFhdCatalog.js'
-import { AnimesFhdRefusedError } from './animesFhdErrors.js'
+import { AnimesFhdError, AnimesFhdRefusedError } from './animesFhdErrors.js'
 import { clearLeftovers, importEpisode, type ImportStage } from './episodeImport.js'
+import { VIDEO_LIMITS, type VideoLimits } from './videoDownload.js'
 
 /** Episode 13 of the entry. */
 const S02E01 = 113
@@ -33,9 +34,10 @@ interface Scenario {
   command?: CommandStatus
   sonarr?: FakeSonarrData
   downloadDir?: string
+  limits?: VideoLimits
 }
 
-async function scenario({ site = {}, links = new InMemorySeriesLinks([DUKE_LINK]), hasFile = false, onImport, command, sonarr = {}, downloadDir }: Scenario = {}) {
+async function scenario({ site = {}, links = new InMemorySeriesLinks([DUKE_LINK]), hasFile = false, onImport, command, sonarr = {}, downloadDir, limits = { minBytes: 1, maxBytes: 1_000_000 } }: Scenario = {}) {
   const fake = await FakeAnimesFhd.start({ video: mp4, ...site })
   sites.push(fake)
   const dir = downloadDir ?? mkdtempSync(join(tmpdir(), 'afhd-dir-'))
@@ -49,14 +51,14 @@ async function scenario({ site = {}, links = new InMemorySeriesLinks([DUKE_LINK]
     return commandId
   }
   const stages: ImportStage[] = []
-  const deps = { catalog: new AddonCatalog(fake.addonUrl, LOCAL_POLICY), links, sonarr: gateway, downloadDir: dir, accessToken: null, policy: LOCAL_POLICY, pollMs: 1 }
+  const deps = { catalog: new AddonCatalog(fake.addonUrl, LOCAL_POLICY), links, sonarr: gateway, downloadDir: dir, accessToken: null, policy: LOCAL_POLICY, pollMs: 1, limits }
   const run = (episodeId = S02E01, signal = new AbortController().signal) => importEpisode(deps, { seriesId: 7, episodeId }, signal, (stage) => stages.push(stage))
   return { fake, dir, gateway, stages, run }
 }
 
 describe('importEpisode', () => {
   it('downloads the matching episode and gives Sonarr an MKV in Portuguese, as WEBDL-720p', async () => {
-    let received: { choice: ImportChoice; streams: Promise<Awaited<ReturnType<typeof probeStreams>>>; mode: number; files: string[] } | undefined
+    let received: { choice: ImportChoice; streams: Promise<Awaited<ReturnType<typeof probeStreams>>>; mode: number; fileMode: number; files: string[] } | undefined
     let isTaken = false
     const { fake, dir, stages, run } = await scenario({
       sonarr: { numberings: { get 7() { return dukeNumbering(isTaken ? [S02E01] : []) } } },
@@ -65,7 +67,7 @@ describe('importEpisode', () => {
         // Sonarr moves the file away; the copy is looked at after the folder is gone.
         const copy = join(mkdtempSync(join(tmpdir(), 'tv-')), 'x.mkv')
         writeFileSync(copy, readFileSync(choice.path))
-        received = { choice, streams: probeStreams(copy), mode: statSync(folder).mode & 0o777, files: readdirSync(folder) }
+        received = { choice, streams: probeStreams(copy), mode: statSync(folder).mode & 0o777, fileMode: statSync(choice.path).mode & 0o111, files: readdirSync(folder) }
         isTaken = true
       },
     })
@@ -75,6 +77,7 @@ describe('importEpisode', () => {
     expect((await received?.streams)?.streams.map(({ language }) => language)).toEqual([undefined, 'por'])
     // Sonarr runs as another user of the same group, and only the MKV is there to be listed.
     expect([received?.mode, received?.files]).toEqual([0o775, ['S02E01.WEBDL-720p.mkv']])
+    expect(received?.fileMode).toBe(0)
     expect([...new Set(stages.map(({ state }) => state))]).toEqual(['downloading', 'converting', 'importing'])
     expect(readdirSync(dir)).toEqual([])
   })
@@ -87,9 +90,28 @@ describe('importEpisode', () => {
     expect(readdirSync(dir)).toEqual([])
   })
 
-  it('cleans the folder after a broken video, a failed import and a stop', async () => {
-    const broken = await scenario({ site: { video: Buffer.from('not a video') } })
-    await expect(broken.run()).rejects.toThrow('conversão para MKV falhou')
+  it('a file that is not the episode is a failure of the episode: nothing is imported, nothing stays', async () => {
+    const withRuntime = (runtimeSeconds: number): FakeSonarrData => ({ numberings: { 7: { ...dukeNumbering(), episodes: dukeNumbering().episodes.map((episode) => ({ ...episode, runtimeSeconds })) } } })
+    const failures: [Scenario, string][] = [
+      [{ site: { answerVideo: (_req, res) => void res.writeHead(200, { 'Content-Type': 'application/octet-stream' }).end(mp4) } }, 'não é um vídeo'],
+      [{ site: { video: Buffer.from('MZ an executable') } }, 'não é um MP4'],
+      [{ limits: VIDEO_LIMITS }, 'menor que o mínimo de 20 MB'],
+      [{ limits: { minBytes: 1, maxBytes: 100 } }, 'maior que o limite'],
+      [{ site: { video: fakeMp4(5000) } }, 'não consegui ler o vídeo baixado'],
+      [{ sonarr: withRuntime(1440) }, 'duração fora do esperado'],
+    ]
+    for (const [options, message] of failures) {
+      const { dir, gateway, run } = await scenario(options)
+      const error = await run().catch((failure: unknown) => failure as Error)
+      expect(error, message).toBeInstanceOf(AnimesFhdError)
+      expect(error, message).not.toBeInstanceOf(AnimesFhdRefusedError)
+      expect((error as Error).message).toContain(message)
+      expect(gateway.calls.some((call) => call.startsWith('startManualImport'))).toBe(false)
+      expect(readdirSync(dir)).toEqual([])
+    }
+  })
+
+  it('cleans the folder after a failed import and a stop', async () => {
     const failed = await scenario({ command: { state: 'failed', message: 'No files' } })
     await expect(failed.run()).rejects.toThrow('o Sonarr não importou o arquivo: No files')
     const stop = new AbortController()
@@ -98,7 +120,7 @@ describe('importEpisode', () => {
       setTimeout(() => stop.abort(), 20)
     } } })
     await expect(stopped.run(S02E01, stop.signal)).rejects.toThrow()
-    for (const { dir } of [broken, failed, stopped]) expect(readdirSync(dir)).toEqual([])
+    for (const { dir } of [failed, stopped]) expect(readdirSync(dir)).toEqual([])
   })
 
   it('does not trust a finished command: the episode must have the file', async () => {
@@ -119,7 +141,9 @@ describe('importEpisode', () => {
     await expect(present.run()).rejects.toThrow('o episódio já tem arquivo')
     const unknown = await scenario()
     await expect(unknown.run(999)).rejects.toThrow('o AnimesFHD não tem este episódio')
-    for (const { fake } of [unlinked, present, unknown]) expect(fake.requests.filter(({ path }) => path.includes('/stream/'))).toEqual([])
+    const noRuntime = await scenario({ sonarr: { numberings: { 7: { ...dukeNumbering(), episodes: dukeNumbering().episodes.map((episode) => ({ ...episode, runtimeSeconds: null })) } } } })
+    await expect(noRuntime.run()).rejects.toThrow('o Sonarr não informa a duração do episódio nem a da série')
+    for (const { fake } of [unlinked, present, unknown, noRuntime]) expect(fake.requests.filter(({ path }) => path.includes('/stream/'))).toEqual([])
   })
 
   it('creates its own folder, but not the mount above it', async () => {

@@ -10,7 +10,8 @@ import { matchEpisodes, type EntryVideo } from './episodeMatch.js'
 import type { DestinationPolicy } from './honestHttp.js'
 import { remuxDubbed } from './remux.js'
 import type { SeriesLinks } from './seriesLinks.js'
-import { downloadVideo } from './videoDownload.js'
+import { assertEpisodeVideo } from './videoCheck.js'
+import { downloadVideo, type VideoLimits } from './videoDownload.js'
 
 export interface EpisodeImportDeps {
   catalog: AnimesFhdCatalog
@@ -23,6 +24,8 @@ export interface EpisodeImportDeps {
   policy: DestinationPolicy
   /** Only the tests change it. */
   pollMs?: number
+  /** Only the tests change it. */
+  limits?: VideoLimits
 }
 
 export interface EpisodeJob {
@@ -39,6 +42,7 @@ const JOB_PREFIX = 'job-'
 /** Sonarr moves the file out as another user of the same group. */
 const SHARED_FOLDER_MODE = 0o775
 const DOWNLOAD_TIMEOUT_MS = 30 * 60 * 1000
+const CHECK_TIMEOUT_MS = 60 * 1000
 const REMUX_TIMEOUT_MS = 10 * 60 * 1000
 const IMPORT_TIMEOUT_MS = 10 * 60 * 1000
 const POLL_MS = 2000
@@ -46,14 +50,16 @@ const POLL_MS = 2000
 const isErrorCode = (error: unknown, code: string) => (error as NodeJS.ErrnoException | null)?.code === code
 
 /** Both the match and the state are read now: the queue may have waited for hours. */
-async function findMatch({ catalog, links, sonarr }: EpisodeImportDeps, { seriesId, episodeId }: EpisodeJob): Promise<{ video: EntryVideo; episode: NumberedEpisode }> {
+async function findMatch({ catalog, links, sonarr }: EpisodeImportDeps, { seriesId, episodeId }: EpisodeJob): Promise<{ video: EntryVideo; episode: NumberedEpisode; runtimeSeconds: number }> {
   const link = await links.find(seriesId)
   if (!link) throw new AnimesFhdError(`a série ${seriesId} não está ligada ao AnimesFHD`)
   const [entry, numbering] = await Promise.all([catalog.readEntry(link.entryId), sonarr.getSeriesNumbering(seriesId)])
   const match = matchEpisodes(entry.videos, numbering).find(({ episode }) => episode?.id === episodeId)
   if (!match?.episode) throw new AnimesFhdError(`o AnimesFHD não tem este episódio (id ${episodeId})`)
   if (match.episode.state === 'downloaded') throw new AnimesFhdError(`o episódio já tem arquivo (id ${episodeId})`)
-  return { video: match.video, episode: match.episode }
+  const { runtimeSeconds } = match.episode
+  if (runtimeSeconds === null) throw new AnimesFhdError('o Sonarr não informa a duração do episódio nem a da série: não dá para conferir o vídeo')
+  return { video: match.video, episode: match.episode, runtimeSeconds }
 }
 
 async function createJobFolder(downloadDir: string): Promise<string> {
@@ -101,20 +107,21 @@ async function waitForImport(sonarr: SonarrGateway, commandId: number, pollMs: n
 }
 
 /**
- * One episode, from the site to Sonarr: link, MP4, MKV with the audio in Portuguese, manual import. Its folder is
+ * One episode, from the site to Sonarr: link, MP4, check of the file, MKV with the audio in Portuguese, manual import. Its folder is
  * always removed. `signal` stops it until the import starts; from then on Sonarr owns the file.
  * @example await importEpisode(deps, { seriesId: 7, episodeId: 113 }, signal, (stage) => show(stage))
  */
 export async function importEpisode(deps: EpisodeImportDeps, job: EpisodeJob, signal: AbortSignal, onStage: (stage: ImportStage) => void): Promise<void> {
-  const { catalog, sonarr, downloadDir, accessToken, policy, pollMs = POLL_MS } = deps
-  const { video, episode } = await findMatch(deps, job)
+  const { catalog, sonarr, downloadDir, accessToken, policy, pollMs = POLL_MS, limits } = deps
+  const { video, episode, runtimeSeconds } = await findMatch(deps, job)
   const url = await catalog.readVideoUrl(video.id, signal)
   const folder = await createJobFolder(downloadDir)
   try {
     const [mp4, mkv] = [join(folder, 'video.mp4'), join(folder, fileNameOf(episode))]
     const downloadSignal = AbortSignal.any([signal, AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS)])
-    await downloadVideo(url, mp4, { signal: downloadSignal, policy, accessToken, onProgress: (progress) => onStage({ state: 'downloading', progress }) })
+    await downloadVideo(url, mp4, { signal: downloadSignal, policy, accessToken, limits, onProgress: (progress) => onStage({ state: 'downloading', progress }) })
     onStage({ state: 'converting' })
+    await assertEpisodeVideo(mp4, runtimeSeconds, AbortSignal.any([signal, AbortSignal.timeout(CHECK_TIMEOUT_MS)]))
     await remuxDubbed(mp4, mkv, AbortSignal.any([signal, AbortSignal.timeout(REMUX_TIMEOUT_MS)]))
     await rm(mp4)
     signal.throwIfAborted()

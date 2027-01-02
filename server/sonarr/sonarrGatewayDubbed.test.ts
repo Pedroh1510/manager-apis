@@ -12,7 +12,7 @@ async function gatewayOf(options: FakeSonarrOptions) {
   return { api, gateway: new FetchSonarrGateway({ url: api.url, apiKey: 'k' }, undefined, () => new Date('2027-01-02T00:00:00Z')) }
 }
 
-const duke = { id: 7, title: 'Duke', sortTitle: 'duke', year: 2021, status: 'ended', seasons: [], seriesType: 'anime' }
+const duke = { id: 7, title: 'Duke', sortTitle: 'duke', year: 2021, status: 'ended', seasons: [], seriesType: 'anime', runtime: 24 }
 const candidate = { path: '/downloads/animesfhd/x/S02E01.mkv', size: 5, quality: { quality: { name: 'Unknown' } }, languages: [{ id: 0, name: 'Unknown' }] }
 const source = { kind: 'folder', folder: '/downloads/animesfhd/x' } as const
 const choice = { path: candidate.path, seriesId: 7, episodeIds: [113], declared: { quality: 'WEBDL-720p', language: 'Portuguese (Brazil)' } }
@@ -23,17 +23,19 @@ describe('getSeriesNumbering', () => {
     const { gateway } = await gatewayOf({
       series: [duke],
       episodes: [
-        { id: 113, seasonNumber: 2, episodeNumber: 1, absoluteEpisodeNumber: 13, title: 'Piscina', airDateUtc: '2023-07-01T00:00:00Z', hasFile: false, monitored: true },
-        { id: 99, seasonNumber: 0, episodeNumber: 1, title: 'Extra', hasFile: true, monitored: false },
+        { id: 113, seasonNumber: 2, episodeNumber: 1, absoluteEpisodeNumber: 13, title: 'Piscina', airDateUtc: '2023-07-01T00:00:00Z', hasFile: false, monitored: true, runtime: 25 },
+        { id: 99, seasonNumber: 0, episodeNumber: 1, title: 'Extra', hasFile: true, monitored: false, runtime: 0 },
       ],
     })
     expect(await gateway.getSeriesNumbering(7)).toEqual({
       title: 'Duke', isAnime: true,
       episodes: [
-        { id: 113, seasonNumber: 2, episodeNumber: 1, absoluteNumber: 13, title: 'Piscina', state: 'missing', monitored: true },
-        { id: 99, seasonNumber: 0, episodeNumber: 1, absoluteNumber: null, title: 'Extra', state: 'downloaded', monitored: false },
+        { id: 113, seasonNumber: 2, episodeNumber: 1, absoluteNumber: 13, title: 'Piscina', state: 'missing', monitored: true, runtimeSeconds: 1500 },
+        { id: 99, seasonNumber: 0, episodeNumber: 1, absoluteNumber: null, title: 'Extra', state: 'downloaded', monitored: false, runtimeSeconds: 1440 },
       ],
     })
+    const unknown = await gatewayOf({ series: [{ ...duke, runtime: 0 }], episodes: [{ id: 113, seasonNumber: 2, episodeNumber: 1, title: 'Piscina', hasFile: false, monitored: true }] })
+    expect((await unknown.gateway.getSeriesNumbering(7)).episodes[0].runtimeSeconds).toBeNull()
     await expect(gateway.getSeriesNumbering(8)).rejects.toBeInstanceOf(SonarrNotFoundError)
   })
 })

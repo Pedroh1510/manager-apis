@@ -5,7 +5,7 @@ import { matchEpisodes } from './episodeMatch.js'
 
 const video = (episode: number, season = 1) => ({ id: `afhd:1:${season}${episode}`, title: `Episódio ${episode}`, season, episode })
 const sonarrEpisode = (id: number, seasonNumber: number, episodeNumber: number, absoluteNumber: number | null = null): NumberedEpisode => ({
-  id, seasonNumber, episodeNumber, absoluteNumber, title: `E${id}`, state: 'missing', monitored: true,
+  id, seasonNumber, episodeNumber, absoluteNumber, title: `E${id}`, state: 'missing', monitored: true, runtimeSeconds: 1440,
 })
 /** Three seasons of 12, as Sonarr has Duke of Death. */
 const dukeEpisodes = Array.from({ length: 36 }, (_, index) => sonarrEpisode(100 + index, Math.floor(index / 12) + 1, (index % 12) + 1, index + 1))

@@ -1,7 +1,7 @@
 // @vitest-environment node
-import { mkdtempSync, readdirSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createAnimesFhd } from './animesFhd.js'
 import { createJsonLogger } from '../logger.js'
@@ -82,6 +82,32 @@ describe('/api/animesfhd downloads', () => {
 
     expect((await call(app, 'POST', '/series/7/downloads', { episodeId: 103 })).body).toEqual({ queued: 1 })
     await vi.waitFor(() => expect(fake.videoRequests).toBe(2))
+  })
+
+  it('a bad file fails its episode with the reason, and the queue goes on', async () => {
+    const { app, fake, downloadDir } = await appWith({ video: Buffer.from('MZ an executable, not a video') }, { numberings: { 7: dukeNumbering(Array.from({ length: 34 }, (_, index) => 101 + index)) } })
+    await link(app)
+    await call(app, 'POST', '/series/7/downloads', { allMissing: true })
+    const message = 'vídeo menor que o mínimo de 20 MB'
+    await vi.waitFor(async () => expect((await call(app, 'GET', '/series/7/downloads')).body).toEqual({
+      episodes: [135, 136].map((episodeId) => ({ episodeId, state: 'failed', progress: null, message })), stopped: null,
+    }))
+    expect(fake.videoRequests).toBe(2)
+    expect(readdirSync(downloadDir)).toEqual([])
+  })
+
+  it('no address of the app gives out a downloaded file', async () => {
+    const { app, downloadDir } = await appWith()
+    const mark = 'conteudo-baixado'
+    mkdirSync(join(downloadDir, 'job-1'))
+    writeFileSync(join(downloadDir, 'job-1', 'video.mp4'), mark)
+    const file = `${basename(downloadDir)}/job-1/video.mp4`
+    const paths = [
+      `${downloadDir}/job-1/video.mp4`, '/downloads/animesfhd/job-1/video.mp4', '/job-1/video.mp4', `/..%2f${file}`, `/%2e%2e%2f${file}`, `/assets/..%2f..%2f${file}`,
+      `/${encodeURIComponent(`${downloadDir}/job-1/video.mp4`)}`, '/api/animesfhd/job-1/video.mp4', '/api/animesfhd/series/7/downloads/job-1/video.mp4',
+    ]
+    const bodies = await Promise.all(paths.map(async (path) => (await callApp(app, 'GET', path)).body))
+    expect(bodies.filter((body) => body.includes(mark))).toEqual([])
   })
 
   it('the access token goes to the site and shows up nowhere else', async () => {

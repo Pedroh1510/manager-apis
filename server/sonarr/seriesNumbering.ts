@@ -1,8 +1,8 @@
 import { deriveEpisodeState, type EpisodeState, type RawEpisode, type RawSeries } from './seriesDetail.js'
 
-/** What `/series` and `/episode` say about the numbering of a series, besides what the other screens read. */
-export type RawNumberedSeries = Pick<RawSeries, 'title'> & { seriesType?: string }
-export type RawNumberedEpisode = RawEpisode & { absoluteEpisodeNumber?: number }
+/** What `/series` and `/episode` say about the numbering of a series, besides what the other screens read; `runtime` in minutes, 0 when unknown. */
+export type RawNumberedSeries = Pick<RawSeries, 'title'> & { seriesType?: string; runtime?: number }
+export type RawNumberedEpisode = RawEpisode & { absoluteEpisodeNumber?: number; runtime?: number }
 
 export interface NumberedEpisode {
   id: number
@@ -13,6 +13,8 @@ export interface NumberedEpisode {
   title: string
   state: EpisodeState
   monitored: boolean
+  /** Of the episode, else of the series; null when Sonarr knows neither. */
+  runtimeSeconds: number | null
 }
 
 export interface SeriesNumbering {
@@ -23,6 +25,7 @@ export interface SeriesNumbering {
 }
 
 const ANIME_TYPE = 'anime'
+const SECONDS_PER_MINUTE = 60
 
 /** @example toSeriesNumbering(series, episodes, new Date()).episodes[0].absoluteNumber // 1 */
 export function toSeriesNumbering(series: RawNumberedSeries, episodes: RawNumberedEpisode[], now: Date): SeriesNumbering {
@@ -37,6 +40,7 @@ export function toSeriesNumbering(series: RawNumberedSeries, episodes: RawNumber
       title: episode.title,
       state: deriveEpisodeState(episode, now),
       monitored: episode.monitored,
+      runtimeSeconds: (episode.runtime || series.runtime || 0) * SECONDS_PER_MINUTE || null,
     })),
   }
 }

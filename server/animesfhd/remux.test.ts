@@ -1,9 +1,9 @@
 // @vitest-environment node
-import { existsSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { makeMp4, probeStreams } from '../test/tinyVideo.js'
+import { EXTRAS_MARK, makeMp4, probeStreams } from '../test/tinyVideo.js'
 import { remuxDubbed } from './remux.js'
 
 const folder = () => mkdtempSync(join(tmpdir(), 'afhd-'))
@@ -21,6 +21,20 @@ describe('remuxDubbed', () => {
     expect(after.streams.map(({ codec }) => codec)).toEqual(before.streams.map(({ codec }) => codec))
   })
 
+  it('leaves subtitles, chapters, metadata and the other tracks behind', async () => {
+    const dir = folder()
+    const [input, output] = [join(dir, 'in.mp4'), join(dir, 'out.mkv')]
+    await makeMp4(input, { hasExtras: true, audioCodecs: ['aac', 'ac3'], videoTracks: 2 })
+    const before = await probeStreams(input)
+    expect([before.chapters, before.streams.some(({ type }) => type === 'subtitle'), before.raw.split(EXTRAS_MARK).length > 4]).toEqual([1, true, true])
+    await remuxDubbed(input, output, signal())
+    const after = await probeStreams(output)
+    expect(after.streams).toEqual([{ type: 'video', codec: 'h264', language: undefined }, { type: 'audio', codec: 'aac', language: 'por' }])
+    expect(after.chapters).toBe(0)
+    expect(after.raw).not.toContain(EXTRAS_MARK)
+    expect(readFileSync(output).includes(EXTRAS_MARK)).toBe(false)
+  })
+
   it('a file that is not an MP4 is an error, even a playlist that points elsewhere', async () => {
     const dir = folder()
     const input = join(dir, 'in.mp4')
@@ -30,7 +44,7 @@ describe('remuxDubbed', () => {
 
   it('does not accept a video without audio', async () => {
     const dir = folder()
-    await makeMp4(join(dir, 'in.mp4'), { hasAudio: false })
+    await makeMp4(join(dir, 'in.mp4'), { audioCodecs: [] })
     await expect(remuxDubbed(join(dir, 'in.mp4'), join(dir, 'out.mkv'), signal())).rejects.toThrow('conversão para MKV falhou')
   })
 

@@ -1,11 +1,11 @@
 // @vitest-environment node
-import { mkdtempSync, readFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { FakeAnimesFhd, LOCAL_POLICY, refuseDirectAccess, type FakeAnimesFhdOptions, type VideoAnswer } from '../test/FakeAnimesFhd.js'
+import { fakeMp4, FakeAnimesFhd, LOCAL_POLICY, refuseDirectAccess, type FakeAnimesFhdOptions, type VideoAnswer } from '../test/FakeAnimesFhd.js'
 import { AnimesFhdError, AnimesFhdRefusedError } from './animesFhdErrors.js'
-import { downloadVideo, type VideoDownloadOptions } from './videoDownload.js'
+import { downloadVideo, VIDEO_LIMITS, type VideoDownloadOptions } from './videoDownload.js'
 
 const sites: FakeAnimesFhd[] = []
 afterEach(async () => void (await Promise.all(sites.splice(0).map((site) => site.close()))))
@@ -16,7 +16,7 @@ async function download(site: FakeAnimesFhdOptions, options: Partial<VideoDownlo
   const fake = await FakeAnimesFhd.start(site)
   sites.push(fake)
   const path = join(mkdtempSync(join(tmpdir(), 'afhd-')), 'video.mp4')
-  const result = downloadVideo(`${fake.url}/link/1?_v=signed`, path, { signal: AbortSignal.timeout(5000), policy: LOCAL_POLICY, accessToken: null, ...options })
+  const result = downloadVideo(`${fake.url}/link/1?_v=signed`, path, { signal: AbortSignal.timeout(5000), policy: LOCAL_POLICY, accessToken: null, limits: { minBytes: 1, maxBytes: 1_000_000 }, ...options })
   return { fake, path, result }
 }
 const answer = (status: number, headers: Record<string, string>, body = ''): VideoAnswer => (_req, res) => void res.writeHead(status, headers).end(body)
@@ -24,7 +24,7 @@ const answer = (status: number, headers: Record<string, string>, body = ''): Vid
 describe('downloadVideo', () => {
   it('writes the file and tells the progress', async () => {
     const progress: number[] = []
-    const { path, result } = await download({ video: Buffer.alloc(300_000, 1) }, { onProgress: (percent) => progress.push(percent) })
+    const { path, result } = await download({ video: fakeMp4(300_000) }, { onProgress: (percent) => progress.push(percent) })
     await result
     expect(readFileSync(path)).toHaveLength(300_000)
     expect(progress.at(-1)).toBe(100)
@@ -54,6 +54,8 @@ describe('downloadVideo', () => {
       [answer(500, {}), 'HTTP 500'],
       [answer(404, {}), 'HTTP 404'],
       [answer(200, { 'Content-Type': 'text/html' }, '<html>'), 'não é um vídeo'],
+      [answer(200, { 'Content-Type': 'application/octet-stream' }, fakeMp4(64).toString('latin1')), 'não é um vídeo'],
+      [answer(200, {}, fakeMp4(64).toString('latin1')), 'não é um vídeo'],
     ]
     for (const [answerVideo, message] of failures) {
       const error = await (await download({ answerVideo })).result.catch((failure: unknown) => failure as Error)
@@ -63,11 +65,60 @@ describe('downloadVideo', () => {
     }
   })
 
+  it('takes only 20 MB to 3 GB unless a test says otherwise', async () => {
+    expect(VIDEO_LIMITS).toEqual({ minBytes: 20 * 1024 * 1024, maxBytes: 3 * 1024 * 1024 * 1024 })
+    await expect((await download({ video: fakeMp4(5000) }, { limits: undefined })).result).rejects.toThrow('vídeo menor que o mínimo de 20 MB')
+    const declareHuge: VideoAnswer = (_req, res) => void res.writeHead(200, { 'Content-Type': 'video/mp4', 'Content-Length': VIDEO_LIMITS.maxBytes + 1 }).write(fakeMp4(64))
+    await expect((await download({ answerVideo: declareHuge }, { limits: undefined })).result).rejects.toThrow('vídeo maior que o limite de 3072 MB')
+  })
+
   it('limits the size, declared or not', async () => {
-    const declared = await download({ video: Buffer.alloc(2000) }, { maxBytes: 1000 })
-    await expect(declared.result).rejects.toThrow('maior que o limite')
-    const streamed = await download({ answerVideo: (_req, res) => void res.writeHead(200, { 'Content-Type': 'video/mp4' }).end(Buffer.alloc(2000)) }, { maxBytes: 1000 })
-    await expect(streamed.result).rejects.toThrow('maior que o limite')
+    const limits = { minBytes: 1000, maxBytes: 3000 }
+    const undeclared = (size: number): VideoAnswer => (_req, res) => {
+      res.writeHead(200, { 'Content-Type': 'video/mp4' }).write(fakeMp4(size))
+      res.end()
+    }
+    const refused: [FakeAnimesFhdOptions, string][] = [
+      [{ video: fakeMp4(999) }, 'menor que o mínimo'], [{ answerVideo: undeclared(999) }, 'menor que o mínimo'],
+      [{ video: fakeMp4(3001) }, 'maior que o limite'], [{ answerVideo: undeclared(3001) }, 'maior que o limite'],
+    ]
+    for (const [site, message] of refused) await expect((await download(site, { limits })).result).rejects.toThrow(message)
+    for (const size of [1000, 3000]) await (await download({ answerVideo: undeclared(size) }, { limits })).result
+  })
+
+  it('cuts an endless download at the limit', async () => {
+    let sent = 0
+    const endless: VideoAnswer = (_req, res) => {
+      res.writeHead(200, { 'Content-Type': 'video/mp4' }).write(fakeMp4(1000))
+      const timer = setInterval(() => void (res.write(Buffer.alloc(1000)), sent += 1000), 1)
+      res.on('close', () => clearInterval(timer))
+    }
+    await expect((await download({ answerVideo: endless }, { limits: { minBytes: 1, maxBytes: 10_000 } })).result).rejects.toThrow('maior que o limite')
+    expect(sent).toBeLessThan(1_000_000)
+  })
+
+  it('drops what does not start like an MP4, without waiting for the rest or writing it', async () => {
+    const starts = (...chunks: Buffer[]): VideoAnswer => async (_req, res) => {
+      res.writeHead(200, { 'Content-Type': 'video/mp4' })
+      // Never ends: only a check at the start answers before the idle timeout.
+      for (const chunk of chunks) await new Promise((resolve) => res.write(chunk, () => setTimeout(resolve, 10)))
+    }
+    for (const chunks of [[Buffer.from('MZ\x90\0 an executable')], [Buffer.from('#!/b'), Buffer.from('in/sh\n')], [Buffer.from('ftypisom at the wrong place')]]) {
+      const { path, result } = await download({ answerVideo: starts(...chunks) })
+      await expect(result).rejects.toThrow('o arquivo do AnimesFHD não é um MP4')
+      expect(existsSync(path) ? readFileSync(path).length : 0).toBe(0)
+    }
+    await expect((await download({ video: Buffer.from('ftyp') })).result).rejects.toThrow('não é um MP4')
+  })
+
+  it('finds the start of the MP4 in pieces too', async () => {
+    const file = fakeMp4(64)
+    const { path, result } = await download({ answerVideo: (_req, res) => {
+      res.writeHead(200, { 'Content-Type': 'video/mp4' }).write(file.subarray(0, 5))
+      setTimeout(() => res.end(file.subarray(5)), 20)
+    } })
+    await result
+    expect(readFileSync(path)).toEqual(file)
   })
 
   it('a cut download is an error, not a short file', async () => {

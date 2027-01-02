@@ -23,6 +23,14 @@ export interface FakeAnimesFhdOptions {
   streams?: unknown
 }
 
+/** Starts like an MP4 and has no video: enough for what only looks at the download. @example fakeMp4(2000).length // 2000 */
+export function fakeMp4(size: number): Buffer {
+  const file = Buffer.alloc(size, 1)
+  file.writeUInt32BE(16, 0)
+  file.write('ftypisom', 4)
+  return file
+}
+
 /** What the CDN answers to a client that is not its player. */
 export const refuseDirectAccess: VideoAnswer = (_req, res) => void res.writeHead(403, { 'Content-Type': 'text/html' }).end('<h1>Acesso negado. (DIRECT_ACCESS)</h1>')
 
@@ -87,7 +95,7 @@ export class FakeAnimesFhd {
 
   private sendVideo(req: IncomingMessage, res: ServerResponse): void {
     if (this.options.answerVideo) return this.options.answerVideo(req, res)
-    const video = this.options.video ?? Buffer.from('video')
+    const video = this.options.video ?? fakeMp4(64)
     res.writeHead(200, { 'Content-Type': 'video/mp4', 'Content-Length': video.length }).end(video)
   }
 
