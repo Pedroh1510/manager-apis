@@ -9,6 +9,8 @@ export interface Pendency {
 	date: string | null;
 	/** Path in this app where it is solved. */
 	href: string;
+	/** The episode that needs another release; only in "Sem legenda para traduzir". */
+	releaseSearch?: { seriesId: number; episodeId: number };
 }
 
 export interface PendencyGroup {

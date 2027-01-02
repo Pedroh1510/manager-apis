@@ -15,14 +15,16 @@ interface SeasonSectionProps {
 	downloads: ReadonlyMap<number, EpisodeDownload>;
 	/** Subtitles of the whole series, by episode id. */
 	subtitles: ReadonlyMap<number, EpisodeSubtitles>;
+	/** Episodes of the whole series whose file has no pt-BR subtitle. */
+	withoutPortuguese: ReadonlySet<number>;
 	actions: SeriesRowActions;
 }
 
 /**
  * Collapsible season: header with counts, monitor switch, search and delete actions; episodes when open.
- * @example <SeasonSection seriesId={1} season={season} isOpen onToggle={toggle} downloads={downloads} subtitles={subtitles} actions={actions} />
+ * @example <SeasonSection seriesId={1} season={season} isOpen onToggle={toggle} downloads={downloads} subtitles={subtitles} withoutPortuguese={ids} actions={actions} />
  */
-export function SeasonSection({ seriesId, season, isOpen, onToggle, downloads, subtitles, actions }: SeasonSectionProps) {
+export function SeasonSection({ seriesId, season, isOpen, onToggle, downloads, subtitles, withoutPortuguese, actions }: SeasonSectionProps) {
 	const title = seasonLabel(season.seasonNumber);
 	const target: ActionTarget = { kind: 'season', seasonNumber: season.seasonNumber };
 	const hasFiles = season.episodes.some((episode) => episode.file);
@@ -65,7 +67,7 @@ export function SeasonSection({ seriesId, season, isOpen, onToggle, downloads, s
 					)}
 				</span>
 			</div>
-			{isOpen && <EpisodesTable seriesId={seriesId} season={season} downloads={downloads} subtitles={subtitles} actions={actions} />}
+			{isOpen && <EpisodesTable seriesId={seriesId} season={season} downloads={downloads} subtitles={subtitles} withoutPortuguese={withoutPortuguese} actions={actions} />}
 		</section>
 	);
 }

@@ -9,9 +9,10 @@ import { useToast } from '../../../components/ui/useToast';
 import { getApiErrorMessage } from '../../../lib/apiError';
 import { FOCUS_RING } from '../../../components/ui/focusRing';
 import { formatAge, formatBytes } from '../lib/formatSeries';
+import { englishReleasesOf } from '../lib/englishReleases';
 import { RELEASE_SORTS, sortReleases, type ReleaseSort } from '../lib/sortReleases';
 import { fetchReleases, grabRelease } from '../services/api';
-import type { ReleaseQuery, ReleaseSummary } from '../services/types';
+import type { EpisodeToTranslate, ReleaseSearch, ReleaseSummary } from '../services/types';
 
 interface ReleaseRowProps {
 	release: ReleaseSummary;
@@ -48,14 +49,14 @@ function ReleaseRow({ release, isSent, isSending, onGrab }: ReleaseRowProps) {
 	);
 }
 
-function useGrab() {
+function useGrab(translate: EpisodeToTranslate | undefined) {
 	const toast = useToast();
 	const [sentGuids, setSentGuids] = useState<ReadonlySet<string>>(new Set());
 	const grab = useMutation({
-		mutationFn: (release: ReleaseSummary) => grabRelease({ guid: release.guid, indexerId: release.indexerId }),
+		mutationFn: (release: ReleaseSummary) => grabRelease({ guid: release.guid, indexerId: release.indexerId, ...(translate && { translate }) }),
 		onSuccess: (_data, release) => {
 			setSentGuids((current) => new Set(current).add(release.guid));
-			toast.success('Enviado para download');
+			toast.success(translate ? 'Enviado para download. A tradução é pedida depois da importação' : 'Enviado para download');
 		},
 		onError: (error: unknown) => toast.error(getApiErrorMessage(error))
 	});
@@ -63,10 +64,10 @@ function useGrab() {
 	return { send: (release: ReleaseSummary) => grab.mutate(release), sentGuids, sendingGuid };
 }
 
-function ReleaseList({ query }: { query: ReleaseQuery }) {
+function ReleaseList({ query, translate }: ReleaseSearch) {
 	// Each search hits every indexer live, so it is never retried or reused from cache.
-	const releases = useQuery({ queryKey: ['sonarr', 'releases', query], queryFn: () => fetchReleases(query), retry: false, gcTime: 0 });
-	const { send, sentGuids, sendingGuid } = useGrab();
+	const releases = useQuery({ queryKey: ['sonarr', 'releases', query], queryFn: () => fetchReleases(query), select: translate && englishReleasesOf, retry: false, gcTime: 0 });
+	const { send, sentGuids, sendingGuid } = useGrab(translate);
 	const [pendingRejected, setPendingRejected] = useState<ReleaseSummary | null>(null);
 	const [sort, setSort] = useState<ReleaseSort>('sonarr');
 
@@ -79,7 +80,9 @@ function ReleaseList({ query }: { query: ReleaseQuery }) {
 		);
 	}
 	if (releases.isError) return <ErrorMessage message={getApiErrorMessage(releases.error)} />;
-	if (releases.data.length === 0) return <p className='py-8 text-center text-sm text-text-muted'>Nenhum release encontrado</p>;
+	if (releases.data.length === 0) {
+		return <p className='py-8 text-center text-sm text-text-muted'>{translate ? 'Nenhum release com Legenda EN para este episódio' : 'Nenhum release encontrado'}</p>;
+	}
 	return (
 		<>
 			<div className='mb-2 flex justify-end'>
@@ -127,18 +130,19 @@ function ReleaseList({ query }: { query: ReleaseQuery }) {
 
 interface ReleasesDrawerProps {
 	/** null keeps the drawer closed. */
-	search: { query: ReleaseQuery; subject: string } | null;
+	search: ReleaseSearch | null;
 	onClose: () => void;
 }
 
 /**
  * Interactive search: every indexer's releases, approved first, each one grabbable.
+ * With `translate`, only the ones with Legenda EN, and the chosen one is translated.
  * @example <ReleasesDrawer search={{ query: { episodeId: 11 }, subject: 'S01E03' }} onClose={close} />
  */
 export function ReleasesDrawer({ search, onClose }: ReleasesDrawerProps) {
 	return (
-		<Drawer open={search !== null} title={`Releases — ${search?.subject ?? ''}`} onClose={onClose}>
-			{search && <ReleaseList query={search.query} />}
+		<Drawer open={search !== null} title={`${search?.translate ? 'Releases com Legenda EN' : 'Releases'} — ${search?.subject ?? ''}`} onClose={onClose}>
+			{search && <ReleaseList {...search} />}
 		</Drawer>
 	);
 }

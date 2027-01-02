@@ -1,4 +1,4 @@
-import type { EnglishSubtitleState, PortugueseSubtitleState, SubtitleSummary } from '../services/types';
+import type { EnglishSubtitleState, PortugueseSubtitleState, SeriesSubtitles, SubtitleSummary } from '../services/types';
 
 /** ISO 639 for a subtitle that does not say its language. */
 const UNDETERMINED = 'und';
@@ -11,6 +11,15 @@ export const SUBTITLE_STATE_LABELS: Record<PortugueseSubtitleState | EnglishSubt
 	failed: 'Falhou',
 	none: 'Nenhuma'
 };
+
+/**
+ * The episodes whose file has no pt-BR subtitle, neither on its way. Empty when something was not read, since one may be there.
+ * @example episodesWithoutPortuguese(subtitles).has(episode.id)
+ */
+export function episodesWithoutPortuguese(subtitles: SeriesSubtitles | undefined): ReadonlySet<number> {
+	if (!subtitles || subtitles.warnings.length > 0) return new Set();
+	return new Set(subtitles.episodes.filter(({ pt }) => pt === 'none').map(({ episodeId }) => episodeId));
+}
 
 const languageNames = new Intl.DisplayNames(['pt-BR'], { type: 'language' });
 

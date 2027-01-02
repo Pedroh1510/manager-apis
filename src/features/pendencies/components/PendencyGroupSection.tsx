@@ -1,5 +1,5 @@
 import { Badge } from '../../../components/ui/Badge';
-import type { PendencyGroup, PendencyType } from '../services/types';
+import type { Pendency, PendencyGroup, PendencyType } from '../services/types';
 import { PendencyRow } from './PendencyRow';
 
 const TITLES: Record<PendencyType, string> = {
@@ -14,6 +14,8 @@ interface PendencyGroupSectionProps {
 	group: PendencyGroup;
 	busyKey: string | null;
 	onIgnore: (key: string) => void;
+	/** Opens the search for another release of the episode. */
+	onChooseRelease: (item: Pendency) => void;
 }
 
 function GroupState({ group }: { group: PendencyGroup }) {
@@ -24,9 +26,9 @@ function GroupState({ group }: { group: PendencyGroup }) {
 
 /**
  * One type of pendency with its count, or why it could not be read.
- * @example <PendencyGroupSection group={group} busyKey={null} onIgnore={(key) => setIgnored(key, true)} />
+ * @example <PendencyGroupSection group={group} busyKey={null} onIgnore={(key) => setIgnored(key, true)} onChooseRelease={setChosen} />
  */
-export function PendencyGroupSection({ group, busyKey, onIgnore }: PendencyGroupSectionProps) {
+export function PendencyGroupSection({ group, busyKey, onIgnore, onChooseRelease }: PendencyGroupSectionProps) {
 	const title = TITLES[group.type];
 	return (
 		<section aria-label={title} className='rounded-lg border border-border bg-surface shadow-raised'>
@@ -38,7 +40,14 @@ export function PendencyGroupSection({ group, busyKey, onIgnore }: PendencyGroup
 			{group.items.length > 0 && (
 				<ul className='divide-y divide-border border-t border-border'>
 					{group.items.map((item) => (
-						<PendencyRow key={item.key} item={item} actionLabel='Ignorar' isBusy={busyKey === item.key} onAction={() => onIgnore(item.key)} />
+						<PendencyRow
+							key={item.key}
+							item={item}
+							actionLabel='Ignorar'
+							isBusy={busyKey === item.key}
+							onAction={() => onIgnore(item.key)}
+							onChooseRelease={item.releaseSearch && (() => onChooseRelease(item))}
+						/>
 					))}
 				</ul>
 			)}

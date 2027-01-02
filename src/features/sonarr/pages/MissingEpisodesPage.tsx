@@ -9,6 +9,7 @@ import { PageHeader } from '../../../components/ui/PageHeader';
 import { Pagination } from '../../../components/ui/Pagination';
 import { getApiErrorMessage } from '../../../lib/apiError';
 import { useDebouncedValue } from '../../../lib/useDebouncedValue';
+import { useServerConfig } from '../../server-config/hooks/useServerConfig';
 import { MissingFilters } from '../components/MissingFilters';
 import { MissingTable } from '../components/MissingTable';
 import { ReleasesDrawer } from '../components/ReleasesDrawer';
@@ -16,7 +17,7 @@ import { useMissingActions } from '../hooks/useMissingActions';
 import { useMissingParams } from '../hooks/useMissingParams';
 import { missingSubject } from '../lib/formatSeries';
 import { fetchMissing } from '../services/api';
-import type { MissingFilters as Filters, MissingPage, ReleaseQuery } from '../services/types';
+import type { MissingFilters as Filters, MissingPage, ReleaseSearch } from '../services/types';
 
 const NAME_DEBOUNCE_MS = 300;
 
@@ -36,7 +37,8 @@ function MissingContent({ data, filters, onPageChange }: MissingContentProps) {
 	const actions = useMissingActions();
 	const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
 	const [isConfirmingAll, setIsConfirmingAll] = useState(false);
-	const [releaseSearch, setReleaseSearch] = useState<{ query: ReleaseQuery; subject: string } | null>(null);
+	const [releaseSearch, setReleaseSearch] = useState<ReleaseSearch | null>(null);
+	const isLingarrOn = useServerConfig().data?.lingarr === true;
 	const { filteredEpisodeIds } = data;
 	if (data.totalRecords === 0) {
 		return <p className='py-8 text-center text-sm text-text-muted'>{emptyMessage(filters)}</p>;
@@ -59,6 +61,14 @@ function MissingContent({ data, filters, onPageChange }: MissingContentProps) {
 				busyEpisodeId={actions.busyEpisodeId}
 				onSearch={(episode) => actions.searchOne(episode.episodeId)}
 				onInteractive={(episode) => setReleaseSearch({ query: { episodeId: episode.episodeId }, subject: missingSubject(episode) })}
+				onEnglish={
+					isLingarrOn
+						? (episode) => {
+								const { seriesId, episodeId } = episode;
+								setReleaseSearch({ query: { episodeId }, subject: missingSubject(episode), translate: { seriesId, episodeId } });
+							}
+						: null
+				}
 			/>
 			<ConfirmDialog
 				open={isConfirmingAll}

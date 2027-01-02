@@ -132,6 +132,21 @@ export interface ReleaseSummary {
 /** One episode, or one season of a series. */
 export type ReleaseQuery = { episodeId: number } | { seriesId: number; seasonNumber: number };
 
+/** The episode of an "Episódio com tradução": translated by Lingarr once it is imported. */
+export interface EpisodeToTranslate {
+	seriesId: number;
+	episodeId: number;
+}
+
+/** What the releases drawer searches for. */
+export interface ReleaseSearch {
+	query: ReleaseQuery;
+	/** e.g. `S01E03` */
+	subject: string;
+	/** Only the releases with Legenda EN show, and the chosen one is translated. */
+	translate?: EpisodeToTranslate;
+}
+
 /** `GET /api/sonarr/lookup` item; `seriesId` is set when the series is already in the library */
 export interface SeriesLookupResult {
 	tvdbId: number;

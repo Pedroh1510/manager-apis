@@ -2,12 +2,14 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createTestQueryClient, renderWithProviders } from '../../../test/renderWithProviders'
 import { PENDENCIES_QUERY_KEY } from '../hooks/usePendencies'
+import * as sonarrApi from '../../sonarr/services/api'
 import * as api from '../services/api'
 import type { PendencyReport } from '../services/types'
 import { KEPT, PENDENCY_REPORT, STALLED } from '../test/fixtures'
 import { PendenciesPage } from './PendenciesPage'
 
 vi.mock('../services/api')
+vi.mock('../../sonarr/services/api')
 
 const group = (name: string) => screen.findByRole('region', { name })
 const EMPTY: PendencyReport = { groups: PENDENCY_REPORT.groups.map(({ type }) => ({ type, state: 'ok', reason: null, items: [], ignored: [] })), count: 0 }
@@ -28,6 +30,21 @@ describe('PendenciesPage', () => {
     expect(within(await group('Sem legenda para traduzir')).getByRole('link', { name: KEPT.title })).toHaveAttribute('href', '/sonarr/217')
     expect(within(await group('Falha de tradução')).getByText('Nada pendente')).toBeInTheDocument()
     expect(screen.getByText('3 para resolver')).toBeInTheDocument()
+  })
+
+  it('a file without English offers the search for another Legenda EN release, and reads the list again after it', async () => {
+    const release = { guid: 'en', indexerId: 3, title: 'Chuhai Lips - 03 [Legenda EN]', indexer: 'Nyaa', quality: 'WEBDL-1080p', size: 1, seeders: 1, leechers: 0, ageHours: 1, approved: true, rejections: [] }
+    vi.mocked(sonarrApi.fetchReleases).mockResolvedValue([release])
+    vi.mocked(sonarrApi.grabRelease).mockResolvedValue()
+    renderWithProviders(<PendenciesPage />)
+    await group('Torrent parado')
+    expect(screen.getAllByRole('button', { name: /^Escolher outro lançamento/ })).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: `Escolher outro lançamento: ${KEPT.title}` }))
+    const drawer = screen.getByRole('dialog', { name: `Releases com Legenda EN — ${KEPT.title}` })
+    fireEvent.click(await within(drawer).findByRole('button', { name: 'Baixar' }))
+    await waitFor(() => expect(sonarrApi.grabRelease).toHaveBeenCalledWith({ guid: 'en', indexerId: 3, translate: { seriesId: 217, episodeId: 5 } }))
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Fechar painel' }))
+    await waitFor(() => expect(api.fetchPendencies).toHaveBeenCalledTimes(2))
   })
 
   it('a service that is down shows as unavailable with the reason and no count', async () => {
