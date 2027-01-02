@@ -9,11 +9,21 @@ function rejectHtmlResponse(response: AxiosResponse): AxiosResponse {
 	const contentType = String(response.headers['content-type'] ?? '');
 	if (!contentType.includes('text/html')) return response;
 	const url = `${response.config.baseURL ?? ''}${response.config.url ?? ''}`;
-	throw new Error(`resposta HTML em vez de JSON em ${url}: confira a URL da API no .env`);
+	throw new Error(
+		`resposta HTML em vez de JSON em ${url}: confira a URL da API no .env`
+	);
 }
 
 function createJsonClient(baseURL: string | undefined): AxiosInstance {
-	const client = axios.create({ baseURL, headers: { 'Content-Type': 'application/json' } });
+	const client = axios.create({
+		baseURL,
+		timeout: 60000,
+		headers: {
+			'Content-Type': 'application/json',
+			'User-Agent':
+				'Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:159.0) Gecko/20100101 Firefox/159.0'
+		}
+	});
 	client.interceptors.response.use(rejectHtmlResponse);
 	return client;
 }
