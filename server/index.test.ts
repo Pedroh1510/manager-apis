@@ -173,6 +173,29 @@ describe('startServer', () => {
     expect(lingarr.requests.filter(({ method }) => method === 'POST')).toMatchObject([{ path: '/api/media/include', body: { mediaType: 'Show', id: 70, include: true } }])
   })
 
+  it('the round asks lingarr for a marked episode', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'manager-apis-tv-'))
+    const path = join(root, 'Ryddel')
+    mkdirSync(path)
+    writeFileSync(join(path, 'S01E01.mkv'), '12345')
+    const series = { id: 7, title: 'Ryddel', path, sortTitle: 'ryddel', year: 2026, status: 'ended', seasons: [], qualityProfileId: 21 }
+    const sonarr = await FakeSonarrApi.start({
+      series: [series], qualityProfiles: [{ id: 21, name: 'Any · Legenda pt-BR' }],
+      episodes: [{ id: 30, seasonNumber: 1, episodeNumber: 1, title: 'T', hasFile: true, monitored: true, episodeFileId: 9 }],
+      episodeFiles: [{ id: 9, size: 5, path: join(path, 'S01E01.mkv'), dateAdded: '2020-01-01T00:00:00Z', mediaInfo: { subtitles: 'eng' } }],
+    })
+    const lingarr = await FakeLingarrApi.start({ shows: [{ id: 70, sonarrId: 7, title: 'Ryddel', includeInTranslation: false, seasons: [{ episodes: [{ id: 700, sonarrId: 30, fileName: 'S01E01' }] }] }] })
+    const dataDir = mkdtempSync(join(tmpdir(), 'manager-apis-data-'))
+    writeFileSync(join(dataDir, 'episodios-com-traducao.json'), JSON.stringify({ episodes: [{ seriesId: 7, episodeId: 30, title: 'x', replacedFileId: null, markedAt: 'a', request: null, withoutEnglish: null }] }))
+    const env = { PORT: String(await freePort()), DATA_DIR: dataDir, SONARR_URL: sonarr.url, SONARR_API_KEY: 'k', LINGARR_URL: lingarr.url, SONARR_SERIES_DIR: root, SCHEDULED_ROUNDS: 'on' }
+    const running = await startServer(env, () => {}, { firstCheckDelayMs: 0 })
+    const posts = () => lingarr.requests.filter(({ method }) => method === 'POST')
+    await vi.waitFor(() => expect(posts()).toHaveLength(1))
+    await Promise.all([running.close(), sonarr.close(), lingarr.close()])
+
+    expect(posts()).toMatchObject([{ path: '/api/webhook/sonarr', body: { episodes: [{ id: 30 }] } }])
+  })
+
   describe('extracted subtitles', () => {
     /** One round over a real folder with a video, its english subtitle and a copy of its thai track. */
     async function runRound(envOf: (root: string) => Record<string, string>) {

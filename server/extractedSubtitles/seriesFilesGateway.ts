@@ -4,6 +4,8 @@ import type { RawEpisode, RawEpisodeFile, RawSeries } from '../sonarr/seriesDeta
 import { SonarrClient } from '../sonarr/sonarrClient.js'
 
 export interface SeriesFile {
+  /** Sonarr's id; an episode downloaded again gets another one. */
+  id: number
   path: string
   /** bytes */
   size: number
@@ -51,5 +53,5 @@ export class FetchSeriesFilesGateway implements SeriesFilesGateway {
 function toSeriesFile(file: RawEpisodeFile, allEpisodes: RawEpisode[]): SeriesFile[] {
   const episodes = allEpisodes.filter(({ episodeFileId }) => episodeFileId === file.id)
   if (!file.path || episodes.length === 0) return []
-  return [{ path: file.path, size: file.size, subtitles: embeddedLanguagesOf(file), episode: episodeCodeOf(episodes), episodeIds: episodes.map(({ id }) => id) }]
+  return [{ id: file.id, path: file.path, size: file.size, subtitles: embeddedLanguagesOf(file), episode: episodeCodeOf(episodes), episodeIds: episodes.map(({ id }) => id) }]
 }

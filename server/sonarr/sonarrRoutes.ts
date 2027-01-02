@@ -3,6 +3,7 @@ import type { AnimeIdSource } from '../anime/animeIdList.js'
 import type { PendingMarks } from '../languageMode/pendingMarks.js'
 import type { LingarrGateway } from '../lingarr/lingarrGateway.js'
 import type { JsonLogger } from '../logger.js'
+import type { TranslatedEpisodes } from '../translatedEpisodes/translatedEpisodes.js'
 import { registerSonarrActionRoutes } from './sonarrActionRoutes.js'
 import { registerSonarrCalendarRoutes } from './sonarrCalendarRoutes.js'
 import { registerSonarrImportRoutes } from './sonarrImportRoutes.js'
@@ -18,6 +19,8 @@ export interface SonarrRouteDeps {
   lingarr: LingarrGateway | null
   /** null when no round runs in this server. */
   pendingMarks: PendingMarks | null
+  /** null without Lingarr, without the series folder or when no round runs in this server. */
+  translatedEpisodes: TranslatedEpisodes | null
   /** Only the tests change it. */
   markRetryDelaysMs?: readonly number[]
   animeIds: AnimeIdSource
@@ -33,9 +36,9 @@ const POSTER_CACHE = 'max-age=86400'
  * `/api/sonarr/*`: 503 when the integration is off, 400/404 for bad input or a missing series,
  * 502 when Sonarr fails. Write routes live in sonarrActionRoutes.ts, sonarrLibraryRoutes.ts and sonarrImportRoutes.ts;
  * the week calendar in sonarrCalendarRoutes.ts.
- * @example app.use('/api/sonarr', createSonarrRoutes({ sonarr, lingarr, pendingMarks, animeIds, uploadDir: '/downloads/manual', logger }))
+ * @example app.use('/api/sonarr', createSonarrRoutes({ sonarr, lingarr, pendingMarks, translatedEpisodes, animeIds, uploadDir: '/downloads/manual', logger }))
  */
-export function createSonarrRoutes({ sonarr: gateway, lingarr, pendingMarks, markRetryDelaysMs, animeIds, uploadDir, logger }: SonarrRouteDeps): Router {
+export function createSonarrRoutes({ sonarr: gateway, lingarr, pendingMarks, translatedEpisodes, markRetryDelaysMs, animeIds, uploadDir, logger }: SonarrRouteDeps): Router {
   const router = Router()
   if (!gateway) {
     router.use((_req, res) => void res.status(503).json({ error: NOT_CONFIGURED }))
@@ -54,7 +57,7 @@ export function createSonarrRoutes({ sonarr: gateway, lingarr, pendingMarks, mar
     const poster = await gateway.getPoster(parseSeriesId(req.params.id))
     res.set({ 'Content-Type': poster.contentType, 'Cache-Control': POSTER_CACHE }).send(Buffer.from(poster.bytes))
   }))
-  registerSonarrActionRoutes(router, gateway, run)
+  registerSonarrActionRoutes(router, gateway, run, translatedEpisodes)
   registerSonarrLibraryRoutes(router, { sonarr: gateway, lingarr, pendingMarks, markRetryDelaysMs, animeIds, logger }, run)
   registerSonarrImportRoutes(router, gateway, run, uploadDir)
   registerSonarrCalendarRoutes(router, gateway, run)

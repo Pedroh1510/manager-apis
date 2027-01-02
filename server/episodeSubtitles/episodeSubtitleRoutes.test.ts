@@ -12,7 +12,7 @@ import { startTestApp, type TestApp } from '../test/startTestApp.js'
 const PATH = '/api/episode-subtitles/series/217'
 const ROOT = '/tv/Monster Eater'
 const fileOf = (episodeNumber: number, subtitles: string[]) =>
-  ({ path: `${ROOT}/S01E0${episodeNumber}.mkv`, size: 5, subtitles, episode: `S01E0${episodeNumber}`, episodeIds: [30 + episodeNumber] })
+  ({ id: 900 + episodeNumber, path: `${ROOT}/S01E0${episodeNumber}.mkv`, size: 5, subtitles, episode: `S01E0${episodeNumber}`, episodeIds: [30 + episodeNumber] })
 const monster: SeriesFiles = { id: 217, title: 'Monster Eater', path: ROOT, files: [fileOf(1, ['eng', 'por']), fileOf(2, ['eng', 'chi']), fileOf(3, []), fileOf(4, ['eng'])] }
 const DISK = [`${ROOT}/S01E03.en.sdh.srt`, `${ROOT}/S01E03.en.srt`]
 const queued: TranslationRequest = { id: 1, episodeId: 74, title: 'x', targetLanguage: 'pt', status: 'queued', createdAt: '', updatedAt: '', completedAt: null, errorMessage: null }

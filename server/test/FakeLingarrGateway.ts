@@ -19,7 +19,7 @@ export class FakeLingarrGateway implements LingarrGateway {
 
   private translated: Record<number, boolean>
 
-  constructor(private readonly data: { translated?: Record<number, boolean>; failWith?: string; translations?: TranslationRequest[]; episodeSeries?: Record<number, number>; actionError?: Error; translatedLines?: Record<number, number>; linesError?: Error; seriesEpisodes?: Record<number, Record<number, number>> } = {}) {
+  constructor(private readonly data: { translated?: Record<number, boolean>; failWith?: string; translations?: TranslationRequest[]; episodeSeries?: Record<number, number>; actionError?: Error; translatedLines?: Record<number, number>; linesError?: Error; seriesEpisodes?: Record<number, Record<number, number>>; fileNames?: Record<number, string> } = {}) {
     this.translated = data.translated ?? {}
   }
 
@@ -75,6 +75,11 @@ export class FakeLingarrGateway implements LingarrGateway {
     const episodes = this.data.seriesEpisodes?.[series.sonarrId]
     if (!episodes) throw new LingarrShowNotFoundError(series.title)
     return new Map(Object.entries(episodes).map(([sonarrId, id]) => [Number(sonarrId), id]))
+  }
+
+  async readEpisodeFileName(_series: SeriesRef, sonarrEpisodeId: number): Promise<string | null> {
+    if (this.data.failWith) throw new LingarrGatewayError(this.data.failWith)
+    return this.data.fileNames?.[sonarrEpisodeId] ?? null
   }
 
   async translateFile(episodeId: number, subtitlePath: string): Promise<void> {

@@ -6,7 +6,7 @@ export interface FakeLingarrShow {
   sonarrId: number
   title: string
   includeInTranslation: boolean
-  seasons?: { episodes: { id: number; sonarrId?: number }[] }[]
+  seasons?: { episodes: { id: number; sonarrId?: number; fileName?: string }[] }[]
 }
 
 /** Lingarr omits null fields, so everything a request may lack is optional. */

@@ -21,6 +21,7 @@ import type { SonarrGateway } from './sonarr/sonarrGateway.js'
 import { createSonarrRoutes } from './sonarr/sonarrRoutes.js'
 import type { TdarrGateway } from './tdarr/tdarrGateway.js'
 import { createTdarrRoutes } from './tdarr/tdarrRoutes.js'
+import type { TranslatedEpisodes } from './translatedEpisodes/translatedEpisodes.js'
 import { createTranslationRoutes } from './translations/translationRoutes.js'
 import type { Translator } from './translations/translator.js'
 import { createUploadRoutes } from './uploads/uploadRoutes.js'
@@ -57,6 +58,8 @@ export interface AppDeps {
   ignoredPendencies: IgnoredPendencies
   /** Series still to be marked in Lingarr; null when no round runs in this server. */
   pendingMarks: PendingMarks | null
+  /** The "Episódios com tradução"; null without Lingarr, without the series folder or when no round runs in this server. */
+  translatedEpisodes: TranslatedEpisodes | null
   /** Only the tests change it. */
   markRetryDelaysMs?: readonly number[]
   logger: JsonLogger
@@ -64,7 +67,7 @@ export interface AppDeps {
 
 /**
  * The SPA and its `/api` on one origin; used by `server/index.ts` and by the tests alike.
- * @example createApp({ staticDir: 'dist', qbittorrent: null, sonarr: null, seriesFiles: null, seriesFolder: null, uploads: null, tdarr: null, animeSeasons, animeIds, lingarr: null, translator: null, handledImports, importedFiles: null, blockedChapters: null, ignoredPendencies, pendingMarks: null, logger }).listen(3002)
+ * @example createApp({ staticDir: 'dist', qbittorrent: null, sonarr: null, seriesFiles: null, seriesFolder: null, uploads: null, tdarr: null, animeSeasons, animeIds, lingarr: null, translator: null, handledImports, importedFiles: null, blockedChapters: null, ignoredPendencies, pendingMarks: null, translatedEpisodes: null, logger }).listen(3002)
  */
 export function createApp(deps: AppDeps): Express {
   const app = express()
@@ -82,7 +85,7 @@ export function createApp(deps: AppDeps): Express {
   app.use('/api', express.json())
   app.use('/api', rejectMalformedJson)
   app.use('/api/qbittorrent', createQbittorrentRoutes(deps.qbittorrent, deps.logger))
-  app.use('/api/sonarr', createSonarrRoutes({ sonarr: deps.sonarr, lingarr: deps.lingarr, pendingMarks: deps.pendingMarks, markRetryDelaysMs: deps.markRetryDelaysMs, animeIds: deps.animeIds, uploadDir: deps.uploads?.dir ?? null, logger: deps.logger }))
+  app.use('/api/sonarr', createSonarrRoutes({ sonarr: deps.sonarr, lingarr: deps.lingarr, pendingMarks: deps.pendingMarks, translatedEpisodes: deps.translatedEpisodes, markRetryDelaysMs: deps.markRetryDelaysMs, animeIds: deps.animeIds, uploadDir: deps.uploads?.dir ?? null, logger: deps.logger }))
   app.use('/api/tdarr', createTdarrRoutes(deps.tdarr, deps.logger))
   app.use('/api/anime', createAnimeSeasonRoutes({ gateway: deps.animeSeasons, animeIds: deps.animeIds, sonarr: deps.sonarr, logger: deps.logger }))
   app.use('/api/language-mode', createLanguageModeRoutes(deps))

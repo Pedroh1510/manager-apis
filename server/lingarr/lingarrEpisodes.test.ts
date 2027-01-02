@@ -31,6 +31,13 @@ describe('FetchLingarrGateway episodes', () => {
     await expect(gateway.listSeriesEpisodes(monster)).rejects.toThrow(LingarrShowNotFoundError)
   })
 
+  it('reads the file name lingarr has for an episode, null when it does not have the episode or the series', async () => {
+    const gateway = await gatewayFor({ shows: [{ id: 7, ...monster, includeInTranslation: false, seasons: [{ episodes: [{ id: 70, sonarrId: 30, fileName: 'S01E01 SDTV' }] }] }] })
+    expect(await gateway.readEpisodeFileName(monster, 30)).toBe('S01E01 SDTV')
+    expect(await gateway.readEpisodeFileName(monster, 31)).toBeNull()
+    expect(await gateway.readEpisodeFileName({ sonarrId: 99, title: 'Outra' }, 30)).toBeNull()
+  })
+
   it('asks for the translation of one subtitle file, with every field lingarr requires', async () => {
     const gateway = await gatewayFor({})
     await gateway.translateFile(70, '/tv/Monster Eater/E01.en.ass')

@@ -5,7 +5,7 @@ import type { TranslationRequest, TranslationStatus } from '../lingarr/translati
 import { buildEpisodeSubtitles, summarizeSubtitles, type SubtitleSources } from './episodeSubtitles.js'
 
 const STEM = '/tv/Show/S01E01'
-const file = (overrides: Partial<SeriesFile> = {}): SeriesFile => ({ path: `${STEM}.mkv`, size: 5, subtitles: ['eng'], episode: 'S01E01', episodeIds: [30], ...overrides })
+const file = (overrides: Partial<SeriesFile> = {}): SeriesFile => ({ id: 900, path: `${STEM}.mkv`, size: 5, subtitles: ['eng'], episode: 'S01E01', episodeIds: [30], ...overrides })
 const request = (status: TranslationStatus, overrides: Partial<TranslationRequest> = {}): TranslationRequest => ({
   id: 1, episodeId: 70, title: 'Show - S01E01', targetLanguage: 'pt', status, createdAt: '', updatedAt: '', completedAt: null, errorMessage: null, ...overrides,
 })
