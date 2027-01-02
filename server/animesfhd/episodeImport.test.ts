@@ -40,7 +40,7 @@ async function scenario({ site = {}, links = new InMemorySeriesLinks([DUKE_LINK]
   sites.push(fake)
   const dir = downloadDir ?? mkdtempSync(join(tmpdir(), 'afhd-dir-'))
   let imported = hasFile
-  const gateway = new FakeSonarrGateway({ numberings: { 7: () => dukeNumbering(imported ? [S02E01] : []) }, commandStatus: command, ...sonarr })
+  const gateway = new FakeSonarrGateway({ numberings: { get 7() { return dukeNumbering(imported ? [S02E01] : []) } }, commandStatus: command, ...sonarr })
   const start = gateway.startManualImport.bind(gateway)
   gateway.startManualImport = async (source, files) => {
     const commandId = await start(source, files)
@@ -59,7 +59,7 @@ describe('importEpisode', () => {
     let received: { choice: ImportChoice; streams: Promise<Awaited<ReturnType<typeof probeStreams>>>; mode: number; files: string[] } | undefined
     let isTaken = false
     const { fake, dir, stages, run } = await scenario({
-      sonarr: { numberings: { 7: () => dukeNumbering(isTaken ? [S02E01] : []) } },
+      sonarr: { numberings: { get 7() { return dukeNumbering(isTaken ? [S02E01] : []) } } },
       onImport: (choice) => {
         const folder = join(choice.path, '..')
         // Sonarr moves the file away; the copy is looked at after the folder is gone.

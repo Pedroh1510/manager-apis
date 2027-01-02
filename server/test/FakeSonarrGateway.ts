@@ -14,8 +14,8 @@ export interface FakeSonarrData {
   series?: SeriesSummary[]
   library?: LibrarySeries[]
   details?: Record<number, SeriesDetail>
-  /** seriesId -> its numbering; a function is asked every time, for what an import changes. */
-  numberings?: Record<number, SeriesNumbering | (() => SeriesNumbering)>
+  /** seriesId -> its numbering, read on every call: a getter shows what an import changes. */
+  numberings?: Record<number, SeriesNumbering>
   /** seriesId -> its episodes in the download queue */
   downloads?: Record<number, EpisodeDownload[]>
   posters?: Record<number, SonarrPoster>
@@ -80,8 +80,7 @@ export class FakeSonarrGateway implements SonarrGateway {
 
   async getSeriesNumbering(seriesId: number): Promise<SeriesNumbering> {
     this.enter(`getSeriesNumbering:${seriesId}`)
-    const numbering = this.found(this.data.numberings?.[seriesId], seriesId)
-    return typeof numbering === 'function' ? numbering() : numbering
+    return this.found(this.data.numberings?.[seriesId], seriesId)
   }
 
   async listSeriesDownloads(seriesId: number): Promise<EpisodeDownload[]> {
