@@ -1,9 +1,9 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SeriesDetailPage } from './SeriesDetailPage'
 import * as api from '../services/api'
 import * as siteApi from '../../animesfhd/services/api'
-import type { LinkPreview, SiteDownload, SiteDownloads } from '../../animesfhd/services/types'
+import type { LinkPreview, SiteBlock, SiteDownload, SiteDownloads } from '../../animesfhd/services/types'
 import { fetchServerConfig } from '../../server-config/services/api'
 import type { EpisodeDetail, SeriesDetail } from '../services/types'
 import { renderWithProviders } from '../../../test/renderWithProviders'
@@ -36,7 +36,7 @@ const PREVIEW: LinkPreview = {
   ],
 }
 const status = (episodeId: number, overrides: Partial<SiteDownload> = {}): SiteDownload => ({ episodeId, state: 'queued', progress: null, message: null, ...overrides })
-const downloads = (...episodes: SiteDownload[]): SiteDownloads => ({ episodes, stopped: null })
+const downloads = (...episodes: SiteDownload[]): SiteDownloads => ({ episodes, stopped: null, blocked: null })
 const httpError = (code: number, error: string) => ({ isAxiosError: true, response: { status: code, data: { error } }, message: 'x' })
 
 const renderDetail = () => renderWithProviders(<SeriesDetailPage />, { route: '/sonarr/7', path: '/sonarr/:seriesId' })
@@ -74,7 +74,7 @@ describe('Série no AnimesFHD', () => {
     fireEvent.change(field, { target: { value: ' shinigami ' } })
     await click('Buscar no AnimesFHD')
     await click(`Ver prévia de ${LINK.name}`)
-    expect(siteApi.searchEntries).toHaveBeenCalledWith('shinigami')
+    expect(siteApi.searchEntries).toHaveBeenCalledWith('shinigami', { refresh: false })
     const preview = await screen.findByRole('list', { name: 'Prévia dos episódios' })
     expect(within(preview).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['13 → S02E01: A Piscina', '37 → sem episódio na série'])
     expect(siteApi.saveSeriesLink).not.toHaveBeenCalled()
@@ -133,7 +133,7 @@ describe('Baixar do AnimesFHD', () => {
   it('asks for the episode, and the refusal stays on it with a retry', async () => {
     renderDetail()
     await screen.findByRole('button', { name: 'Baixar do AnimesFHD S02E01' })
-    vi.mocked(siteApi.fetchSiteDownloads).mockResolvedValue({ episodes: [status(111, { state: 'refused', message: REASON })], stopped: { reason: REASON, remaining: 0 } })
+    vi.mocked(siteApi.fetchSiteDownloads).mockResolvedValue({ episodes: [status(111, { state: 'refused', message: REASON })], stopped: { reason: REASON, remaining: 0 }, blocked: null })
     await click('Baixar do AnimesFHD S02E01')
     expect(await (await rowOf('S02E01')).findByText('AnimesFHD recusou o download')).toBeInTheDocument()
     expect(siteApi.requestDownload).toHaveBeenLastCalledWith(7, { episodeId: 111 })
@@ -142,7 +142,7 @@ describe('Baixar do AnimesFHD', () => {
   })
 
   it('shows why the queue stopped and how many were not asked', async () => {
-    vi.mocked(siteApi.fetchSiteDownloads).mockResolvedValue({ episodes: [status(111, { state: 'refused', message: REASON })], stopped: { reason: REASON, remaining: 11 } })
+    vi.mocked(siteApi.fetchSiteDownloads).mockResolvedValue({ episodes: [status(111, { state: 'refused', message: REASON })], stopped: { reason: REASON, remaining: 11 }, blocked: null })
     renderDetail()
     const text = await (await section()).findByText(/A fila parou/)
     expect(text).toHaveTextContent(`${REASON}. A fila parou: 11 episódios não foram pedidos.`)
@@ -170,10 +170,11 @@ describe('Baixar do AnimesFHD', () => {
   })
 
   it('reads the series again when an episode is imported', async () => {
-    vi.mocked(siteApi.fetchSiteDownloads).mockResolvedValueOnce(downloads(status(111, { state: 'importing' }))).mockResolvedValue(downloads())
+    vi.mocked(siteApi.fetchSiteDownloads).mockResolvedValue(downloads(status(111, { state: 'importing' })))
     const { queryClient } = renderDetail()
     expect(await screen.findByText('AnimesFHD: importando')).toBeInTheDocument()
     const reads = vi.mocked(api.fetchSeriesDetail).mock.calls.length
+    vi.mocked(siteApi.fetchSiteDownloads).mockResolvedValue(downloads())
     await queryClient.invalidateQueries({ queryKey: ['animesfhd', 7, 'downloads'] })
     await waitFor(() => expect(vi.mocked(api.fetchSeriesDetail).mock.calls.length).toBeGreaterThan(reads))
   })
@@ -183,5 +184,92 @@ describe('Baixar do AnimesFHD', () => {
     renderDetail()
     await click('Baixar todos os faltantes')
     expect(await screen.findByText(/nenhum episódio faltando/)).toBeInTheDocument()
+  })
+})
+
+describe('AnimesFHD block', () => {
+  /** 13:55 in Brasília. */
+  const NOW = Date.parse('2027-01-02T16:55:00Z')
+  const REFUSED: SiteBlock = { reason: 'refused', until: '2027-01-02T17:55:00Z', blocksSearch: true }
+  const NOTICE = 'AnimesFHD recusou; tente depois de 14:55'
+  const blockedBy = (blocked: SiteBlock | null, ...episodes: SiteDownload[]) => vi.mocked(siteApi.fetchSiteDownloads).mockResolvedValue({ ...downloads(...episodes), blocked })
+  beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'], now: NOW }))
+  afterEach(() => void vi.useRealTimers())
+
+  it('a refusal turns every download off and says until when', async () => {
+    blockedBy(REFUSED, status(111, { state: 'refused', message: REASON }))
+    renderDetail()
+    expect(await (await section()).findByText(NOTICE)).toBeInTheDocument()
+    for (const name of ['Baixar todos os faltantes', 'Atualizar', 'Tentar de novo S02E01', 'Baixar do AnimesFHD S02E02']) expect(screen.getByRole('button', { name })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Baixar do AnimesFHD S02E02' })).toHaveAttribute('title', `Baixar do AnimesFHD S02E02: ${NOTICE}`)
+  })
+
+  it('says the day when the pause ends in another one', async () => {
+    blockedBy({ ...REFUSED, until: '2027-01-03T04:10:00Z' })
+    renderDetail()
+    expect(await (await section()).findByText('AnimesFHD recusou; tente depois de 01:10 de 03/01')).toBeInTheDocument()
+  })
+
+  it('the daily limit has its own notice', async () => {
+    blockedBy({ reason: 'dailyLimit', until: '2027-01-03T03:00:00Z', blocksSearch: false })
+    renderDetail()
+    expect(await (await section()).findByText('Teto diário do AnimesFHD atingido')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Baixar todos os faltantes' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Atualizar' })).toBeEnabled()
+  })
+
+  it('the search is off only when the addon refused', async () => {
+    vi.mocked(siteApi.fetchSeriesLink).mockResolvedValue(null)
+    blockedBy({ ...REFUSED, blocksSearch: false })
+    const { unmount } = renderDetail()
+    await waitFor(() => expect(siteApi.fetchSiteDownloads).toHaveBeenCalled())
+    expect(await screen.findByRole('button', { name: 'Buscar no AnimesFHD' })).toBeEnabled()
+    expect(screen.queryByText(NOTICE)).not.toBeInTheDocument()
+    unmount()
+    blockedBy(REFUSED)
+    renderDetail()
+    expect(await (await section()).findByText(NOTICE)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Buscar no AnimesFHD' })).toBeDisabled()
+  })
+
+  it('a search that is refused shows the pause at once', async () => {
+    vi.mocked(siteApi.fetchSeriesLink).mockResolvedValue(null)
+    vi.mocked(siteApi.searchEntries).mockRejectedValue(httpError(502, 'AnimesFHD recusou o download (HTTP 503)'))
+    renderDetail()
+    await screen.findByRole('button', { name: 'Buscar no AnimesFHD' })
+    blockedBy(REFUSED)
+    await click('Buscar no AnimesFHD')
+    expect(await screen.findByText(NOTICE)).toBeInTheDocument()
+  })
+
+  it('the buttons come back when the pause ends, without a reload', async () => {
+    blockedBy({ ...REFUSED, until: new Date(NOW + 10).toISOString() })
+    renderDetail()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Baixar todos os faltantes' })).toBeDisabled())
+    blockedBy(null)
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Baixar todos os faltantes' })).toBeEnabled(), { timeout: 4000 })
+  })
+})
+
+describe('Atualizar do AnimesFHD', () => {
+  it('reads the episode list of the saved entry again', async () => {
+    renderDetail()
+    await click('Atualizar')
+    expect(await screen.findByText('Lista atualizada: 2 episódios no AnimesFHD')).toBeInTheDocument()
+    expect(siteApi.fetchLinkPreview).toHaveBeenCalledWith(7, LINK.entryId, { refresh: true })
+  })
+
+  it('repeats the search, or the preview when there is one', async () => {
+    vi.mocked(siteApi.fetchSeriesLink).mockResolvedValue(null)
+    renderDetail()
+    await click('Buscar no AnimesFHD')
+    await screen.findByRole('list', { name: 'Resultados no AnimesFHD' })
+    await click('Atualizar')
+    await waitFor(() => expect(siteApi.searchEntries).toHaveBeenLastCalledWith('Duke', { refresh: true }))
+    await click(`Ver prévia de ${LINK.name}`)
+    await screen.findByRole('list', { name: 'Prévia dos episódios' })
+    await click('Atualizar')
+    await waitFor(() => expect(siteApi.fetchLinkPreview).toHaveBeenLastCalledWith(7, 'afhd:15', { refresh: true }))
+    expect(siteApi.searchEntries).toHaveBeenCalledTimes(2)
   })
 })

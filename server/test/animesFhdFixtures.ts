@@ -1,9 +1,21 @@
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { SiteClient } from '../animesfhd/siteClient.js'
+import { SiteLimits, type SiteLimitsOptions } from '../animesfhd/siteLimits.js'
+import { createJsonLogger } from '../logger.js'
 import type { SeriesLink, SeriesLinks } from '../animesfhd/seriesLinks.js'
 import type { SeriesNumbering } from '../sonarr/seriesNumbering.js'
-import { DUKE_ENTRY } from './FakeAnimesFhd.js'
+import { DUKE_ENTRY, LOCAL_POLICY } from './FakeAnimesFhd.js'
 import { CLIP_SECONDS } from './tinyVideo.js'
 
 export const DUKE_LINK: SeriesLink = { seriesId: 7, entryId: DUKE_ENTRY, name: 'Shinigami Bocchan to Kuro Maid (Dublado)' }
+
+/** A client for the fake site, with its own limits and nothing counted yet. @example const { site } = await testSite() */
+export async function testSite(options: Partial<SiteLimitsOptions> = {}): Promise<{ site: SiteClient; limits: SiteLimits }> {
+  const limits = await SiteLimits.open(mkdtempSync(join(tmpdir(), 'afhd-limits-')), { logger: createJsonLogger(() => {}), random: () => 0, ...options })
+  return { site: new SiteClient(LOCAL_POLICY, limits), limits }
+}
 
 /** Duke of Death in Sonarr: three seasons of 12, ids 101 to 136 in absolute order, as long as the clip of makeMp4. */
 export function dukeNumbering(idsWithFile: number[] = [], unmonitored: number[] = []): SeriesNumbering {

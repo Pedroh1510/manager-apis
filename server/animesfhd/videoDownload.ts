@@ -3,9 +3,9 @@ import type { IncomingMessage } from 'node:http'
 import { Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { accessHeaders } from './accessToken.js'
-import { AnimesFhdError, toAnimesFhdError } from './animesFhdErrors.js'
-import { openUrl, type DestinationPolicy } from './honestHttp.js'
+import { UnfitVideoError } from './animesFhdErrors.js'
 import { assertAccepted } from './siteAnswer.js'
+import type { SiteClient } from './siteClient.js'
 
 export interface VideoLimits {
   minBytes: number
@@ -18,7 +18,7 @@ export const VIDEO_LIMITS: VideoLimits = { minBytes: 20 * MB, maxBytes: 3 * 1024
 
 export interface VideoDownloadOptions {
   signal: AbortSignal
-  policy: DestinationPolicy
+  site: SiteClient
   /** ANIMESFHD_ACCESS_TOKEN, or null. */
   accessToken: string | null
   /** 0-100, whole, only when it changes; silent when the server does not declare the size. */
@@ -30,9 +30,9 @@ export interface VideoDownloadOptions {
 
 const isVideo = (contentType: string) => /^video\//i.test(contentType)
 const inMb = (bytes: number) => `${Math.round(bytes / MB)} MB`
-const tooLarge = (maxBytes: number) => new AnimesFhdError(`vídeo maior que o limite de ${inMb(maxBytes)}`)
-const tooSmall = (minBytes: number) => new AnimesFhdError(`vídeo menor que o mínimo de ${inMb(minBytes)}`)
-const notMp4 = () => new AnimesFhdError('o arquivo do AnimesFHD não é um MP4')
+const tooLarge = (maxBytes: number) => new UnfitVideoError(`vídeo maior que o limite de ${inMb(maxBytes)}`)
+const tooSmall = (minBytes: number) => new UnfitVideoError(`vídeo menor que o mínimo de ${inMb(minBytes)}`)
+const notMp4 = () => new UnfitVideoError('o arquivo do AnimesFHD não é um MP4')
 
 function declaredSize(res: IncomingMessage): number | null {
   const size = Number(res.headers['content-length'])
@@ -80,22 +80,15 @@ function onlyMp4(): Transform {
 
 /**
  * Downloads one MP4 to `path`, a new file, and stops as soon as it is not what was asked. The caller owns the folder and cleans it, in failures too.
- * @example await downloadVideo(link, '/downloads/animesfhd/x/video.mp4', { signal, policy: PUBLIC_HTTPS, accessToken: null })
+ * @example await downloadVideo(link, '/downloads/animesfhd/x/video.mp4', { signal, site, accessToken: null })
  */
 export async function downloadVideo(url: string, path: string, options: VideoDownloadOptions): Promise<void> {
-  const { signal, policy, accessToken, idleTimeoutMs, limits = VIDEO_LIMITS, onProgress = () => {} } = options
-  const res = await openUrl(url, { signal, policy, idleTimeoutMs, headers: accessHeaders(accessToken) })
-  try {
+  const { signal: stop, site, accessToken, idleTimeoutMs, limits = VIDEO_LIMITS, onProgress = () => {} } = options
+  await site.request(url, { step: 'video', signal: stop, idleTimeoutMs, headers: accessHeaders(accessToken) }, async (res, signal) => {
     await assertAccepted(res, isVideo, 'o link do AnimesFHD não é um vídeo')
     const total = declaredSize(res)
     if (total !== null && total > limits.maxBytes) throw tooLarge(limits.maxBytes)
     if (total !== null && total < limits.minBytes) throw tooSmall(limits.minBytes)
     await pipeline(res, onlyMp4(), meter(limits, total, onProgress), createWriteStream(path, { flags: 'wx' }), { signal })
-  } catch (error: unknown) {
-    res.destroy()
-    throw isDiskError(error) ? error : toAnimesFhdError(error, 'AnimesFHD', signal)
-  }
+  })
 }
-
-/** Errors of the file, not of the network: they carry the system call. */
-const isDiskError = (error: unknown) => ['open', 'write', 'close'].includes((error as NodeJS.ErrnoException | null)?.syscall ?? '')

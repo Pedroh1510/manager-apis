@@ -1,7 +1,8 @@
 import type { JsonLogger } from '../logger.js'
 import { SonarrCommandNotFoundError, SonarrGatewayError, SonarrNotFoundError } from '../sonarr/sonarrGateway.js'
-import { AnimesFhdError, AnimesFhdRefusedError } from './animesFhdErrors.js'
+import { AnimesFhdError, AnimesFhdRefusedError, describeRequest, SiteBlockedError, UnfitVideoError } from './animesFhdErrors.js'
 import type { EpisodeJob, ImportStage } from './episodeImport.js'
+import { describeBlock, type SiteLimits } from './siteLimits.js'
 
 export type EpisodeDownloadState = 'queued' | ImportStage['state'] | 'refused' | 'failed'
 
@@ -18,11 +19,21 @@ export interface EpisodeDownloadStatus {
 export interface SeriesDownloads {
   /** Waiting, running, refused and failed; an imported episode leaves the list. */
   episodes: EpisodeDownloadStatus[]
-  /** Set when a refusal stopped the queue, until someone asks for a download again. */
+  /** Set when a failure of the site or a limit stopped the queue, until someone asks for a download again. */
   stopped: { reason: string; remaining: number } | null
 }
 
 export type RunImport = (job: EpisodeJob, signal: AbortSignal, onStage: (stage: ImportStage) => void) => Promise<void>
+
+export interface DownloadQueueOptions {
+  run: RunImport
+  logger: JsonLogger
+  limits: Pick<SiteLimits, 'readBlock'>
+  /** From the end of an episode to the start of the next. Only the tests change it. */
+  gapMs?: number
+}
+
+export const EPISODE_GAP_MS = 10 * 1000
 
 interface Item extends EpisodeDownloadStatus {
   seriesId: number
@@ -36,12 +47,16 @@ function describeFailure(error: unknown): string {
   return `falha no servidor (${(error as NodeJS.ErrnoException | null)?.code ?? 'erro inesperado'})`
 }
 
+/** The next episode would get the same answer; a bad file says nothing about the others. */
+const isSiteFailure = (error: unknown) => error instanceof AnimesFhdError && error.request !== null && !(error instanceof UnfitVideoError)
+
 const isWaitingOrRunning = ({ state }: Item) => state !== 'refused' && state !== 'failed'
 
 /**
  * Every download of the server, one at a time, in memory: after a restart, asking again for the missing episodes goes
- * on from where it was. The first refusal stops the whole queue, so the site is not asked again and again.
- * @example new DownloadQueue((job, signal, onStage) => importEpisode(deps, job, signal, onStage), logger).enqueue(7, [113])
+ * on from where it was. The first request that fails stops the whole queue, and so does a pause or the daily limit, so the
+ * site is not asked again and again.
+ * @example new DownloadQueue({ run, logger, limits }).enqueue(7, [113])
  */
 export class DownloadQueue {
   /** By episode id, in the order they were asked. */
@@ -49,7 +64,11 @@ export class DownloadQueue {
   private stoppedSeries: ReadonlyMap<number, { reason: string; remaining: number }> = new Map()
   private active: { item: Item; stop: AbortController } | null = null
 
-  constructor(private readonly run: RunImport, private readonly logger: JsonLogger) {}
+  /** Set while the gap between two episodes runs. */
+  private gap: NodeJS.Timeout | null = null
+  private lastEnd = Number.NEGATIVE_INFINITY
+
+  constructor(private readonly options: DownloadQueueOptions) {}
 
   /** What is already waiting or running stays as it is; a refused or failed episode goes to the end of the queue. */
   enqueue(seriesId: number, episodeIds: number[]): void {
@@ -62,7 +81,7 @@ export class DownloadQueue {
     const added = asked.map((episodeId): [number, Item] => [episodeId, { seriesId, episodeId, state: 'queued', progress: null, message: null }])
     this.items = new Map([...kept, ...added])
     this.stoppedSeries = new Map([...this.stoppedSeries].filter(([id]) => id !== seriesId))
-    if (!this.active) void this.runNext()
+    this.startNext()
   }
 
   /** Drops what waits and aborts the running download, unless Sonarr is already importing it. */
@@ -79,38 +98,57 @@ export class DownloadQueue {
     return { episodes, stopped: this.stoppedSeries.get(seriesId) ?? null }
   }
 
-  /** Never rejects: every failure ends in the episode. */
-  private async runNext(): Promise<void> {
+  /** Does nothing while an episode runs or the gap after it lasts: both end here again. */
+  private startNext(): void {
+    if (this.active || this.gap) return
     const next = [...this.items.values()].find(({ state }) => state === 'queued')
-    if (!next) {
-      this.active = null
-      return
-    }
+    if (!next) return
+    const block = this.options.limits.readBlock()
+    if (block) return this.stopAll(describeBlock(block))
+    const waitMs = this.lastEnd + (this.options.gapMs ?? EPISODE_GAP_MS) - Date.now()
+    if (waitMs <= 0) return void this.runItem(next)
+    this.gap = setTimeout(() => {
+      this.gap = null
+      this.startNext()
+    }, waitMs)
+  }
+
+  /** Never rejects: every failure ends in the episode. */
+  private async runItem(item: Item): Promise<void> {
+    const { run, logger } = this.options
     const stop = new AbortController()
-    this.active = { item: next, stop }
-    this.update(next, { state: 'downloading', progress: 0 })
+    this.active = { item, stop }
+    this.update(item, { state: 'downloading', progress: 0 })
     try {
-      await this.run(next, stop.signal, (stage) => this.update(next, { state: stage.state, progress: stage.state === 'downloading' ? stage.progress : null }))
-      this.logger.info('animesfhd episode imported', { seriesId: next.seriesId, episodeId: next.episodeId })
-      this.remove(next.episodeId)
+      await run(item, stop.signal, (stage) => this.update(item, { state: stage.state, progress: stage.state === 'downloading' ? stage.progress : null }))
+      logger.info('animesfhd episode imported', { seriesId: item.seriesId, episodeId: item.episodeId })
+      this.remove(item.episodeId)
     } catch (error: unknown) {
-      if (stop.signal.aborted) this.remove(next.episodeId)
-      else this.fail(next, error)
+      if (stop.signal.aborted) this.remove(item.episodeId)
+      else this.fail(item, error)
     }
-    return this.runNext()
+    this.active = null
+    this.lastEnd = Date.now()
+    this.startNext()
   }
 
   private fail(item: Item, error: unknown): void {
-    const isRefused = error instanceof AnimesFhdRefusedError
     const message = describeFailure(error)
-    this.logger.error(isRefused ? 'animesfhd download refused' : 'animesfhd download failed', { seriesId: item.seriesId, episodeId: item.episodeId, reason: message })
+    if (error instanceof SiteBlockedError) {
+      // Blocked between two requests: it was not refused, it was not asked.
+      this.update(item, { state: 'queued', progress: null })
+      return this.stopAll(message)
+    }
+    const isRefused = error instanceof AnimesFhdRefusedError
+    this.options.logger.error(isRefused ? 'animesfhd download refused' : 'animesfhd download failed', { seriesId: item.seriesId, episodeId: item.episodeId, reason: message, ...describeRequest(error) })
     this.update(item, { state: isRefused ? 'refused' : 'failed', progress: null, message })
-    if (isRefused) this.stopAll(item.seriesId, message)
+    if (isSiteFailure(error)) this.stopAll(message, item.seriesId)
   }
 
-  private stopAll(refusedSeriesId: number, reason: string): void {
+  /** `failedSeriesId` is told why even when nothing of it was waiting. */
+  private stopAll(reason: string, failedSeriesId?: number): void {
     const dropped = this.dropQueued(() => true)
-    const seriesIds = new Set([refusedSeriesId, ...dropped.map(({ seriesId }) => seriesId)])
+    const seriesIds = new Set([...(failedSeriesId === undefined ? [] : [failedSeriesId]), ...dropped.map(({ seriesId }) => seriesId)])
     const stopped = [...seriesIds].map((id): [number, { reason: string; remaining: number }] => [id, { reason, remaining: dropped.filter(({ seriesId }) => seriesId === id).length }])
     this.stoppedSeries = new Map([...this.stoppedSeries, ...stopped])
   }

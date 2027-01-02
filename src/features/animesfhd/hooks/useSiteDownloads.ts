@@ -3,31 +3,43 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useToast } from '../../../components/ui/useToast';
 import { getApiErrorMessage } from '../../../lib/apiError';
 import { seriesSubtitlesKey } from '../../sonarr/lib/queryKeys';
+import { useServerConfig } from '../../server-config/hooks/useServerConfig';
+import { describeBlock } from '../lib/describeBlock';
 import { fetchSiteDownloads, requestDownload, stopDownloads } from '../services/api';
 import type { DownloadRequest, SiteDownload, SiteDownloads } from '../services/types';
 import { siteDownloadsKey } from './queryKeys';
 import { useSeriesLink } from './useSeriesLink';
 
 const REFRESH_MS = 2000;
-const NO_DOWNLOADS: SiteDownloads = { episodes: [], stopped: null };
+const NO_DOWNLOADS: SiteDownloads = { episodes: [], stopped: null, blocked: null };
+/** Longest wait a browser timer takes. */
+const MAX_TIMER_MS = 2 ** 31 - 1;
 
 /** @example downloads.episodes.filter(isInProgress).length */
 export const isInProgress = ({ state }: SiteDownload) => state !== 'refused' && state !== 'failed';
 
+/** While a download goes on, every 2s; during a block, once it ends; else never. */
+function refreshDelay({ episodes, blocked }: SiteDownloads): number | false {
+	if (episodes.some(isInProgress)) return REFRESH_MS;
+	return blocked ? Math.min(Math.max(Date.parse(blocked.until) - Date.now(), REFRESH_MS), MAX_TIMER_MS) : false;
+}
+
 /**
  * The AnimesFHD downloads of a linked series, every 2s while there is one going on. The queue lives in the server, so
- * it goes on with the page closed.
- * @example const { episodes, stopped } = useSiteDownloads(series.id)
+ * it goes on with the page closed. Without a link there are no downloads, but `blocked` still tells whether the site
+ * may be asked.
+ * @example const { episodes, stopped, blocked } = useSiteDownloads(series.id)
  */
 export function useSiteDownloads(seriesId: number): SiteDownloads {
+	const isOn = useServerConfig().data?.animesfhd === true;
 	const isLinked = Boolean(useSeriesLink(seriesId).data);
 	const { data = NO_DOWNLOADS } = useQuery({
 		queryKey: siteDownloadsKey(seriesId),
 		queryFn: () => fetchSiteDownloads(seriesId),
-		enabled: isLinked,
-		refetchInterval: ({ state }) => (state.data?.episodes.some(isInProgress) ? REFRESH_MS : false)
+		enabled: isOn,
+		refetchInterval: ({ state }) => (state.data ? refreshDelay(state.data) : false)
 	});
-	return isLinked ? data : NO_DOWNLOADS;
+	return isLinked ? data : { ...NO_DOWNLOADS, blocked: data.blocked };
 }
 
 export function useSiteDownloadActions(seriesId: number) {
@@ -48,6 +60,8 @@ export interface SiteRows {
 	downloads: ReadonlyMap<number, SiteDownload>;
 	download: (episodeId: number) => void;
 	isAsking: boolean;
+	/** Why nothing can be asked now. */
+	blockedReason?: string;
 }
 
 /**
@@ -57,7 +71,7 @@ export interface SiteRows {
 export function useSiteRows(seriesId: number): SiteRows | null {
 	const queryClient = useQueryClient();
 	const isLinked = Boolean(useSeriesLink(seriesId).data);
-	const { episodes } = useSiteDownloads(seriesId);
+	const { episodes, blocked } = useSiteDownloads(seriesId);
 	const { download, isAsking } = useSiteDownloadActions(seriesId);
 
 	const previous = useRef({ seriesId, episodes });
@@ -71,5 +85,5 @@ export function useSiteRows(seriesId: number): SiteRows | null {
 	}, [episodes, queryClient, seriesId]);
 
 	if (!isLinked) return null;
-	return { downloads: new Map(episodes.map((item) => [item.episodeId, item])), download: (episodeId) => download({ episodeId }), isAsking };
+	return { downloads: new Map(episodes.map((item) => [item.episodeId, item])), download: (episodeId) => download({ episodeId }), isAsking, blockedReason: blocked ? describeBlock(blocked) : undefined };
 }

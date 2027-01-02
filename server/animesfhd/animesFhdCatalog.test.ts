@@ -1,8 +1,9 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it } from 'vitest'
-import { DUKE_ENTRY, DUKE_SUBTITLED_ENTRY, dukeVideoId, FakeAnimesFhd, LOCAL_POLICY, type FakeAnimesFhdOptions } from '../test/FakeAnimesFhd.js'
+import { testSite } from '../test/animesFhdFixtures.js'
+import { DUKE_ENTRY, DUKE_SUBTITLED_ENTRY, dukeVideoId, FakeAnimesFhd, type FakeAnimesFhdOptions } from '../test/FakeAnimesFhd.js'
 import { AddonCatalog, MAX_ANSWER_BYTES } from './animesFhdCatalog.js'
-import { AnimesFhdEntryNotFoundError, AnimesFhdRefusedError } from './animesFhdErrors.js'
+import { AnimesFhdEntryNotFoundError, AnimesFhdRefusedError, describeRequest } from './animesFhdErrors.js'
 
 const sites: FakeAnimesFhd[] = []
 afterEach(async () => void (await Promise.all(sites.splice(0).map((site) => site.close()))))
@@ -10,7 +11,8 @@ afterEach(async () => void (await Promise.all(sites.splice(0).map((site) => site
 async function catalogOf(options: FakeAnimesFhdOptions = {}) {
   const site = await FakeAnimesFhd.start(options)
   sites.push(site)
-  return { site, catalog: new AddonCatalog(site.addonUrl, LOCAL_POLICY) }
+  const clock = { now: Date.now() }
+  return { site, clock, catalog: new AddonCatalog(site.addonUrl, (await testSite()).site, () => clock.now) }
 }
 const json = (body: unknown): FakeAnimesFhdOptions => ({ answerAddon: (_req, res) => void res.end(typeof body === 'string' ? body : JSON.stringify(body)) })
 const signal = () => AbortSignal.timeout(5000)
@@ -25,14 +27,53 @@ describe('AddonCatalog', () => {
     expect(site.requests[0].path).toBe('/stremio/catalog/series/afhd-populares/search=duke of death/?.json')
   })
 
-  it('reads an entry once for repeated looks', async () => {
+  it('reads an entry', async () => {
     const { site, catalog } = await catalogOf()
     const entry = await catalog.readEntry(DUKE_ENTRY)
-    await catalog.readEntry(DUKE_ENTRY)
     expect(entry).toMatchObject({ id: DUKE_ENTRY, name: 'Shinigami Bocchan to Kuro Maid (Dublado)', isDubbed: true })
     expect(entry.videos).toHaveLength(36)
     expect(entry.videos[12]).toEqual({ id: dukeVideoId(13), title: 'Episódio 13', season: 1, episode: 13 })
     expect(site.requests).toHaveLength(1)
+  })
+
+  it('keeps a search and an entry for 6 hours', async () => {
+    const { site, clock, catalog } = await catalogOf()
+    const lookTwice = async () => {
+      for (const text of ['duke', ' DUKE ']) await catalog.search(text)
+      for (let count = 0; count < 2; count += 1) await catalog.readEntry(DUKE_ENTRY)
+    }
+    await lookTwice()
+    clock.now += 6 * 3_600_000 - 1
+    await lookTwice()
+    expect(site.requests).toHaveLength(2)
+    clock.now += 1
+    await lookTwice()
+    expect(site.requests).toHaveLength(4)
+  })
+
+  it('a refresh asks the site once, and its answer is kept', async () => {
+    const { site, catalog } = await catalogOf()
+    for (const refresh of [false, true, false]) {
+      await catalog.search('duke', { refresh })
+      await catalog.readEntry(DUKE_ENTRY, { refresh })
+    }
+    expect(site.requests).toHaveLength(4)
+  })
+
+  it('never keeps the link of a video', async () => {
+    const { site, catalog } = await catalogOf()
+    for (let count = 0; count < 2; count += 1) await catalog.readVideoUrl(dukeVideoId(13), signal())
+    expect(site.requests).toHaveLength(2)
+  })
+
+  it('says which step failed', async () => {
+    const steps: [string, (catalog: AddonCatalog) => Promise<unknown>][] = [
+      ['catalogo', (catalog) => catalog.search('x')], ['episodios', (catalog) => catalog.readEntry(DUKE_ENTRY)], ['link', (catalog) => catalog.readVideoUrl('afhd:1:2', signal())],
+    ]
+    for (const [step, run] of steps) {
+      const { catalog } = await catalogOf({ answerAddon: (_req, res) => void res.writeHead(500).end() })
+      expect(describeRequest(await run(catalog).catch((error: unknown) => error))).toMatchObject({ step, status: 500 })
+    }
   })
 
   it('an unknown entry is not found', async () => {

@@ -7,9 +7,9 @@ import { countOutcome } from '../telemetry/business.js'
 import type { AnimesFhdCatalog } from './animesFhdCatalog.js'
 import { AnimesFhdError } from './animesFhdErrors.js'
 import { matchEpisodes, type EntryVideo } from './episodeMatch.js'
-import type { DestinationPolicy } from './honestHttp.js'
 import { remuxDubbed } from './remux.js'
 import type { SeriesLinks } from './seriesLinks.js'
+import type { SiteClient } from './siteClient.js'
 import { assertEpisodeVideo } from './videoCheck.js'
 import { downloadVideo, type VideoLimits } from './videoDownload.js'
 
@@ -21,7 +21,7 @@ export interface EpisodeImportDeps {
   downloadDir: string
   /** ANIMESFHD_ACCESS_TOKEN, or null. */
   accessToken: string | null
-  policy: DestinationPolicy
+  site: SiteClient
   /** Only the tests change it. */
   pollMs?: number
   /** Only the tests change it. */
@@ -112,14 +112,14 @@ async function waitForImport(sonarr: SonarrGateway, commandId: number, pollMs: n
  * @example await importEpisode(deps, { seriesId: 7, episodeId: 113 }, signal, (stage) => show(stage))
  */
 export async function importEpisode(deps: EpisodeImportDeps, job: EpisodeJob, signal: AbortSignal, onStage: (stage: ImportStage) => void): Promise<void> {
-  const { catalog, sonarr, downloadDir, accessToken, policy, pollMs = POLL_MS, limits } = deps
+  const { catalog, sonarr, downloadDir, accessToken, site, pollMs = POLL_MS, limits } = deps
   const { video, episode, runtimeSeconds } = await findMatch(deps, job)
   const url = await catalog.readVideoUrl(video.id, signal)
   const folder = await createJobFolder(downloadDir)
   try {
     const [mp4, mkv] = [join(folder, 'video.mp4'), join(folder, fileNameOf(episode))]
     const downloadSignal = AbortSignal.any([signal, AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS)])
-    await downloadVideo(url, mp4, { signal: downloadSignal, policy, accessToken, limits, onProgress: (progress) => onStage({ state: 'downloading', progress }) })
+    await downloadVideo(url, mp4, { signal: downloadSignal, site, accessToken, limits, onProgress: (progress) => onStage({ state: 'downloading', progress }) })
     onStage({ state: 'converting' })
     await assertEpisodeVideo(mp4, runtimeSeconds, AbortSignal.any([signal, AbortSignal.timeout(CHECK_TIMEOUT_MS)]))
     await remuxDubbed(mp4, mkv, AbortSignal.any([signal, AbortSignal.timeout(REMUX_TIMEOUT_MS)]))

@@ -3,7 +3,8 @@ import { existsSync, mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { fakeMp4, FakeAnimesFhd, LOCAL_POLICY, refuseDirectAccess, type FakeAnimesFhdOptions, type VideoAnswer } from '../test/FakeAnimesFhd.js'
+import { testSite } from '../test/animesFhdFixtures.js'
+import { fakeMp4, FakeAnimesFhd, refuseDirectAccess, type FakeAnimesFhdOptions, type VideoAnswer } from '../test/FakeAnimesFhd.js'
 import { AnimesFhdError, AnimesFhdRefusedError } from './animesFhdErrors.js'
 import { downloadVideo, VIDEO_LIMITS, type VideoDownloadOptions } from './videoDownload.js'
 
@@ -16,7 +17,7 @@ async function download(site: FakeAnimesFhdOptions, options: Partial<VideoDownlo
   const fake = await FakeAnimesFhd.start(site)
   sites.push(fake)
   const path = join(mkdtempSync(join(tmpdir(), 'afhd-')), 'video.mp4')
-  const result = downloadVideo(`${fake.url}/link/1?_v=signed`, path, { signal: AbortSignal.timeout(5000), policy: LOCAL_POLICY, accessToken: null, limits: { minBytes: 1, maxBytes: 1_000_000 }, ...options })
+  const result = downloadVideo(`${fake.url}/link/1?_v=signed`, path, { signal: AbortSignal.timeout(5000), site: (await testSite()).site, accessToken: null, limits: { minBytes: 1, maxBytes: 1_000_000 }, ...options })
   return { fake, path, result }
 }
 const answer = (status: number, headers: Record<string, string>, body = ''): VideoAnswer => (_req, res) => void res.writeHead(status, headers).end(body)
@@ -35,6 +36,7 @@ describe('downloadVideo', () => {
     const refusals: [VideoAnswer, string][] = [
       [refuseDirectAccess, 'HTTP 403, DIRECT_ACCESS'],
       [answer(403, { 'cf-mitigated': 'challenge' }, 'Just a moment...'), 'HTTP 403, Cloudflare'],
+      [answer(503, {}), 'HTTP 503'],
       [answer(503, { 'cf-mitigated': 'challenge' }), 'HTTP 503, Cloudflare'],
       [answer(401, {}), 'HTTP 401'],
       [answer(429, {}), 'HTTP 429'],

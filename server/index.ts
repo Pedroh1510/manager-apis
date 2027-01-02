@@ -72,7 +72,7 @@ export async function startServer(env: ServerEnv, write?: LineWriter, { firstChe
   const translatedEpisodes = lingarr && seriesFolder && config.nothingToTranslate.isCheckOn ? new FileTranslatedEpisodes(config.nothingToTranslate.dataDir) : null
   // Only the round retries them, so without it nothing is recorded or promised.
   const pendingMarks = lingarr && config.nothingToTranslate.isCheckOn ? new FilePendingMarks(config.nothingToTranslate.dataDir) : null
-  const animesFhd = config.animesFhd && sonarr ? createAnimesFhd({ config: config.animesFhd, dataDir: config.nothingToTranslate.dataDir, sonarr, logger }) : null
+  const animesFhd = config.animesFhd && sonarr ? await createAnimesFhd({ config: config.animesFhd, dataDir: config.nothingToTranslate.dataDir, sonarr, logger }) : null
   if (config.animesFhd) await clearAnimesFhdLeftovers(config.animesFhd.downloadDir, logger)
   const app = createApp({ staticDir: STATIC_DIR, qbittorrent, sonarr, seriesFiles, seriesFolder, uploads, tdarr, animeSeasons, animeIds, lingarr, translator, handledImports, importedFiles, blockedChapters, ignoredPendencies, pendingMarks, translatedEpisodes, animesFhd, logger })
   const server: Server = await new Promise((resolve) => {

@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { Alert } from '../../../components/ui/Alert';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { ErrorMessage } from '../../../components/ui/ErrorMessage';
@@ -6,6 +7,8 @@ import { Input } from '../../../components/ui/Input';
 import { getApiErrorMessage } from '../../../lib/apiError';
 import { formatEpisodeCode } from '../../sonarr/lib/formatSeries';
 import { usePreviewLink, useSaveSeriesLink, useSearchEntries } from '../hooks/useSeriesLink';
+import { useSiteDownloads } from '../hooks/useSiteDownloads';
+import { describeBlock } from '../lib/describeBlock';
 import type { EntrySummary, EpisodeMatch, LinkPreview } from '../services/types';
 
 /** Limit of the server. */
@@ -52,20 +55,29 @@ function Preview({ preview }: { preview: LinkPreview }) {
  */
 export function LinkForm({ seriesId, seriesTitle }: { seriesId: number; seriesTitle: string }) {
 	const [text, setText] = useState(seriesTitle.slice(0, MAX_SEARCH_LENGTH));
-	const search = useSearchEntries();
+	const search = useSearchEntries(seriesId);
 	const preview = usePreviewLink(seriesId);
 	const save = useSaveSeriesLink(seriesId);
+	const { blocked } = useSiteDownloads(seriesId);
+	const searchBlock = blocked?.blocksSearch ? blocked : null;
+	const isReading = search.isPending || preview.isPending;
 	const error = search.error ?? preview.error ?? save.error;
 
 	const submit = (event: FormEvent) => {
 		event.preventDefault();
 		preview.reset();
 		save.reset();
-		search.mutate(text.trim());
+		search.mutate({ text: text.trim() });
 	};
 	const showPreview = (entryId: string) => {
 		save.reset();
-		preview.mutate(entryId);
+		preview.mutate({ entryId });
+	};
+	/** What is on the screen, asked again. */
+	const refresh = () => {
+		save.reset();
+		if (preview.data) return preview.mutate({ entryId: preview.data.entryId, refresh: true });
+		if (search.variables) search.mutate({ text: search.variables.text, refresh: true });
 	};
 
 	return (
@@ -75,9 +87,11 @@ export function LinkForm({ seriesId, seriesTitle }: { seriesId: number; seriesTi
 					<span className='block text-xs text-text-muted'>Nome no AnimesFHD</span>
 					<Input value={text} maxLength={MAX_SEARCH_LENGTH} onChange={(event) => setText(event.target.value)} />
 				</label>
-				<Button type='submit' disabled={!text.trim() || search.isPending}>{search.isPending ? 'Buscando…' : 'Buscar no AnimesFHD'}</Button>
+				<Button type='submit' disabled={!text.trim() || search.isPending || searchBlock !== null}>{search.isPending ? 'Buscando…' : 'Buscar no AnimesFHD'}</Button>
+				{search.data && <Button type='button' variant='ghost' disabled={isReading || searchBlock !== null} onClick={refresh}>Atualizar</Button>}
 			</form>
-			{search.data && <Results entries={search.data} isBusy={preview.isPending || save.isPending} onPreview={showPreview} />}
+			{searchBlock && <Alert variant='warning'>{describeBlock(searchBlock)}</Alert>}
+			{search.data && <Results entries={search.data} isBusy={preview.isPending || save.isPending || searchBlock !== null} onPreview={showPreview} />}
 			{preview.data && (
 				<>
 					<Preview preview={preview.data} />
