@@ -2,6 +2,9 @@ import { expect, test, type Page } from '@playwright/test';
 
 const REASON = 'AnimesFHD recusou o download (HTTP 403, DIRECT_ACCESS)';
 const LINK = { entryId: 'afhd:1571779894047989', name: 'Shinigami Bocchan to Kuro Maid (Dublado)' };
+/** 14:55 of a day long past the test, so the notice also has the day. */
+const BLOCK = { reason: 'refused', until: '2099-01-02T17:55:00Z', blocksSearch: false };
+const NOTICE = /AnimesFHD recusou; tente depois de \d\d:\d\d de 0\d\/01/;
 const SUBTITLED = 'Shinigami Bocchan to Kuro Maid';
 
 const episode = (season: number, episodeNumber: number, hasFile = false) => ({
@@ -25,7 +28,7 @@ async function openSeries(page: Page, { isLinked = true, theme = 'light' } = {})
 	const asked: unknown[] = [];
 	const unexpected: string[] = [];
 	let link: typeof LINK | null = isLinked ? LINK : null;
-	let downloads: unknown = { episodes: [], stopped: null };
+	let downloads: unknown = { episodes: [], stopped: null, blocked: null };
 	await page.addInitScript((value) => localStorage.setItem('manager-apis-theme', value), theme);
 	// The browser never talks to the site: only the server does.
 	await page.route(/animesfhd\.(org|net)|wallpaper4k|hmr-cdn/, (route) => {
@@ -52,7 +55,7 @@ async function openSeries(page: Page, { isLinked = true, theme = 'light' } = {})
 		const body = route.request().postDataJSON() as { episodeId?: number };
 		asked.push(body);
 		const episodeId = body.episodeId ?? 101;
-		downloads = { episodes: [{ episodeId, state: 'refused', progress: null, message: REASON }], stopped: { reason: REASON, remaining: body.episodeId ? 0 : 4 } };
+		downloads = { episodes: [{ episodeId, state: 'refused', progress: null, message: REASON }], stopped: { reason: REASON, remaining: body.episodeId ? 0 : 4 }, blocked: BLOCK };
 		return route.fulfill({ status: 202, json: { queued: body.episodeId ? 1 : 5 } });
 	});
 	await page.goto('/sonarr/7');
@@ -79,12 +82,13 @@ test('links a series after the preview, and removes the link', async ({ page }) 
 	expect(unexpected).toEqual([]);
 });
 
-test('a refused episode says so and can be tried again', async ({ page }) => {
+test('a refused episode says so, and nothing can be asked until the pause ends', async ({ page }) => {
 	const { asked, unexpected } = await openSeries(page);
 	await page.getByRole('button', { name: 'Baixar do AnimesFHD S02E01' }).click();
 	await expect(row(page, 'S02E01')).toContainText('AnimesFHD recusou o download');
-	await page.getByRole('button', { name: 'Tentar de novo S02E01' }).click();
-	await expect.poll(() => asked).toEqual([{ episodeId: 201 }, { episodeId: 201 }]);
+	await expect(section(page)).toContainText(NOTICE);
+	for (const name of ['Tentar de novo S02E01', 'Baixar do AnimesFHD S02E02', 'Baixar todos os faltantes']) await expect(page.getByRole('button', { name })).toBeDisabled();
+	expect(asked).toEqual([{ episodeId: 201 }]);
 	expect(unexpected).toEqual([]);
 });
 

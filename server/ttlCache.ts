@@ -31,6 +31,11 @@ export class TtlCache<T> {
     return this.loading.get(key) ?? this.startLoad(key, load, ttlMs)
   }
 
+  /** The next `get` of this key loads again; a load still running is shared, since it is as new as another one. */
+  forget(key: string): void {
+    this.entries.delete(key)
+  }
+
   /** Loads still running answer their callers but are not kept: they may predate whatever made the cache stale. */
   clear(): void {
     this.entries.clear()

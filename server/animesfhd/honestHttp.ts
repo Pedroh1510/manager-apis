@@ -35,6 +35,8 @@ export interface OpenOptions {
 	/** Sent to the origin of the first address only, like an `Authorization` in fetch. */
 	headers?: Record<string, string>;
 	idleTimeoutMs?: number;
+	/** Told the name of each host right before it is asked, redirects included. */
+	onHost?: (hostname: string) => void;
 }
 
 const isRedirect = (status: number) =>
@@ -118,6 +120,7 @@ export async function openUrl(
 	const first = parseDestination(rawUrl, undefined, options.policy);
 	let url = first;
 	for (let redirects = 0; redirects <= MAX_REDIRECTS; redirects += 1) {
+		options.onHost?.(url.hostname);
 		// nosemgrep: own-await-in-loop — each address comes from the answer before it
 		const res = await requestOnce(
 			url,

@@ -79,7 +79,7 @@ export function EpisodesTable({ seriesId, season, downloads, subtitles, withoutP
 							<Td>
 								{episode.title}
 								{episodeSubtitles && <SubtitlesLine seriesId={seriesId} code={code} subtitles={episodeSubtitles} />}
-								{site && siteDownload && <SiteDownloadLine code={code} download={siteDownload} isAsking={site.isAsking} onRetry={() => site.download(episode.id)} />}
+								{site && siteDownload && <SiteDownloadLine code={code} download={siteDownload} isRetryDisabled={site.isAsking || site.blockedReason !== undefined} onRetry={() => site.download(episode.id)} />}
 							</Td>
 							<Td className='font-mono'>{episode.airDateUtc ? formatDate(episode.airDateUtc) : '—'}</Td>
 							<Td className={STATE_TONE[episode.state]}>
@@ -117,7 +117,7 @@ export function EpisodesTable({ seriesId, season, downloads, subtitles, withoutP
 										<SiteDownloadAction
 											subject={code}
 											onDownload={() => site.download(episode.id)}
-											blockedReason={download || isSiteBusy ? ALREADY_DOWNLOADING : undefined}
+											blockedReason={download || isSiteBusy ? ALREADY_DOWNLOADING : site.blockedReason}
 										/>
 									)}
 									{episode.file && <DeleteAction subject={code} isDisabled={actions.isDeleting} onDelete={() => actions.requestDelete(target)} />}

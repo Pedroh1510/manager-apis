@@ -15,20 +15,47 @@ export function useSeriesLink(seriesId: number) {
 	return useQuery({ queryKey: seriesLinkKey(seriesId), queryFn: () => fetchSeriesLink(seriesId), enabled: isOn });
 }
 
-/** On request, not while typing: each one asks the site. */
-export function useSearchEntries() {
-	return useMutation({ mutationFn: (text: string) => searchEntries(text) });
+/** A refusal of any request pauses them all, and the pause comes with the downloads. */
+function useReadBlockAgain(seriesId: number) {
+	const queryClient = useQueryClient();
+	return () => queryClient.invalidateQueries({ queryKey: siteDownloadsKey(seriesId) });
+}
+
+/** On request, not while typing: each one may ask the site. */
+export function useSearchEntries(seriesId: number) {
+	const onError = useReadBlockAgain(seriesId);
+	return useMutation({ mutationFn: ({ text, refresh = false }: { text: string; refresh?: boolean }) => searchEntries(text, { refresh }), onError });
 }
 
 export function usePreviewLink(seriesId: number) {
-	return useMutation({ mutationFn: (entryId: string) => fetchLinkPreview(seriesId, entryId) });
+	const onError = useReadBlockAgain(seriesId);
+	return useMutation({ mutationFn: ({ entryId, refresh = false }: { entryId: string; refresh?: boolean }) => fetchLinkPreview(seriesId, entryId, { refresh }), onError });
+}
+
+/**
+ * "Atualizar" of a linked series: the server reads the episode list again, for the next downloads.
+ * @example const refresh = useRefreshEntry(series.id); refresh.mutate(link.entryId)
+ */
+export function useRefreshEntry(seriesId: number) {
+	const toast = useToast();
+	const readBlockAgain = useReadBlockAgain(seriesId);
+	return useMutation({
+		mutationFn: (entryId: string) => fetchLinkPreview(seriesId, entryId, { refresh: true }),
+		onSuccess: ({ matches }) => toast.success(`Lista atualizada: ${matches.length === 1 ? '1 episódio' : `${matches.length} episódios`} no AnimesFHD`),
+		onError: (error: unknown) => {
+			toast.error(getApiErrorMessage(error));
+			return readBlockAgain();
+		}
+	});
 }
 
 /** The form shows the error, next to the preview. */
 export function useSaveSeriesLink(seriesId: number) {
 	const queryClient = useQueryClient();
+	const onError = useReadBlockAgain(seriesId);
 	return useMutation({
 		mutationFn: (entryId: string) => saveSeriesLink(seriesId, entryId),
+		onError,
 		onSuccess: () => queryClient.invalidateQueries({ queryKey: seriesLinkKey(seriesId) })
 	});
 }

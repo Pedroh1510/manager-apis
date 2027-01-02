@@ -20,10 +20,10 @@ async function appWith(site: FakeAnimesFhdOptions = {}, sonarrData: FakeSonarrDa
   const [dataDir, downloadDir] = [mkdtempSync(join(tmpdir(), 'afhd-data-')), mkdtempSync(join(tmpdir(), 'afhd-dir-'))]
   const sonarr = new FakeSonarrGateway(sonarrData)
   const queueLog: string[] = []
-  const animesFhd = createAnimesFhd({ config: { downloadDir, accessToken: TOKEN }, dataDir, sonarr, logger: createJsonLogger((line) => queueLog.push(line)), addonUrl: fake.addonUrl, policy: LOCAL_POLICY })
+  const animesFhd = await createAnimesFhd({ gapMs: 0, config: { downloadDir, accessToken: TOKEN }, dataDir, sonarr, logger: createJsonLogger((line) => queueLog.push(line)), addonUrl: fake.addonUrl, policy: LOCAL_POLICY })
   const app = await startTestApp({ sonarr, animesFhd })
   opened.push(fake, app)
-  return { app, fake, downloadDir, queueLog }
+  return { app, fake, downloadDir, queueLog, limits: animesFhd.limits }
 }
 const call = async (app: TestApp, method: string, path: string, body?: unknown) => {
   const answer = await callApp(app, method, `/api/animesfhd${path}`, body)
@@ -75,13 +75,18 @@ describe('/api/animesfhd downloads', () => {
     const reason = 'AnimesFHD recusou o download (HTTP 403, DIRECT_ACCESS)'
     await vi.waitFor(async () => expect((await call(app, 'GET', '/series/7/downloads')).body).toEqual({
       episodes: [{ episodeId: 103, state: 'refused', progress: null, message: reason }], stopped: { reason, remaining: 33 },
+      blocked: { reason: 'refused', until: expect.any(String), blocksSearch: false },
     }))
     expect(fake.videoRequests).toBe(1)
     expect(readdirSync(downloadDir)).toEqual([])
-    expect(queueLog.join()).toContain('animesfhd download refused')
+    expect(queueLog.map((line) => JSON.parse(line))).toEqual([expect.objectContaining({ msg: 'animesfhd download refused', seriesId: 7, episodeId: 103, step: 'video', host: '127.0.0.1', status: 403, cloudflare: false })])
 
-    expect((await call(app, 'POST', '/series/7/downloads', { episodeId: 103 })).body).toEqual({ queued: 1 })
-    await vi.waitFor(() => expect(fake.videoRequests).toBe(2))
+    for (const body of [{ episodeId: 103 }, { allMissing: true }]) {
+      expect(await call(app, 'POST', '/series/7/downloads', body)).toEqual({ status: 409, body: { error: expect.stringMatching(/^AnimesFHD recusou; tente depois de \d\d:\d\d/) } })
+    }
+    expect(fake.videoRequests).toBe(1)
+    // The CDN refused, not the addon: the search still works.
+    expect((await call(app, 'GET', '/search?q=duke')).status).toBe(200)
   })
 
   it('a bad file fails its episode with the reason, and the queue goes on', async () => {
@@ -90,7 +95,7 @@ describe('/api/animesfhd downloads', () => {
     await call(app, 'POST', '/series/7/downloads', { allMissing: true })
     const message = 'vídeo menor que o mínimo de 20 MB'
     await vi.waitFor(async () => expect((await call(app, 'GET', '/series/7/downloads')).body).toEqual({
-      episodes: [135, 136].map((episodeId) => ({ episodeId, state: 'failed', progress: null, message })), stopped: null,
+      episodes: [135, 136].map((episodeId) => ({ episodeId, state: 'failed', progress: null, message })), stopped: null, blocked: null,
     }))
     expect(fake.videoRequests).toBe(2)
     expect(readdirSync(downloadDir)).toEqual([])
@@ -120,12 +125,42 @@ describe('/api/animesfhd downloads', () => {
     expect([...bodies, ...app.logLines, ...queueLog].join()).not.toContain(TOKEN)
   })
 
+  it('a refusal in a search pauses the search and the downloads of every series', async () => {
+    const { app, fake } = await appWith({ answerAddon: (_req, res) => void res.writeHead(503).end('<title>Attention Required! | Cloudflare</title>') })
+    expect((await call(app, 'GET', '/search?q=duke')).status).toBe(502)
+    expect(app.logLines.map((line) => JSON.parse(line))).toContainEqual(expect.objectContaining({ msg: 'animesfhd request failed', step: 'catalogo', host: '127.0.0.1', status: 503, cloudflare: true }))
+    const answers = await Promise.all([call(app, 'GET', '/search?q=other'), call(app, 'GET', `/series/7/preview?entryId=${DUKE_ENTRY}`), link(app), call(app, 'POST', '/series/8/downloads', { episodeId: 1 })])
+    expect(answers.map(({ status }) => status)).toEqual([409, 409, 409, 409])
+    expect((await call(app, 'GET', '/series/8/downloads')).body).toMatchObject({ episodes: [], blocked: { reason: 'refused', blocksSearch: true } })
+    expect(fake.requests).toHaveLength(1)
+  })
+
+  it('the daily limit stops the queue with its own notice', async () => {
+    const { app, fake, limits } = await appWith()
+    await link(app)
+    for (let count = 1; count < 50; count += 1) await limits.countDownload()
+    await call(app, 'POST', '/series/7/downloads', { allMissing: true })
+    const reason = 'Teto diário do AnimesFHD atingido'
+    await vi.waitFor(async () => expect((await call(app, 'GET', '/series/7/downloads')).body).toMatchObject({ episodes: [{ episodeId: 103, state: 'failed' }], stopped: { reason, remaining: 33 }, blocked: { reason: 'dailyLimit' } }))
+    expect(fake.videoRequests).toBe(1)
+    expect(await call(app, 'POST', '/series/7/downloads', { episodeId: 104 })).toEqual({ status: 409, body: { error: reason } })
+  })
+
+  it('refreshes the search and the entry only when asked', async () => {
+    const { app, fake } = await appWith()
+    for (const extra of ['', '', '&refresh=true']) {
+      await call(app, 'GET', `/search?q=duke${extra}`)
+      await call(app, 'GET', `/series/7/preview?entryId=${DUKE_ENTRY}${extra}`)
+    }
+    expect(fake.requests).toHaveLength(4)
+  })
+
   it('stops on request', async () => {
     const { app } = await appWith({ answerVideo: (_req, res) => void res.writeHead(200, { 'Content-Type': 'video/mp4' }).write('x') })
     await link(app)
     await call(app, 'POST', '/series/7/downloads', { allMissing: true })
     expect((await call(app, 'DELETE', '/series/7/downloads')).status).toBe(204)
-    await vi.waitFor(async () => expect((await call(app, 'GET', '/series/7/downloads')).body).toEqual({ episodes: [], stopped: null }))
+    await vi.waitFor(async () => expect((await call(app, 'GET', '/series/7/downloads')).body).toEqual({ episodes: [], stopped: null, blocked: null }))
   })
 
   it('409 without a link or without a missing episode the site has', async () => {

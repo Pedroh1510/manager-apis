@@ -41,12 +41,21 @@ export interface SiteDownload {
 	message: string | null;
 }
 
+/** Why nothing is downloaded now, for every series; `until` is an ISO date. */
+export interface SiteBlock {
+	reason: 'refused' | 'dailyLimit';
+	until: string;
+	/** The addon itself refused, so the search waits too. */
+	blocksSearch: boolean;
+}
+
 /** `GET /api/animesfhd/series/:id/downloads` */
 export interface SiteDownloads {
 	/** An imported episode leaves the list. */
 	episodes: SiteDownload[];
-	/** A refusal stopped the queue; `remaining` were not asked. */
+	/** A failure of the site or a limit stopped the queue; `remaining` were not asked. */
 	stopped: { reason: string; remaining: number } | null;
+	blocked: SiteBlock | null;
 }
 
 export type DownloadRequest = { episodeId: number } | { allMissing: true };

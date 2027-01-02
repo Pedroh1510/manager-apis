@@ -5,8 +5,8 @@ import { join } from 'node:path'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import type { CommandStatus, ImportChoice } from '../sonarr/manualImport.js'
 import { SonarrImportFileNotFoundError } from '../sonarr/sonarrGateway.js'
-import { dukeNumbering, DUKE_LINK, InMemorySeriesLinks } from '../test/animesFhdFixtures.js'
-import { FakeAnimesFhd, fakeMp4, LOCAL_POLICY, refuseDirectAccess, type FakeAnimesFhdOptions } from '../test/FakeAnimesFhd.js'
+import { dukeNumbering, DUKE_LINK, InMemorySeriesLinks, testSite } from '../test/animesFhdFixtures.js'
+import { FakeAnimesFhd, fakeMp4, refuseDirectAccess, type FakeAnimesFhdOptions } from '../test/FakeAnimesFhd.js'
 import { FakeSonarrGateway, type FakeSonarrData } from '../test/FakeSonarrGateway.js'
 import { makeMp4, probeStreams } from '../test/tinyVideo.js'
 import { AddonCatalog } from './animesFhdCatalog.js'
@@ -51,7 +51,8 @@ async function scenario({ site = {}, links = new InMemorySeriesLinks([DUKE_LINK]
     return commandId
   }
   const stages: ImportStage[] = []
-  const deps = { catalog: new AddonCatalog(fake.addonUrl, LOCAL_POLICY), links, sonarr: gateway, downloadDir: dir, accessToken: null, policy: LOCAL_POLICY, pollMs: 1, limits }
+  const { site: client } = await testSite()
+  const deps = { site: client, catalog: new AddonCatalog(fake.addonUrl, client), links, sonarr: gateway, downloadDir: dir, accessToken: null, pollMs: 1, limits }
   const run = (episodeId = S02E01, signal = new AbortController().signal) => importEpisode(deps, { seriesId: 7, episodeId }, signal, (stage) => stages.push(stage))
   return { fake, dir, gateway, stages, run }
 }
