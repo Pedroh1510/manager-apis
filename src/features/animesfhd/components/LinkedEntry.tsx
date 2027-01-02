@@ -1,0 +1,50 @@
+import { useState } from 'react';
+import { Alert } from '../../../components/ui/Alert';
+import { Button } from '../../../components/ui/Button';
+import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
+import { useDeleteSeriesLink } from '../hooks/useSeriesLink';
+import { isInProgress, useSiteDownloadActions, useSiteDownloads } from '../hooks/useSiteDownloads';
+import type { SeriesLink, SiteDownloads } from '../services/types';
+
+function describeStop({ reason, remaining }: NonNullable<SiteDownloads['stopped']>): string {
+	if (remaining === 0) return `${reason}.`;
+	return `${reason}. A fila parou: ${remaining === 1 ? '1 episódio não foi pedido' : `${remaining} episódios não foram pedidos`}.`;
+}
+
+/**
+ * The saved entry, the download of all the missing episodes, and why it stopped.
+ * @example <LinkedEntry seriesId={7} link={link} />
+ */
+export function LinkedEntry({ seriesId, link }: { seriesId: number; link: SeriesLink }) {
+	const { episodes, stopped } = useSiteDownloads(seriesId);
+	const { download, isAsking, stop, isStopping } = useSiteDownloadActions(seriesId);
+	const remove = useDeleteSeriesLink(seriesId);
+	const [isConfirming, setIsConfirming] = useState(false);
+	const waiting = episodes.filter(isInProgress).length;
+	return (
+		<div className='space-y-3'>
+			<div className='flex flex-wrap items-center gap-3'>
+				<p className='min-w-0 flex-1 break-words text-sm text-text'>{link.name}</p>
+				{waiting > 0 && <span className='text-xs text-warning'>{waiting === 1 ? '1 episódio na fila' : `${waiting} episódios na fila`}</span>}
+				{waiting > 0 ? (
+					<Button size='sm' disabled={isStopping} onClick={stop}>Parar</Button>
+				) : (
+					<Button size='sm' disabled={isAsking} onClick={() => download({ allMissing: true })}>Baixar todos os faltantes</Button>
+				)}
+				<Button size='sm' variant='ghost' disabled={remove.isPending} onClick={() => setIsConfirming(true)}>Remover ligação</Button>
+			</div>
+			{stopped && <Alert variant='warning'>{describeStop(stopped)}</Alert>}
+			<ConfirmDialog
+				open={isConfirming}
+				title='Remover ligação'
+				message={`Remover a ligação com "${link.name}"? Os downloads na fila param; os episódios já importados ficam.`}
+				confirmLabel='Remover'
+				onCancel={() => setIsConfirming(false)}
+				onConfirm={() => {
+					remove.mutate();
+					setIsConfirming(false);
+				}}
+			/>
+		</div>
+	);
+}

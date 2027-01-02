@@ -60,6 +60,15 @@ export interface ServerConfig {
   /** null when VITE_MANGAS_API_URL is absent. */
   mangas: MangasConfig | null
   nothingToTranslate: NothingToTranslateConfig
+  /** null when ANIMESFHD_DOWNLOAD_DIR is absent. */
+  animesFhd: AnimesFhdConfig | null
+}
+
+export interface AnimesFhdConfig {
+  /** Its parent is a volume mounted at the same path as in Sonarr. Each download checks it, so a missing mount does not stop the boot. */
+  downloadDir: string
+  /** Only if AnimesFHD gives one; it must never reach a log or an answer. */
+  accessToken: string | null
 }
 
 export interface NothingToTranslateConfig {
@@ -106,7 +115,7 @@ const MAX_PORT = 65535
 export function parseServerConfig(env: ServerEnv): ServerConfig {
   const sonarr = parseSonarr(env)
   const nothingToTranslate = { dataDir: parseDataDir(env), isCheckOn: parseScheduledRounds(env.SCHEDULED_ROUNDS) && sonarr !== null }
-  return { port: parsePort(env.PORT), qbittorrent: parseQbittorrent(env), sonarr, sonarrUpload: parseSonarrUpload(env, sonarr), sonarrSeriesDir: env.SONARR_SERIES_DIR || null, tdarr: parseTdarr(env), anilist: parseAniList(env), animeList: parseAnimeList(env), lingarr: parseLingarr(env), translator: parseTranslator(env), mangas: parseMangas(env), nothingToTranslate }
+  return { port: parsePort(env.PORT), qbittorrent: parseQbittorrent(env), sonarr, sonarrUpload: parseSonarrUpload(env, sonarr), sonarrSeriesDir: env.SONARR_SERIES_DIR || null, tdarr: parseTdarr(env), anilist: parseAniList(env), animeList: parseAnimeList(env), lingarr: parseLingarr(env), translator: parseTranslator(env), mangas: parseMangas(env), nothingToTranslate, animesFhd: parseAnimesFhd(env, sonarr) }
 }
 
 function parseScheduledRounds(raw: string | undefined): boolean {
@@ -196,6 +205,19 @@ function parseSonarrUpload(env: ServerEnv, sonarr: SonarrConfig | null): SonarrU
   if (!statSync(dir, { throwIfNoEntry: false })?.isDirectory()) throw invalid('esperado pasta existente')
   if (!isWritable(dir)) throw invalid('pasta sem permissão de escrita')
   return { dir }
+}
+
+/** What fits in a header; the message of a bad token must not repeat it. */
+const TOKEN_SHAPE = /^[\x21-\x7e]+$/
+
+function parseAnimesFhd(env: ServerEnv, sonarr: SonarrConfig | null): AnimesFhdConfig | null {
+  const downloadDir = env.ANIMESFHD_DOWNLOAD_DIR
+  if (!downloadDir) return null
+  if (!sonarr) throw new Error(`ANIMESFHD_DOWNLOAD_DIR inválida: "${downloadDir}", exige SONARR_URL definida`)
+  if (!isAbsolute(downloadDir)) throw new Error(`ANIMESFHD_DOWNLOAD_DIR inválida: "${downloadDir}", esperado caminho absoluto`)
+  const accessToken = env.ANIMESFHD_ACCESS_TOKEN || null
+  if (accessToken && !TOKEN_SHAPE.test(accessToken)) throw new Error('ANIMESFHD_ACCESS_TOKEN inválida: esperado texto sem espaços nem quebras de linha')
+  return { downloadDir, accessToken }
 }
 
 function isWritable(dir: string): boolean {

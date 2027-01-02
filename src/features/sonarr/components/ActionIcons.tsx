@@ -79,6 +79,20 @@ export function TranslatedDownloadAction({ subject, onOpen, blockedReason }: { s
 	);
 }
 
+/**
+ * "Baixar do AnimesFHD": the server asks the site for this episode.
+ * @example <SiteDownloadAction subject='S02E01' onDownload={...} />
+ */
+export function SiteDownloadAction({ subject, onDownload, blockedReason }: { subject: string; onDownload: () => void; blockedReason?: string }) {
+	return (
+		<IconButton label={`Baixar do AnimesFHD ${subject}`} onClick={onDownload} blockedReason={blockedReason}>
+			<span aria-hidden='true' className='font-mono text-[11px] font-semibold leading-none'>
+				FHD
+			</span>
+		</IconButton>
+	);
+}
+
 interface SearchActionsProps {
 	/** `S01E03` or `Temporada 1`: completes each button's accessible name. */
 	subject: string;

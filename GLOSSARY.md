@@ -28,3 +28,4 @@
 - **Pendência**: algo que pede ação sua em outra tela: Sem legenda para traduzir, Falha de tradução, Torrent parado, Erro de transcode ou Capítulo bloqueado recente.
 - **Pendência ignorada**: Pendência que você tirou da lista e do contador; volta se mudar.
 - **Nome no Nyaa**: outro nome com que uma série da biblioteca aparece nos lançamentos (em geral o japonês), ligado à série do Sonarr; no Torznab vira o nome do Sonarr, e a busca pelo nome do Sonarr também traz os lançamentos com esse nome.
+- **Série no AnimesFHD**: ligação de uma série da biblioteca à entrada dela no AnimesFHD (em geral a Dublado), de onde o manager-apis baixa os episódios para importar no Sonarr.

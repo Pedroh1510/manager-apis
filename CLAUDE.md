@@ -64,6 +64,8 @@ React 19 SPA with two backend APIs: **anime-rss** and **mangas**, served by its 
 
 **Nomes no Nyaa (`src/features/nyaa-names/`):** the section of the series page calls the anime-rss straight from the browser (`rssHttp`, `/adm/nyaa-names`), like the other RSS screens; nothing of it goes through `server/`. A name can only be saved after its preview. "Buscar faltantes desta série" shows up only after saving and reuses the search of the missing screen with the monitored missing episodes of the series.
 
+**Série no AnimesFHD (`server/animesfhd/`, `src/features/animesfhd/`):** with `ANIMESFHD_DOWNLOAD_DIR` (same path in Sonarr's container), the series page ties a series to its entry in the AnimesFHD addon (`DATA_DIR/series-no-animesfhd.json`) and the server downloads missing episodes: MP4 → MKV without re-encoding, audio marked `por`, manual import as WEBDL-720p. Episodes match by absolute number in a Série anime, else by order. The client is honest and must stay so: fixed `User-Agent: manager-apis/<version of package.json>`, no browser headers, Referer, cookies or any way around a refusal. Today the site refuses (403): that is a state of the episode, and the first refusal stops the whole queue (in memory, one download at a time). Links from the addon are untrusted: `honestHttp.ts` checks scheme and address of every redirect. The optional `ANIMESFHD_ACCESS_TOKEN` is sent only by `accessToken.ts` and never reaches a log or an answer. Tests need `ffmpeg` in the `PATH`.
+
 **Shared UI components:** `src/components/ui/` — `StatusBadge`, `LoadingSpinner`, `ErrorMessage`, `ConfirmDialog`.
 
 **Styling:** Tailwind CSS v3 with PostCSS.

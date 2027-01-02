@@ -1,5 +1,6 @@
 import { FOCUS_RING } from '../../../components/ui/focusRing';
 import { Toggle } from '../../../components/ui/Toggle';
+import type { SiteRows } from '../../animesfhd/hooks/useSiteDownloads';
 import { targetKey, type ActionTarget } from '../hooks/useSeriesActions';
 import { seasonLabel } from '../lib/formatSeries';
 import type { EpisodeDownload, EpisodeSubtitles, SeasonDetail } from '../services/types';
@@ -17,14 +18,16 @@ interface SeasonSectionProps {
 	subtitles: ReadonlyMap<number, EpisodeSubtitles>;
 	/** Episodes of the whole series whose file has no pt-BR subtitle. */
 	withoutPortuguese: ReadonlySet<number>;
+	/** Null when the series is not linked to AnimesFHD. */
+	site: SiteRows | null;
 	actions: SeriesRowActions;
 }
 
 /**
  * Collapsible season: header with counts, monitor switch, search and delete actions; episodes when open.
- * @example <SeasonSection seriesId={1} season={season} isOpen onToggle={toggle} downloads={downloads} subtitles={subtitles} withoutPortuguese={ids} actions={actions} />
+ * @example <SeasonSection seriesId={1} season={season} isOpen onToggle={toggle} downloads={downloads} subtitles={subtitles} withoutPortuguese={ids} site={site} actions={actions} />
  */
-export function SeasonSection({ seriesId, season, isOpen, onToggle, downloads, subtitles, withoutPortuguese, actions }: SeasonSectionProps) {
+export function SeasonSection({ seriesId, season, isOpen, onToggle, downloads, subtitles, withoutPortuguese, site, actions }: SeasonSectionProps) {
 	const title = seasonLabel(season.seasonNumber);
 	const target: ActionTarget = { kind: 'season', seasonNumber: season.seasonNumber };
 	const hasFiles = season.episodes.some((episode) => episode.file);
@@ -67,7 +70,7 @@ export function SeasonSection({ seriesId, season, isOpen, onToggle, downloads, s
 					)}
 				</span>
 			</div>
-			{isOpen && <EpisodesTable seriesId={seriesId} season={season} downloads={downloads} subtitles={subtitles} withoutPortuguese={withoutPortuguese} actions={actions} />}
+			{isOpen && <EpisodesTable seriesId={seriesId} season={season} downloads={downloads} subtitles={subtitles} withoutPortuguese={withoutPortuguese} site={site} actions={actions} />}
 		</section>
 	);
 }

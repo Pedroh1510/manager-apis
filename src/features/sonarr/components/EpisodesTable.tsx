@@ -2,10 +2,12 @@ import { Badge } from '../../../components/ui/Badge';
 import { Table, Td, Th } from '../../../components/ui/Table';
 import { Toggle } from '../../../components/ui/Toggle';
 import { formatDate } from '../../../lib/formatDate';
+import { SiteDownloadLine } from '../../animesfhd/components/SiteDownloadLine';
+import { isInProgress, type SiteRows } from '../../animesfhd/hooks/useSiteDownloads';
 import { targetKey, type ActionTarget } from '../hooks/useSeriesActions';
 import { downloadLabel, episodeStateLabel, formatEpisodeCode } from '../lib/formatSeries';
 import type { EpisodeDownload, EpisodeState, EpisodeSubtitles, SeasonDetail } from '../services/types';
-import { DeleteAction, SearchActions, TranslatedDownloadAction } from './ActionIcons';
+import { DeleteAction, SearchActions, SiteDownloadAction, TranslatedDownloadAction } from './ActionIcons';
 import { SubtitlesLine } from './SubtitlesLine';
 
 const STATE_TONE: Record<EpisodeState, string> = {
@@ -40,14 +42,16 @@ interface EpisodesTableProps {
 	subtitles: ReadonlyMap<number, EpisodeSubtitles>;
 	/** Episodes whose file has no pt-BR subtitle. */
 	withoutPortuguese: ReadonlySet<number>;
+	/** Null when the series is not linked to AnimesFHD. */
+	site: SiteRows | null;
 	actions: SeriesRowActions;
 }
 
 /**
  * Episodes of one season with their state or download, their subtitles, a monitor switch, the two search actions and delete when there is a file.
- * @example <EpisodesTable seriesId={1} season={season} downloads={downloads} subtitles={subtitles} withoutPortuguese={ids} actions={actions} />
+ * @example <EpisodesTable seriesId={1} season={season} downloads={downloads} subtitles={subtitles} withoutPortuguese={ids} site={site} actions={actions} />
  */
-export function EpisodesTable({ seriesId, season, downloads, subtitles, withoutPortuguese, actions }: EpisodesTableProps) {
+export function EpisodesTable({ seriesId, season, downloads, subtitles, withoutPortuguese, site, actions }: EpisodesTableProps) {
 	return (
 		<Table>
 			<thead>
@@ -65,6 +69,8 @@ export function EpisodesTable({ seriesId, season, downloads, subtitles, withoutP
 					const code = formatEpisodeCode(season.seasonNumber, episode.episodeNumber);
 					const download = downloads.get(episode.id);
 					const episodeSubtitles = episode.file && subtitles.get(episode.id);
+					const siteDownload = site?.downloads.get(episode.id);
+					const isSiteBusy = siteDownload !== undefined && isInProgress(siteDownload);
 					const needsTranslation = episode.state === 'missing' || withoutPortuguese.has(episode.id);
 					const target: ActionTarget = { kind: 'episode', episodeId: episode.id };
 					return (
@@ -73,6 +79,7 @@ export function EpisodesTable({ seriesId, season, downloads, subtitles, withoutP
 							<Td>
 								{episode.title}
 								{episodeSubtitles && <SubtitlesLine seriesId={seriesId} code={code} subtitles={episodeSubtitles} />}
+								{site && siteDownload && <SiteDownloadLine code={code} download={siteDownload} isAsking={site.isAsking} onRetry={() => site.download(episode.id)} />}
 							</Td>
 							<Td className='font-mono'>{episode.airDateUtc ? formatDate(episode.airDateUtc) : '—'}</Td>
 							<Td className={STATE_TONE[episode.state]}>
@@ -104,6 +111,13 @@ export function EpisodesTable({ seriesId, season, downloads, subtitles, withoutP
 											subject={code}
 											onOpen={() => actions.openEnglishReleases?.(episode.id, code)}
 											blockedReason={download && ALREADY_DOWNLOADING}
+										/>
+									)}
+									{site && episode.state === 'missing' && (
+										<SiteDownloadAction
+											subject={code}
+											onDownload={() => site.download(episode.id)}
+											blockedReason={download || isSiteBusy ? ALREADY_DOWNLOADING : undefined}
 										/>
 									)}
 									{episode.file && <DeleteAction subject={code} isDisabled={actions.isDeleting} onDelete={() => actions.requestDelete(target)} />}

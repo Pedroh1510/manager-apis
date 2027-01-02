@@ -1,0 +1,52 @@
+/** `GET /api/animesfhd/search` item */
+export interface EntrySummary {
+	/** `afhd:<number>` */
+	id: string;
+	name: string;
+	/** Empty when the site does not say. */
+	year: string;
+	isDubbed: boolean;
+}
+
+/** One episode of the entry and the one of the series it would become. */
+export interface EpisodeMatch {
+	number: number;
+	siteTitle: string;
+	/** null when Sonarr has no such episode. */
+	episode: { id: number; seasonNumber: number; episodeNumber: number; title: string } | null;
+}
+
+/** `GET /api/animesfhd/series/:id/preview` */
+export interface LinkPreview {
+	entryId: string;
+	name: string;
+	isDubbed: boolean;
+	matches: EpisodeMatch[];
+}
+
+/** "Série no AnimesFHD" */
+export interface SeriesLink {
+	entryId: string;
+	name: string;
+}
+
+export type SiteDownloadState = 'queued' | 'downloading' | 'converting' | 'importing' | 'refused' | 'failed';
+
+export interface SiteDownload {
+	episodeId: number;
+	state: SiteDownloadState;
+	/** 0-100 while downloading */
+	progress: number | null;
+	/** Why it was refused or failed. */
+	message: string | null;
+}
+
+/** `GET /api/animesfhd/series/:id/downloads` */
+export interface SiteDownloads {
+	/** An imported episode leaves the list. */
+	episodes: SiteDownload[];
+	/** A refusal stopped the queue; `remaining` were not asked. */
+	stopped: { reason: string; remaining: number } | null;
+}
+
+export type DownloadRequest = { episodeId: number } | { allMissing: true };

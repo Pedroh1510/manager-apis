@@ -7,13 +7,15 @@ import { parseServerConfig, type ServerEnv } from './config.js'
 import { DailyAnimeIdList } from './anime/animeIdList.js'
 import { GraphqlAniListGateway } from './anime/anilistGateway.js'
 import { CachedSeasonGateway } from './anime/cachedSeasonGateway.js'
+import { createAnimesFhd } from './animesfhd/animesFhd.js'
+import { clearLeftovers } from './animesfhd/episodeImport.js'
 import { cleanExtractedSubtitles } from './extractedSubtitles/extractedSubtitleRound.js'
 import { FetchSeriesFilesGateway } from './extractedSubtitles/seriesFilesGateway.js'
 import { FsSubtitleFiles } from './extractedSubtitles/subtitleFiles.js'
 import { markPendingSeries } from './languageMode/pendingMarkRound.js'
 import { FilePendingMarks } from './languageMode/pendingMarks.js'
 import { FetchLingarrGateway } from './lingarr/lingarrGateway.js'
-import { createJsonLogger, type LineWriter } from './logger.js'
+import { createJsonLogger, type JsonLogger, type LineWriter } from './logger.js'
 import { FetchBlockedChaptersGateway } from './mangas/blockedChaptersGateway.js'
 import { FileHandledImports } from './nothingToTranslate/handledImports.js'
 import { FetchImportedFilesGateway } from './nothingToTranslate/importedFilesGateway.js'
@@ -70,12 +72,14 @@ export async function startServer(env: ServerEnv, write?: LineWriter, { firstChe
   const translatedEpisodes = lingarr && seriesFolder && config.nothingToTranslate.isCheckOn ? new FileTranslatedEpisodes(config.nothingToTranslate.dataDir) : null
   // Only the round retries them, so without it nothing is recorded or promised.
   const pendingMarks = lingarr && config.nothingToTranslate.isCheckOn ? new FilePendingMarks(config.nothingToTranslate.dataDir) : null
-  const app = createApp({ staticDir: STATIC_DIR, qbittorrent, sonarr, seriesFiles, seriesFolder, uploads, tdarr, animeSeasons, animeIds, lingarr, translator, handledImports, importedFiles, blockedChapters, ignoredPendencies, pendingMarks, translatedEpisodes, logger })
+  const animesFhd = config.animesFhd && sonarr ? createAnimesFhd({ config: config.animesFhd, dataDir: config.nothingToTranslate.dataDir, sonarr, logger }) : null
+  if (config.animesFhd) await clearAnimesFhdLeftovers(config.animesFhd.downloadDir, logger)
+  const app = createApp({ staticDir: STATIC_DIR, qbittorrent, sonarr, seriesFiles, seriesFolder, uploads, tdarr, animeSeasons, animeIds, lingarr, translator, handledImports, importedFiles, blockedChapters, ignoredPendencies, pendingMarks, translatedEpisodes, animesFhd, logger })
   const server: Server = await new Promise((resolve) => {
     const listening = app.listen(config.port, () => resolve(listening))
   })
   server.requestTimeout = REQUEST_TIMEOUT_MS
-  const integrations = { qbittorrent: qbittorrent !== null, sonarr: sonarr !== null, sonarrUpload: uploads !== null, tdarr: tdarr !== null, anilist: true, lingarr: lingarr !== null, translator: translator !== null, sonarrSeries: config.sonarrSeriesDir !== null, mangas: blockedChapters !== null }
+  const integrations = { qbittorrent: qbittorrent !== null, sonarr: sonarr !== null, sonarrUpload: uploads !== null, tdarr: tdarr !== null, anilist: true, lingarr: lingarr !== null, translator: translator !== null, sonarrSeries: config.sonarrSeriesDir !== null, mangas: blockedChapters !== null, animesFhd: animesFhd !== null }
   logger.info('server started', { port: config.port, integrations })
   const markPending = async () => {
     if (sonarr && lingarr && pendingMarks) await markPendingSeries({ sonarr, lingarr, pending: pendingMarks, logger })
@@ -95,6 +99,15 @@ export async function startServer(env: ServerEnv, write?: LineWriter, { firstChe
     return new Promise<void>((resolve) => server.close(() => resolve()))
   }
   return { server, close }
+}
+
+/** A folder that cannot be read must not stop the boot: the first download says what is wrong. */
+async function clearAnimesFhdLeftovers(downloadDir: string, logger: JsonLogger): Promise<void> {
+  try {
+    await clearLeftovers(downloadDir)
+  } catch (error: unknown) {
+    logger.error('animesfhd leftovers not removed', { reason: error instanceof Error ? error.message : String(error) })
+  }
 }
 
 /** `quickSteps` go first: they take seconds, and the check may search the indexers for minutes. None of them rejects. */

@@ -1,5 +1,6 @@
 import { SonarrGatewayError, SonarrNotFoundError, type SonarrGateway, type SonarrPoster, type SonarrStatusInfo } from '../sonarr/sonarrGateway.js'
 import type { LibrarySeries, SeriesDetail, SeriesSummary } from '../sonarr/seriesDetail.js'
+import type { SeriesNumbering } from '../sonarr/seriesNumbering.js'
 import type { EpisodeDownload } from '../sonarr/seriesQueue.js'
 import type { ReleaseQuery, ReleaseSummary } from '../sonarr/releases.js'
 import type { CommandStatus, ImportCandidate, ImportChoice, ImportSource, StuckDownload } from '../sonarr/manualImport.js'
@@ -13,6 +14,8 @@ export interface FakeSonarrData {
   series?: SeriesSummary[]
   library?: LibrarySeries[]
   details?: Record<number, SeriesDetail>
+  /** seriesId -> its numbering; a function is asked every time, for what an import changes. */
+  numberings?: Record<number, SeriesNumbering | (() => SeriesNumbering)>
   /** seriesId -> its episodes in the download queue */
   downloads?: Record<number, EpisodeDownload[]>
   posters?: Record<number, SonarrPoster>
@@ -73,6 +76,12 @@ export class FakeSonarrGateway implements SonarrGateway {
   async getSeriesDetail(seriesId: number): Promise<SeriesDetail> {
     this.enter(`getSeriesDetail:${seriesId}`)
     return this.found(this.data.details?.[seriesId], seriesId)
+  }
+
+  async getSeriesNumbering(seriesId: number): Promise<SeriesNumbering> {
+    this.enter(`getSeriesNumbering:${seriesId}`)
+    const numbering = this.found(this.data.numberings?.[seriesId], seriesId)
+    return typeof numbering === 'function' ? numbering() : numbering
   }
 
   async listSeriesDownloads(seriesId: number): Promise<EpisodeDownload[]> {

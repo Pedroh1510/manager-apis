@@ -31,6 +31,8 @@ The Express server (`server/`) reads its own variables at runtime, never `VITE_*
 | Variable | Description |
 |----------|-------------|
 | `SONARR_SERIES_DIR` | Series folder, mounted with write access at the same path as in Sonarr's container (e.g. `/tv`). Every 30 min, for series in the English + translation mode, the `.srt` files that repeat an embedded track are deleted for good, except English and Portuguese. The series page also reads it to show the subtitle state of each episode (`.srt`, `.ass` and `.ssa`; forced ones do not count). Absent: nothing is deleted, and the page shows only the embedded subtitles |
+| `ANIMESFHD_DOWNLOAD_DIR` | Turns on **Série no AnimesFHD**. Folder for the temporary files (e.g. `/downloads/animesfhd`), inside a volume mounted at the same path in Sonarr's container and writable by both. Needs `SONARR_URL` and `ffmpeg` (already in the image). Absent: the section does not show |
+| `ANIMESFHD_ACCESS_TOKEN` | Only if AnimesFHD gives one. How it is sent is provisional and lives in `server/animesfhd/accessToken.ts` |
 
 The 30-min rounds only run with `SCHEDULED_ROUNDS=on`, which the Docker image sets.
 

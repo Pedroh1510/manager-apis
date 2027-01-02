@@ -53,6 +53,9 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
+      # The remux tests make a tiny MP4 and read the MKV back; the runner image has no ffmpeg.
+      - name: Install ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg
       # One worker more than the runner has cores: one of them only waits, on the telemetry tests.
       - run: npm run coverage -- --maxWorkers=5
 

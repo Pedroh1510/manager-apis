@@ -3,6 +3,8 @@ import { join } from 'node:path'
 import type { AnimeSeasonGateway } from './anime/anilistGateway.js'
 import type { AnimeIdSource } from './anime/animeIdList.js'
 import { createAnimeSeasonRoutes } from './anime/animeSeasonRoutes.js'
+import type { AnimesFhd } from './animesfhd/animesFhd.js'
+import { createAnimesFhdRoutes } from './animesfhd/animesFhdRoutes.js'
 import { createEpisodeSubtitleRoutes } from './episodeSubtitles/episodeSubtitleRoutes.js'
 import type { SeriesFilesGateway } from './extractedSubtitles/seriesFilesGateway.js'
 import type { SeriesFolder } from './extractedSubtitles/subtitleFiles.js'
@@ -60,6 +62,8 @@ export interface AppDeps {
   pendingMarks: PendingMarks | null
   /** The "Episódios com tradução"; null without Lingarr, without the series folder or when no round runs in this server. */
   translatedEpisodes: TranslatedEpisodes | null
+  /** null when ANIMESFHD_DOWNLOAD_DIR is absent. */
+  animesFhd: AnimesFhd | null
   /** Only the tests change it. */
   markRetryDelaysMs?: readonly number[]
   logger: JsonLogger
@@ -67,7 +71,7 @@ export interface AppDeps {
 
 /**
  * The SPA and its `/api` on one origin; used by `server/index.ts` and by the tests alike.
- * @example createApp({ staticDir: 'dist', qbittorrent: null, sonarr: null, seriesFiles: null, seriesFolder: null, uploads: null, tdarr: null, animeSeasons, animeIds, lingarr: null, translator: null, handledImports, importedFiles: null, blockedChapters: null, ignoredPendencies, pendingMarks: null, translatedEpisodes: null, logger }).listen(3002)
+ * @example createApp({ staticDir: 'dist', qbittorrent: null, sonarr: null, seriesFiles: null, seriesFolder: null, uploads: null, tdarr: null, animeSeasons, animeIds, lingarr: null, translator: null, handledImports, importedFiles: null, blockedChapters: null, ignoredPendencies, pendingMarks: null, translatedEpisodes: null, animesFhd: null, logger }).listen(3002)
  */
 export function createApp(deps: AppDeps): Express {
   const app = express()
@@ -79,6 +83,7 @@ export function createApp(deps: AppDeps): Express {
     tdarr: deps.tdarr !== null,
     anilist: true,
     lingarr: deps.lingarr !== null,
+    animesfhd: deps.animesFhd !== null,
   }))
   // Before express.json: an upload body is a raw stream written straight to disk.
   app.use('/api/sonarr/uploads', createUploadRoutes(deps.uploads))
@@ -91,6 +96,7 @@ export function createApp(deps: AppDeps): Express {
   app.use('/api/language-mode', createLanguageModeRoutes(deps))
   app.use('/api/episode-subtitles', createEpisodeSubtitleRoutes({ sonarr: deps.sonarr, library: deps.seriesFiles, folder: deps.seriesFolder, lingarr: deps.lingarr, logger: deps.logger }))
   app.use('/api/translations', createTranslationRoutes({ lingarr: deps.lingarr, sonarr: deps.sonarr, translator: deps.translator, handledImports: deps.handledImports, logger: deps.logger }))
+  app.use('/api/animesfhd', createAnimesFhdRoutes(deps))
   app.use('/api/pendencies', createPendencyRoutes(deps))
   app.use('/api', (req, res) => {
     const path = req.originalUrl.split('?')[0]

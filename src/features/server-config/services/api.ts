@@ -12,6 +12,8 @@ export interface ServerConfig {
 	anilist: boolean;
 	/** LINGARR_URL is set: series in the "Legenda EN + tradução" language mode get marked for translation. */
 	lingarr: boolean;
+	/** ANIMESFHD_DOWNLOAD_DIR is set: the "Série no AnimesFHD" section shows. Absent right after a deploy, from an older server. */
+	animesfhd?: boolean;
 }
 
 export async function fetchServerConfig(): Promise<ServerConfig> {
