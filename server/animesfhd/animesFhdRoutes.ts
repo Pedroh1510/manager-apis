@@ -7,8 +7,10 @@ import type { AnimesFhd } from './animesFhd.js'
 import type { ReadOptions } from './animesFhdCatalog.js'
 import { AnimesFhdEntryNotFoundError, AnimesFhdError, describeRequest, SiteBlockedError } from './animesFhdErrors.js'
 import { parseDownloadBody, parseEntryId, parseSearchText } from './animesFhdInput.js'
+import { readDownloadsOverview } from './downloadsOverview.js'
 import { matchEpisodes, type EpisodeMatch } from './episodeMatch.js'
 import { SeriesLinksFileError, type SeriesLink } from './seriesLinks.js'
+import { SeriesNames } from './seriesNames.js'
 
 const DISABLED = 'AnimesFHD desligado (ANIMESFHD_DOWNLOAD_DIR ausente)'
 
@@ -52,7 +54,8 @@ async function missingEpisodeIds({ catalog, links }: AnimesFhd, sonarr: SonarrGa
 }
 
 /**
- * `/api/animesfhd/*`: the search, the "Série no AnimesFHD" (preview, save, remove) and the download queue of a series.
+ * `/api/animesfhd/*`: the search, the "Série no AnimesFHD" (preview, save, remove) and the download queue, of a series or
+ * of the whole server (`GET /downloads`, which never asks the site).
  * `refresh=true` in the search and the preview leaves the copy of the last hours aside. During a pause or after the daily
  * limit, what would ask the site answers 409.
  * A refused download is not an error of these routes: it is the state of the episode in `GET /series/:id/downloads`.
@@ -65,6 +68,7 @@ export function createAnimesFhdRoutes({ sonarr, animesFhd, logger }: AnimesFhdRo
     return router
   }
   const { catalog, links, queue, limits } = animesFhd
+  const names = new SeriesNames(sonarr, logger)
   const run = (req: Request, res: Response, send: () => Promise<void>) => respondSonarr(req, res, logger, () => respondAnimesFhd(req, res, logger, send))
   router.get('/search', (req, res) => run(req, res, async () => void res.json(await catalog.search(parseSearchText(req.query.q), readOptions(req)))))
   router.get('/series/:id/preview', (req, res) => run(req, res, async () => {
@@ -85,6 +89,7 @@ export function createAnimesFhdRoutes({ sonarr, animesFhd, logger }: AnimesFhdRo
     queue.stop(seriesId)
     res.status(204).end()
   }))
+  router.get('/downloads', (req, res) => run(req, res, async () => void res.json(await readDownloadsOverview({ queue, limits, names }))))
   router.get('/series/:id/downloads', (req, res) => run(req, res, async () => void res.json({ ...queue.read(parseSeriesId(req.params.id)), blocked: limits.readBlock() })))
   router.post('/series/:id/downloads', (req, res) => run(req, res, async () => {
     const [seriesId, request] = [parseSeriesId(req.params.id), parseDownloadBody(req.body)]

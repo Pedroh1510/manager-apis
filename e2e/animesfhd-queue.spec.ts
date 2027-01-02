@@ -1,0 +1,82 @@
+import { expect, test, type Page } from '@playwright/test';
+import { mockApis } from './apiMocks';
+
+const REASON = 'AnimesFHD recusou o download (HTTP 403, DIRECT_ACCESS)';
+const DUKE = { seriesId: 7, seriesTitle: 'The Duke of Death and His Maid' };
+const WIRE = { seriesId: 8, seriesTitle: 'Uma série de nome bem comprido, que ocupa mais de uma linha na tabela da fila' };
+const item = (series: typeof DUKE, episodeId: number, state: string, extra: object = {}) => ({
+	...series, episodeId, episode: { seasonNumber: 2, episodeNumber: episodeId % 100, title: `Episódio ${episodeId % 100}` }, state, progress: null, message: null, ...extra
+});
+const NORMAL = { state: 'normal', until: null, reason: null };
+const RUNNING = {
+	site: NORMAL, daily: { used: 12, limit: 50 }, stoppedSeries: [],
+	items: [item(DUKE, 201, 'failed', { message: 'vídeo menor que o mínimo de 20 MB' }), item(DUKE, 202, 'downloading', { progress: 42 }), item(DUKE, 203, 'queued'), item(WIRE, 301, 'queued')]
+};
+const PAUSED = {
+	site: { state: 'paused', until: '2099-01-02T17:55:00Z', reason: 'o site recusou um vídeo' }, daily: { used: 13, limit: 50 },
+	items: [item(DUKE, 202, 'refused', { message: REASON })], stoppedSeries: [{ ...DUKE, reason: REASON, remaining: 1 }, { ...WIRE, reason: REASON, remaining: 4 }]
+};
+
+/** `server.overview` is what the next read answers. */
+async function openQueue(page: Page, overview: object, { isOn = true, theme = 'light' } = {}) {
+	const server = { overview, cancelled: [] as string[], unexpected: [] as string[] };
+	await page.addInitScript((value) => localStorage.setItem('manager-apis-theme', value), theme);
+	await mockApis(page);
+	// The browser never talks to the site: only the server does.
+	await page.route(/animesfhd\.(org|net)|wallpaper4k|hmr-cdn/, (route) => {
+		server.unexpected.push(route.request().url());
+		return route.abort();
+	});
+	await page.route('**/api/config', (route) => route.fulfill({ json: { qbittorrent: false, sonarr: true, sonarrUpload: false, tdarr: false, anilist: false, lingarr: false, animesfhd: isOn } }));
+	await page.route('**/api/animesfhd/**', (route) => {
+		const { pathname } = new URL(route.request().url());
+		if (route.request().method() === 'GET' && pathname === '/api/animesfhd/downloads') return route.fulfill({ json: server.overview });
+		if (route.request().method() !== 'DELETE') return route.fallback();
+		server.cancelled.push(pathname);
+		server.overview = { ...RUNNING, items: RUNNING.items.filter(({ seriesId, state }) => seriesId !== DUKE.seriesId || state === 'failed') };
+		return route.fulfill({ status: 204 });
+	});
+	await page.goto('/filas?api=animesfhd');
+	return server;
+}
+
+const row = (page: Page, code: string) => page.getByRole('row', { name: new RegExp(code) });
+
+test('follows the queue by itself and cancels a series', async ({ page }) => {
+	const server = await openQueue(page, RUNNING);
+	await expect(page.getByText('12 de 50 vídeos hoje')).toBeVisible();
+	await expect(row(page, 'S02E02')).toContainText('Baixando 42%');
+	server.overview = { ...RUNNING, items: RUNNING.items.map((entry) => (entry.state === 'downloading' ? { ...entry, progress: 77 } : entry)) };
+	await expect(row(page, 'S02E02')).toContainText('Baixando 77%');
+
+	await page.getByRole('button', { name: `Cancelar série ${DUKE.seriesTitle}` }).click();
+	await expect(row(page, 'S02E02')).toHaveCount(0);
+	await expect(page.getByRole('link', { name: WIRE.seriesTitle })).toHaveAttribute('href', '/sonarr/8');
+	expect(server.cancelled).toEqual(['/api/animesfhd/series/7/downloads']);
+	expect(server.unexpected).toEqual([]);
+});
+
+test('has no tab with the integration off', async ({ page }) => {
+	await openQueue(page, RUNNING, { isOn: false });
+	await expect(page.getByTestId('queue-card-connector-mangeek')).toBeVisible();
+	await expect(page.getByRole('tab', { name: 'AnimesFHD' })).toHaveCount(0);
+});
+
+for (const theme of ['light', 'dark']) {
+	test(`animesfhd queue look (${theme})`, async ({ page }) => {
+		const server = await openQueue(page, RUNNING, { theme });
+		await expect(row(page, 'S02E02')).toBeVisible();
+		await page.screenshot({ animations: 'disabled', path: `test-results/visual/animesfhd-queue-${theme}.png` });
+		server.overview = PAUSED;
+		await expect(page.getByText(/^Pausado até \d\d:\d\d de 0\d\/01$/)).toBeVisible();
+		await expect(page.getByRole('list', { name: 'Séries paradas' })).toContainText('4 episódios não foram pedidos');
+		await page.screenshot({ animations: 'disabled', path: `test-results/visual/animesfhd-queue-paused-${theme}.png` });
+	});
+}
+
+test('fits a tablet without horizontal scroll', async ({ page }) => {
+	await page.setViewportSize({ width: 768, height: 1024 });
+	await openQueue(page, PAUSED);
+	await expect(row(page, 'S02E02')).toContainText(REASON);
+	expect(await page.locator('main').evaluate((main) => main.scrollWidth - main.clientWidth)).toBe(0);
+});

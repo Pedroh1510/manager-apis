@@ -1,13 +1,8 @@
 import { Button } from '../../../components/ui/Button';
+import { describeStage } from '../lib/describeStage';
 import type { SiteDownload } from '../services/types';
 
 const REFUSED = 'AnimesFHD recusou o download';
-
-function describeProgress({ state, progress }: SiteDownload): string {
-	if (state === 'downloading') return `AnimesFHD: baixando ${progress ?? 0}%`;
-	if (state === 'converting') return 'AnimesFHD: convertendo';
-	return state === 'importing' ? 'AnimesFHD: importando' : 'AnimesFHD: na fila';
-}
 
 interface SiteDownloadLineProps {
 	/** e.g. `S02E01` */
@@ -24,7 +19,7 @@ interface SiteDownloadLineProps {
  */
 export function SiteDownloadLine({ code, download, isRetryDisabled, onRetry }: SiteDownloadLineProps) {
 	const { state, message } = download;
-	if (state !== 'refused' && state !== 'failed') return <p className='pb-1 text-xs text-warning'>{describeProgress(download)}</p>;
+	if (state !== 'refused' && state !== 'failed') return <p className='pb-1 text-xs text-warning'>AnimesFHD: {describeStage(download)}</p>;
 	return (
 		<div className='flex flex-wrap items-center gap-x-3 gap-y-1 pb-1 text-xs text-danger'>
 			<span title={message ?? undefined}>{state === 'refused' ? REFUSED : message}</span>

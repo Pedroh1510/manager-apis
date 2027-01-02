@@ -4,11 +4,14 @@ import { QueuesPage } from './QueuesPage'
 import * as api from '../services/api'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { queue } from '../test/fixtures'
+import { fetchServerConfig } from '../../server-config/services/api'
 
 vi.mock('../services/api')
+vi.mock('../../server-config/services/api')
 
 beforeEach(() => {
   vi.resetAllMocks()
+  vi.mocked(fetchServerConfig).mockResolvedValue({ qbittorrent: false, sonarr: false, sonarrUpload: false, tdarr: false, anilist: false, lingarr: false })
   vi.mocked(api.fetchMangasQueuesSummary).mockResolvedValue([queue('download')])
   vi.mocked(api.fetchRssQueuesSummary).mockResolvedValue([queue('Scan process')])
 })

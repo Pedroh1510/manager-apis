@@ -1,5 +1,5 @@
 import { serverHttp } from '../../../lib/http';
-import type { DownloadRequest, EntrySummary, LinkPreview, SeriesLink, SiteDownloads } from './types';
+import type { DownloadRequest, DownloadsOverview, EntrySummary, LinkPreview, SeriesLink, SiteDownloads } from './types';
 
 /** The server makes a request over the limit per minute wait for its turn, so these may take longer than the others. */
 export const SITE_TIMEOUT_MS = 3 * 60 * 1000;
@@ -39,6 +39,12 @@ export async function deleteSeriesLink(seriesId: number): Promise<void> {
 
 export async function fetchSiteDownloads(seriesId: number): Promise<SiteDownloads> {
 	const { data } = await serverHttp.get<SiteDownloads>(`/animesfhd/series/${seriesId}/downloads`);
+	return data;
+}
+
+/** The queue of every series and the limits of the site. */
+export async function fetchDownloadsOverview(): Promise<DownloadsOverview> {
+	const { data } = await serverHttp.get<DownloadsOverview>('/animesfhd/downloads');
 	return data;
 }
 
