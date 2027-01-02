@@ -4,6 +4,8 @@ import { Button } from '../../../components/ui/Button';
 import { LoadingSpinner } from '../../../components/ui/LoadingSpinner';
 import { FOCUS_RING } from '../../../components/ui/focusRing';
 import { getApiErrorStatus } from '../../../lib/apiError';
+import { AnimesFhdSection } from '../../animesfhd/components/AnimesFhdSection';
+import { useSiteRows } from '../../animesfhd/hooks/useSiteDownloads';
 import { NyaaNamesSection } from '../../nyaa-names/components/NyaaNamesSection';
 import { useServerConfig } from '../../server-config/hooks/useServerConfig';
 import { TranslationBadge } from '../../translations/components/TranslationBadge';
@@ -112,6 +114,7 @@ function SeasonList({ series, actions }: { series: SeriesDetail; actions: Series
 	const downloads = useSeriesDownloads(series.id);
 	const { data: subtitles } = useSeriesSubtitles(series);
 	const subtitlesByEpisode = new Map(subtitles?.episodes.map((item) => [item.episodeId, item]));
+	const site = useSiteRows(series.id);
 	const withoutPortuguese = episodesWithoutPortuguese(subtitles);
 	const [openSeasons, setOpenSeasons] = useState(() => new Set(series.seasons.slice(0, 1).map((s) => s.seasonNumber)));
 	const toggle = (seasonNumber: number) =>
@@ -133,6 +136,7 @@ function SeasonList({ series, actions }: { series: SeriesDetail; actions: Series
 					downloads={downloads}
 					subtitles={subtitlesByEpisode}
 					withoutPortuguese={withoutPortuguese}
+					site={site}
 					actions={actions}
 				/>
 			))}
@@ -182,6 +186,7 @@ function SeriesDetailContent({ series }: { series: SeriesDetail }) {
 				<BackButton />
 				<SeriesHeader series={series} isDeleting={isDeleting} onDelete={() => setPendingDelete({ kind: 'series' })} />
 				<NyaaNamesSection key={series.id} series={series} />
+				<AnimesFhdSection key={`animesfhd-${series.id}`} seriesId={series.id} seriesTitle={series.title} />
 				<SeasonList series={series} actions={actions} />
 				<ReleasesDrawer search={releaseSearch} onClose={() => setReleaseSearch(null)} />
 			</div>

@@ -142,6 +142,22 @@ describe('parseServerConfig', () => {
     expect(parseServerConfig({ ...sonarrEnv, SONARR_SERIES_DIR: '/nao-existe' }).sonarrSeriesDir).toBe('/nao-existe')
   })
 
+  it('animesfhd is off without its folder, and its token is optional', () => {
+    const env = { ...sonarrEnv, ANIMESFHD_DOWNLOAD_DIR: '/downloads/animesfhd' }
+    expect(parseServerConfig(sonarrEnv).animesFhd).toBeNull()
+    expect(parseServerConfig(env).animesFhd).toEqual({ downloadDir: '/downloads/animesfhd', accessToken: null })
+    expect(parseServerConfig({ ...env, ANIMESFHD_ACCESS_TOKEN: '' }).animesFhd?.accessToken).toBeNull()
+    expect(parseServerConfig({ ...env, ANIMESFHD_ACCESS_TOKEN: 't0ken' }).animesFhd?.accessToken).toBe('t0ken')
+  })
+
+  it('animesfhd env is validated at boot, without repeating the token', () => {
+    expect(() => parseServerConfig({ ...sonarrEnv, ANIMESFHD_DOWNLOAD_DIR: 'downloads' })).toThrow('ANIMESFHD_DOWNLOAD_DIR inválida: "downloads", esperado caminho absoluto')
+    expect(() => parseServerConfig({ ANIMESFHD_DOWNLOAD_DIR: '/downloads/animesfhd' })).toThrow('exige SONARR_URL definida')
+    const broken = () => parseServerConfig({ ...sonarrEnv, ANIMESFHD_DOWNLOAD_DIR: '/d', ANIMESFHD_ACCESS_TOKEN: 's3cret\nX-Other: 1' })
+    expect(broken).toThrow('ANIMESFHD_ACCESS_TOKEN inválida')
+    expect(broken).not.toThrow('s3cret')
+  })
+
   it('tdarr is disabled without TDARR_URL', () => {
     expect(parseServerConfig({}).tdarr).toBeNull()
   })

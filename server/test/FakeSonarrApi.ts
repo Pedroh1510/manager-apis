@@ -1,14 +1,15 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import type { RawCommand, RawImportCandidate, RawQueueRecord } from '../sonarr/manualImport.js'
+import type { RawCommand, RawImportCandidate, RawQuality, RawQueueRecord } from '../sonarr/manualImport.js'
 import type { RawCalendarEpisode } from '../sonarr/calendarEpisodes.js'
 import type { RawMissingEpisode, RawMissingPage } from '../sonarr/missingEpisodes.js'
-import type { RawEpisode, RawEpisodeFile, RawSeries } from '../sonarr/seriesDetail.js'
+import type { RawEpisodeFile, RawSeries } from '../sonarr/seriesDetail.js'
+import type { RawNumberedEpisode, RawNumberedSeries } from '../sonarr/seriesNumbering.js'
 import type { RawLookupSeries } from '../sonarr/seriesLookup.js'
 
 export interface FakeSonarrOptions {
-  series?: RawSeries[]
-  episodes?: RawEpisode[]
+  series?: (RawSeries & RawNumberedSeries)[]
+  episodes?: RawNumberedEpisode[]
   episodeFiles?: RawEpisodeFile[]
   /** seriesId -> poster-500.jpg bytes */
   posters?: Record<number, Buffer>
@@ -21,6 +22,10 @@ export interface FakeSonarrOptions {
   /** Every `/series/lookup` answer; a `tvdb:<id>` term narrows it to that id. */
   lookup?: RawLookupSeries[]
   qualityProfiles?: unknown[]
+  qualityDefinitions?: { quality: RawQuality }[]
+  languages?: { id: number; name: string }[]
+  /** Runs on each POST /command, e.g. to move the file as Sonarr does. */
+  onCommand?: (body: unknown) => void
   missing?: RawMissingPage
   /** Every missing episode; `/wanted/missing` slices it by the asked page and pageSize, like Sonarr. Wins over `missing`. */
   missingEpisodes?: RawMissingEpisode[]
@@ -125,6 +130,8 @@ export class FakeSonarrApi {
       '/api/v3/series': series,
       '/api/v3/release': this.options.releases ?? [],
       '/api/v3/series/lookup': this.lookup(url.searchParams.get('term') ?? ''),
+      '/api/v3/qualitydefinition': this.options.qualityDefinitions ?? [],
+      '/api/v3/language': this.options.languages ?? [],
       '/api/v3/qualityprofile': this.options.qualityProfiles ?? [],
       '/api/v3/queue': { page: 1, pageSize: 200, totalRecords: this.options.queue?.length ?? 0, records: this.options.queue ?? [] },
       '/api/v3/queue/details': (this.options.queue ?? []).filter((record) => !url.searchParams.has('seriesId') || record.seriesId === Number(url.searchParams.get('seriesId'))),
@@ -172,6 +179,7 @@ export class FakeSonarrApi {
     const isSeriesPut = method === 'PUT' && /^\/api\/v3\/series\/\d+$/.test(path)
     const status = isSeriesPut ? 202 : statuses[`${method} ${path}`]
     if (!status) return void res.writeHead(404).end('Not Found')
+    if (path === '/api/v3/command') this.options.onCommand?.(body)
     // Sonarr answers a command with the queued command, including its id.
     const answer = path === '/api/v3/command' ? { ...(body as object), id: this.options.commandId ?? 1, status: 'queued' } : body ?? {}
     res.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(answer))

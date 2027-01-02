@@ -8,11 +8,13 @@ import {
   toImportCandidate,
   toStuckDownloads,
   type CommandStatus,
+  type DeclaredMedia,
   type ImportCandidate,
   type ImportChoice,
   type ImportSource,
   type RawCommand,
   type RawImportCandidate,
+  type RawQuality,
   type RawQueueRecord,
   type StuckDownload,
 } from './manualImport.js'
@@ -35,6 +37,7 @@ import {
   type SeriesDetail,
   type SeriesSummary,
 } from './seriesDetail.js'
+import { toSeriesNumbering, type RawNumberedEpisode, type RawNumberedSeries, type SeriesNumbering } from './seriesNumbering.js'
 import { toEpisodeDownloads, type EpisodeDownload } from './seriesQueue.js'
 import { SONARR_TIMEOUT_MS, SonarrClient, SonarrGatewayError } from './sonarrClient.js'
 import { TtlCache } from '../ttlCache.js'
@@ -76,6 +79,8 @@ export interface SonarrGateway {
   /** The whole library with titles and seasons, to match other catalogues against it. */
   listLibrary(): Promise<LibrarySeries[]>
   getSeriesDetail(seriesId: number): Promise<SeriesDetail>
+  /** How Sonarr numbers the episodes, to tie them to another catalogue. */
+  getSeriesNumbering(seriesId: number): Promise<SeriesNumbering>
   /** The episodes of the series in the download queue; failed downloads are left out. */
   listSeriesDownloads(seriesId: number): Promise<EpisodeDownload[]>
   getPoster(seriesId: number): Promise<SonarrPoster>
@@ -275,6 +280,15 @@ export class FetchSonarrGateway implements SonarrGateway {
     return buildSeriesDetail(series, episodes, files, this.now())
   }
 
+  async getSeriesNumbering(seriesId: number): Promise<SeriesNumbering> {
+    const notFound = () => new SonarrNotFoundError(seriesId)
+    const [series, episodes] = await Promise.all([
+      this.client.getJson<RawNumberedSeries>(`/series/${seriesId}`, { notFound }),
+      this.client.getJson<RawNumberedEpisode[]>(`/episode?seriesId=${seriesId}`, { notFound }),
+    ])
+    return toSeriesNumbering(series, episodes, this.now())
+  }
+
   async listSeriesDownloads(seriesId: number): Promise<EpisodeDownload[]> {
     // Not /queue: that one is paged, and this answers the whole queue of one series.
     return toEpisodeDownloads(await this.client.getJson<RawQueueRecord[]>(`/queue/details?seriesId=${seriesId}`))
@@ -445,14 +459,26 @@ export class FetchSonarrGateway implements SonarrGateway {
 
   async startManualImport(source: ImportSource, files: ImportChoice[]): Promise<number> {
     const candidates = await this.readImportCandidates(source)
-    const importFiles = files.map((choice) => {
+    const importFiles = await Promise.all(files.map(async (choice) => {
       const candidate = isInsideSource(source, choice.path) ? candidates.find((item) => item.path === choice.path) : undefined
       if (!candidate) throw new SonarrImportFileNotFoundError(source, choice.path)
-      return buildImportFile(candidate, choice, source)
-    })
+      return buildImportFile(candidate, choice, source, choice.declared && await this.readDeclaredMedia(choice.declared))
+    }))
     const body = { name: 'ManualImport', importMode: importModeOf(source), files: importFiles }
     const res = await this.client.request('/command', { method: 'POST', body })
     return ((await res.json()) as { id: number }).id
+  }
+
+  /** Asked by name, since the ids belong to Sonarr. */
+  private async readDeclaredMedia(declared: { quality: string; language: string }): Promise<DeclaredMedia> {
+    const [definitions, languages] = await Promise.all([
+      this.client.getJson<{ quality: RawQuality }[]>('/qualitydefinition'),
+      this.client.getJson<DeclaredMedia['language'][]>('/language'),
+    ])
+    const quality = definitions.find((definition) => definition.quality.name === declared.quality)?.quality
+    const language = languages.find(({ name }) => name === declared.language)
+    if (!quality || !language) throw new SonarrGatewayError(`Sonarr não conhece a qualidade ${declared.quality} ou o idioma ${declared.language}`)
+    return { quality, language: { id: language.id, name: language.name } }
   }
 
   async readCommand(commandId: number): Promise<CommandStatus> {

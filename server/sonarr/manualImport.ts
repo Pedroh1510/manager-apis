@@ -67,7 +67,25 @@ export interface ImportChoice {
   path: string
   seriesId: number
   episodeIds: number[]
+  /** Names known beforehand, in Sonarr's own words, that win over its guess; only this server sets them. */
+  declared?: { quality: string; language: string }
 }
+
+/** The names of `ImportChoice.declared` as Sonarr's own objects. */
+export interface DeclaredMedia {
+  quality: RawQuality
+  language: { id: number; name: string }
+}
+
+/** The `quality` of a Sonarr API v3 `/qualitydefinition` item. */
+export interface RawQuality {
+  id: number
+  name: string
+  source?: string
+  resolution?: number
+}
+
+const FIRST_REVISION = { version: 1, real: 0, isRepack: false }
 
 export type CommandState = 'pending' | 'completed' | 'failed'
 
@@ -133,14 +151,14 @@ export function toImportCandidate(candidate: RawImportCandidate): ImportCandidat
  * a folder file has no download to tie it to.
  * @example buildImportFile(candidate, { path, seriesId: 2, episodeIds: [123] }, { kind: 'download', downloadId: 'D1' })
  */
-export function buildImportFile(candidate: RawImportCandidate, choice: ImportChoice, source: ImportSource): Record<string, unknown> {
+export function buildImportFile(candidate: RawImportCandidate, choice: ImportChoice, source: ImportSource, declared?: DeclaredMedia): Record<string, unknown> {
   return {
     path: choice.path,
     seriesId: choice.seriesId,
     episodeIds: choice.episodeIds,
     ...(source.kind === 'download' ? { downloadId: source.downloadId } : {}),
-    quality: candidate.quality,
-    languages: candidate.languages,
+    quality: declared ? { quality: declared.quality, revision: FIRST_REVISION } : candidate.quality,
+    languages: declared ? [declared.language] : candidate.languages,
     releaseGroup: candidate.releaseGroup,
     releaseType: candidate.releaseType,
     indexerFlags: candidate.indexerFlags,

@@ -36,7 +36,7 @@ describe('startServer', () => {
     expect(lines).toHaveLength(1)
     const boot = JSON.parse(lines[0])
     expect(boot.port).toBe(port)
-    expect(boot.integrations).toEqual({ qbittorrent: true, sonarr: false, sonarrUpload: false, tdarr: false, anilist: true, lingarr: false, translator: false, sonarrSeries: false, mangas: false })
+    expect(boot.integrations).toEqual({ qbittorrent: true, sonarr: false, sonarrUpload: false, tdarr: false, anilist: true, lingarr: false, translator: false, sonarrSeries: false, mangas: false, animesFhd: false })
     expect(lines[0]).not.toContain('bob-user')
     expect(lines[0]).not.toContain('s3cr3t-pass')
   })
@@ -62,7 +62,7 @@ describe('startServer', () => {
     const running = await startServer({ PORT: String(port), SONARR_URL: 'http://sonarr:8989', SONARR_API_KEY: 'k3y-abc' }, (line) => lines.push(line))
     await running.close()
 
-    expect(JSON.parse(lines[0]).integrations).toEqual({ qbittorrent: false, sonarr: true, sonarrUpload: false, tdarr: false, anilist: true, lingarr: false, translator: false, sonarrSeries: false, mangas: false })
+    expect(JSON.parse(lines[0]).integrations).toEqual({ qbittorrent: false, sonarr: true, sonarrUpload: false, tdarr: false, anilist: true, lingarr: false, translator: false, sonarrSeries: false, mangas: false, animesFhd: false })
     expect(lines[0]).not.toContain('k3y-abc')
   })
 
@@ -79,6 +79,25 @@ describe('startServer', () => {
     const boots = lines.filter((line) => line.includes('server started')).map((line) => JSON.parse(line).integrations.tdarr)
     expect(boots).toEqual([true, false])
     expect(lines.join('\n')).not.toContain('k-tdarr')
+  })
+
+  it('boot wires animesfhd, clears what a dead process left and does not log the token', async () => {
+    const lines: string[] = []
+    const downloadDir = mkdtempSync(join(tmpdir(), 'manager-apis-afhd-'))
+    mkdirSync(join(downloadDir, 'job-old'))
+    const env = {
+      PORT: String(await freePort()), DATA_DIR: mkdtempSync(join(tmpdir(), 'manager-apis-data-')), SONARR_URL: 'http://127.0.0.1:1', SONARR_API_KEY: 'k',
+      ANIMESFHD_DOWNLOAD_DIR: downloadDir, ANIMESFHD_ACCESS_TOKEN: 't0ken-abc',
+    }
+    const running = await startServer(env, (line) => lines.push(line))
+    const answer = await fetch(`http://127.0.0.1:${env.PORT}/api/animesfhd/series/7/link`)
+    const body = await answer.json()
+    await running.close()
+
+    expect(body).toEqual({ link: null })
+    expect(JSON.parse(lines[0]).integrations.animesFhd).toBe(true)
+    expect(readdirSync(downloadDir)).toEqual([])
+    expect(lines.join()).not.toContain('t0ken-abc')
   })
 
   it('boot wires the lingarr gateway from config', async () => {
