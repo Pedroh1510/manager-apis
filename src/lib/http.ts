@@ -19,9 +19,7 @@ function createJsonClient(baseURL: string | undefined): AxiosInstance {
 		baseURL,
 		timeout: 60000,
 		headers: {
-			'Content-Type': 'application/json',
-			'User-Agent':
-				'Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:159.0) Gecko/20100101 Firefox/159.0'
+			'Content-Type': 'application/json'
 		}
 	});
 	client.interceptors.response.use(rejectHtmlResponse);
